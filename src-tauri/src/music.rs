@@ -396,14 +396,40 @@ pub async fn music_delete_playlist(id: String) -> CommandResult<Library> {
     run(move || enabled().and_then(|()| music::delete_playlist(&id))).await
 }
 
-#[tauri::command]
-pub async fn music_import_playlist(link: String) -> CommandResult<Library> {
-    run(move || enabled().and_then(|()| music::import_playlist(&link))).await
+/// A playlist read from YouTube or Deezer, and the Deezer songs that were
+/// not found on YouTube ("Artist - Title").
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Imported {
+    library: Library,
+    missed: Vec<String>,
+}
+
+/// Progress of a Deezer import: songs looked up on YouTube so far.
+fn import_progress(app: AppHandle) -> impl Fn(usize, usize) + Sync {
+    move |done, total| {
+        let _ = app.emit("music-import-progress", serde_json::json!({ "done": done, "total": total }));
+    }
 }
 
 #[tauri::command]
-pub async fn music_sync_playlist(id: String) -> CommandResult<Library> {
-    run(move || enabled().and_then(|()| music::sync_playlist(&id))).await
+pub async fn music_import_playlist(app: AppHandle, link: String) -> CommandResult<Imported> {
+    run(move || {
+        enabled()?;
+        let progress = import_progress(app);
+        music::import_playlist(&link, &progress).map(|(library, missed)| Imported { library, missed })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn music_sync_playlist(app: AppHandle, id: String) -> CommandResult<Imported> {
+    run(move || {
+        enabled()?;
+        let progress = import_progress(app);
+        music::sync_playlist(&id, &progress).map(|(library, missed)| Imported { library, missed })
+    })
+    .await
 }
 
 #[derive(Serialize)]

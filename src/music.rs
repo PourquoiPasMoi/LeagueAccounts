@@ -18,6 +18,8 @@ use std::path::PathBuf;
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, SystemTime};
 
+mod deezer;
+
 // ---------------------------------------------------------------- data
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
@@ -250,8 +252,17 @@ pub fn add_links(id: &str, input: &str) -> Result<(Library, usize), &'static str
     })
 }
 
-/// A YouTube playlist becomes a new playlist with its name.
-pub fn import_playlist(input: &str) -> Result<Library, &'static str> {
+/// A YouTube or Deezer playlist becomes a new playlist with its name. Returns
+/// the Deezer songs not found on YouTube (`progress(done, total)` while they
+/// are looked up).
+pub fn import_playlist(input: &str, progress: &(dyn Fn(usize, usize) + Sync)) -> Result<(Library, Vec<String>), &'static str> {
+    if deezer::wants(input) {
+        return deezer::import(input, progress);
+    }
+    import_youtube(input).map(|library| (library, Vec::new()))
+}
+
+fn import_youtube(input: &str) -> Result<Library, &'static str> {
     let list = input
         .split_whitespace()
         .find_map(|word| match parse_link_list_first(word) {
@@ -272,8 +283,9 @@ pub fn import_playlist(input: &str) -> Result<Library, &'static str> {
     .map(|(library, _)| library)
 }
 
-/// Re-read an imported playlist from YouTube (its songs replace the old list).
-pub fn sync_playlist(id: &str) -> Result<Library, &'static str> {
+/// Re-read an imported playlist from YouTube or Deezer (its songs replace the
+/// old list). Returns the Deezer songs not found on YouTube.
+pub fn sync_playlist(id: &str, progress: &(dyn Fn(usize, usize) + Sync)) -> Result<(Library, Vec<String>), &'static str> {
     let source = library()
         .playlists
         .iter()
@@ -283,12 +295,15 @@ pub fn sync_playlist(id: &str) -> Result<Library, &'static str> {
     if source.is_empty() {
         return Err("music_playlist_link");
     }
+    if source.starts_with(deezer::PREFIX) {
+        return deezer::sync(id, &source, progress);
+    }
     let (_, tracks) = playlist(&source)?;
     edit(|library| {
         playlist_mut(library, id)?.tracks = tracks;
         Ok(())
     })
-    .map(|(library, _)| library)
+    .map(|(library, _)| (library, Vec::new()))
 }
 
 /// The length of a song learned while playing it, saved where it was unknown.
@@ -615,23 +630,30 @@ pub fn search(query: &str) -> Result<Vec<Track>, &'static str> {
     if let Some(Link::Video(video)) = parse_link(query) {
         return song(&video).map(|track| vec![track]);
     }
+    Ok(search_items(query)?.into_iter().map(|(track, _)| track).collect())
+}
+
+/// Search results, each with whether it comes from a "Artist - Topic"
+/// channel (YouTube's own copy of the record, the best match for a song).
+fn search_items(query: &str) -> Result<Vec<(Track, bool)>, &'static str> {
     // params = the "Videos" filter.
     let answer = innertube("search", json!({ "query": query.chars().take(200).collect::<String>(), "params": "EgIQAQ%3D%3D" }))?;
     let mut items = Vec::new();
     collect(&answer, "compactVideoRenderer", &mut items);
     collect(&answer, "videoRenderer", &mut items);
-    let mut tracks: Vec<Track> = Vec::new();
+    let mut tracks: Vec<(Track, bool)> = Vec::new();
     for item in items {
         let Some(id) = item.get("videoId").and_then(Value::as_str).filter(|id| valid_id(id)) else { continue };
         let duration = clock(&text(&item["lengthText"]));
-        if duration == 0 || tracks.iter().any(|track| track.id == id) {
+        if duration == 0 || tracks.iter().any(|(track, _)| track.id == id) {
             continue;
         }
         let mut artist = text(&item["longBylineText"]);
         if artist.is_empty() {
             artist = text(&item["shortBylineText"]);
         }
-        tracks.push(Track { id: id.to_owned(), title: text(&item["title"]), artist: artist.trim_end_matches(" - Topic").to_owned(), duration });
+        let topic = artist.ends_with(" - Topic");
+        tracks.push((Track { id: id.to_owned(), title: text(&item["title"]), artist: artist.trim_end_matches(" - Topic").to_owned(), duration }, topic));
     }
     Ok(tracks)
 }

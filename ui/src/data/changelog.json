@@ -1,5 +1,35 @@
 [
  {
+  "version": "5.18.1",
+  "date": "2026-12-04",
+  "items": {
+   "en": [
+    "Music player: import a Deezer playlist or album. Paste its link (short share links work too): every song is found on YouTube, and the songs without a close match are listed so you can add them by hand. “Update from Deezer” brings in new songs later."
+   ],
+   "tr": [
+    "Müzik çalar: Deezer çalma listesi veya albümü içe aktarın. Bağlantısını yapıştırın (kısa paylaşım bağlantıları da çalışır): her şarkı YouTube'da bulunur, yakın eşleşmesi olmayan şarkılar elle eklemeniz için listelenir. “Deezer'dan güncelle” yeni şarkıları sonradan ekler."
+   ],
+   "de": [
+    "Musikplayer: Deezer-Playlist oder -Album importieren. Link einfügen (kurze Teilen-Links gehen auch): Jeder Song wird auf YouTube gesucht, Songs ohne passenden Treffer werden aufgelistet, damit du sie von Hand hinzufügen kannst. „Von Deezer aktualisieren“ holt später neue Songs."
+   ],
+   "es": [
+    "Reproductor de música: importa una playlist o un álbum de Deezer. Pega el enlace (también los enlaces cortos para compartir): cada canción se busca en YouTube y las que no tienen una coincidencia cercana se muestran para que las añadas a mano. «Actualizar desde Deezer» trae las canciones nuevas más tarde."
+   ],
+   "fr": [
+    "Lecteur de musique : importez une playlist ou un album Deezer. Collez le lien (les liens de partage courts marchent aussi) : chaque titre est trouvé sur YouTube, et ceux sans correspondance proche sont listés pour les ajouter à la main. « Mettre à jour depuis Deezer » ajoute plus tard les nouveaux titres."
+   ],
+   "pt": [
+    "Player de música: importe uma playlist ou álbum do Deezer. Cole o link (links curtos de partilha também funcionam): cada música é encontrada no YouTube, e as que não têm correspondência próxima são listadas para adicionar à mão. “Atualizar do Deezer” traz as músicas novas depois."
+   ],
+   "zh": [
+    "音乐播放器：导入 Deezer 歌单或专辑。粘贴链接（短分享链接也可以）：每首歌都会在 YouTube 上查找，没有相近匹配的歌曲会列出来，方便你手动添加。“从 Deezer 更新”可在之后加入新歌。"
+   ],
+   "zhTw": [
+    "音樂播放器：匯入 Deezer 播放清單或專輯。貼上連結（短分享連結也可以）：每首歌都會在 YouTube 上尋找，沒有相近配對的歌曲會列出來，方便你手動加入。「從 Deezer 更新」可在之後加入新歌。"
+   ]
+  }
+ },
+ {
   "version": "5.18.0",
   "date": "2026-11-24",
   "items": {

@@ -792,17 +792,60 @@ async function newPlaylist(): Promise<void> {
   await refreshLibrary(next);
 }
 
+/** Runs an import or update, showing on the import buttons how many songs
+ *  were looked up on YouTube so far (Deezer lists). */
+async function withProgress<T>(work: () => Promise<T>): Promise<T> {
+  const buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-music="import"]')];
+  const labels = buttons.map((button) => button.querySelector("span")?.textContent ?? "");
+  buttons.forEach((button) => (button.disabled = true));
+  const stop = await events.onMusicImportProgress(({ done, total }) => {
+    if (total <= 0) return;
+    for (const button of document.querySelectorAll<HTMLButtonElement>('[data-music="import"]')) {
+      button.disabled = true;
+      button.classList.add("is-matching");
+      button.style.setProperty("--done", `${Math.round((done / total) * 100)}%`);
+      const span = button.querySelector("span");
+      if (span) span.textContent = t("music.matching", { done, total });
+    }
+  });
+  try {
+    return await work();
+  } finally {
+    stop();
+    document.querySelectorAll<HTMLButtonElement>('[data-music="import"]').forEach((button) => {
+      button.disabled = false;
+      button.classList.remove("is-matching");
+      button.style.removeProperty("--done");
+      const span = button.querySelector("span");
+      if (span) span.textContent = labels[0] || t("music.import");
+    });
+  }
+}
+
+/** The Deezer songs no close YouTube upload was found for. */
+function showMissed(missed: string[]): void {
+  if (!missed.length) return;
+  void modal({
+    title: t("music.missedTitle"),
+    body: `<p class="hint">${esc(t("music.missedHint", { count: missed.length }))}</p>
+           <ul class="music-missed">${missed.map((song) => `<li>${esc(song)}</li>`).join("")}</ul>`,
+    actions: [{ label: t("common.ok"), value: "ok", kind: "primary" }],
+  });
+}
+
 async function importPlaylist(): Promise<void> {
   const link = await ask(t("music.importTitle"), t("music.playlistLink"), "", t("music.importButton"), t("music.importHint"));
   if (!link) return;
   toast("info", t("music.importing"));
-  const next = await busy(null, () => api.musicImportPlaylist(link), t("music.importTitle"));
-  if (!next) return;
+  const result = await withProgress(() => busy(null, () => api.musicImportPlaylist(link), t("music.importTitle")));
+  if (!result) return;
+  const next = result.library;
   const made = next.playlists[next.playlists.length - 1];
   view = made?.id ?? view;
   store("musicView", view);
   await refreshLibrary(next);
   if (made) toast("success", made.name, songsText(made.tracks.length));
+  showMissed(result.missed);
 }
 
 async function addSongs(playlist: MusicPlaylist, button: HTMLElement | null): Promise<void> {
@@ -863,12 +906,13 @@ function moreMenu(playlist: MusicPlaylist, x: number, y: number): void {
       ? [
           {
             icon: "refresh-cw",
-            label: t("music.sync"),
+            label: playlist.source.startsWith("deezer:") ? t("music.syncDeezer") : t("music.sync"),
             run: () =>
-              void busy(null, () => api.musicSyncPlaylist(playlist.id), t("music.sync")).then((next) => {
-                if (!next) return;
-                void refreshLibrary(next);
+              void withProgress(() => busy(null, () => api.musicSyncPlaylist(playlist.id), t("music.sync"))).then((result) => {
+                if (!result) return;
+                void refreshLibrary(result.library);
                 toast("success", t("music.synced"));
+                showMissed(result.missed);
               }),
           },
         ]

@@ -556,6 +556,12 @@ export interface MusicTrack {
   duration: number;
 }
 
+/** A playlist read from YouTube or Deezer; `missed` = Deezer songs not found on YouTube. */
+export interface MusicImported {
+  library: MusicLibrary;
+  missed: string[];
+}
+
 export interface MusicPlaylist {
   id: string;
   name: string;
@@ -693,8 +699,8 @@ export const api = {
   musicCreatePlaylist: (name: string) => call<MusicLibrary>("music_create_playlist", { name }),
   musicRenamePlaylist: (id: string, name: string) => call<MusicLibrary>("music_rename_playlist", { id, name }),
   musicDeletePlaylist: (id: string) => call<MusicLibrary>("music_delete_playlist", { id }),
-  musicImportPlaylist: (link: string) => call<MusicLibrary>("music_import_playlist", { link }),
-  musicSyncPlaylist: (id: string) => call<MusicLibrary>("music_sync_playlist", { id }),
+  musicImportPlaylist: (link: string) => call<MusicImported>("music_import_playlist", { link }),
+  musicSyncPlaylist: (id: string) => call<MusicImported>("music_sync_playlist", { id }),
   musicAddLinks: (id: string, input: string) => call<{ library: MusicLibrary; added: number }>("music_add_links", { id, input }),
   musicAddTracks: (id: string, tracks: MusicTrack[]) => call<MusicLibrary>("music_add_tracks", { id, tracks }),
   musicRemoveTrack: (id: string, index: number) => call<MusicLibrary>("music_remove_track", { id, index }),
@@ -1383,6 +1389,8 @@ export const events = {
   /** A game recording's end-of-game details were saved (its path). */
   onRecordingGame: (handler: (path: string) => void): Promise<UnlistenFn> => listen<string>("recording-game", (event) => handler(event.payload)),
   /** 48 sound levels (0-255) of the music, ~30 a second while asked for. */
+  onMusicImportProgress: (handler: (progress: { done: number; total: number }) => void): Promise<UnlistenFn> =>
+    listen<{ done: number; total: number }>("music-import-progress", (event) => handler(event.payload)),
   onMusicWave: (handler: (levels: number[]) => void): Promise<UnlistenFn> => listen<number[]>("music-wave", (event) => handler(event.payload)),
   /** Tray menu: "toggle" (play / pause) or "next". */
   onMusicControl: (handler: (action: string) => void): Promise<UnlistenFn> => listen<string>("music-control", (event) => handler(event.payload)),

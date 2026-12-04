@@ -285,3 +285,15 @@
   .music-head-text h3 { font-size: 24px; }
 }
 .music-cache-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; font-size: 12.5px; color: var(--text-2); }
+
+/* Deezer songs not found on YouTube */
+.music-missed { margin: 10px 0 0; padding: 0; list-style: none; max-height: 300px; overflow-y: auto; border-radius: var(--r-sm); background: var(--fill-1); }
+.music-missed li { padding: 7px 12px; font-size: 12.5px; color: var(--text-2); border-bottom: 1px solid var(--line); }
+.music-missed li:last-child { border-bottom: 0; }
+
+/* Import button while Deezer songs are looked up: the text wraps instead of
+   being cut, and a thin bar along the bottom shows how far it is. */
+
+[data-music="import"].is-matching { position: relative; overflow: hidden; height: auto; min-height: 34px; padding: 9px 12px 11px; white-space: normal; text-align: center; line-height: 1.35; font-variant-numeric: tabular-nums; opacity: 1; color: var(--text-2); cursor: progress; }
+[data-music="import"].is-matching svg { flex: none; }
+[data-music="import"].is-matching { background-image: linear-gradient(var(--accent), var(--accent)); background-size: var(--done, 0%) 3px; background-position: left bottom; background-repeat: no-repeat; transition: background-size .3s var(--ease); }
