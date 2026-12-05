@@ -19,6 +19,9 @@ use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, SystemTime};
 
 mod deezer;
+mod matcher;
+mod spotify;
+mod textlist;
 
 // ---------------------------------------------------------------- data
 
@@ -44,6 +47,10 @@ pub struct Playlist {
     pub source: String,
     #[serde(default)]
     pub tracks: Vec<Track>,
+    /// A picture chosen by the player (file name in `music-covers`), shown
+    /// instead of the songs' covers. "" = the songs' covers.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub cover: String,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -160,7 +167,7 @@ fn playlist_mut<'a>(library: &'a mut Library, id: &str) -> Result<&'a mut Playli
 pub fn create_playlist(name: &str) -> Result<Library, &'static str> {
     let name = clean_name(name)?;
     edit(|library| {
-        library.playlists.push(Playlist { id: new_id(), name, source: String::new(), tracks: Vec::new() });
+        library.playlists.push(Playlist { id: new_id(), name, ..Default::default() });
         Ok(())
     })
     .map(|(library, _)| library)
@@ -176,11 +183,99 @@ pub fn rename_playlist(id: &str, name: &str) -> Result<Library, &'static str> {
 }
 
 pub fn delete_playlist(id: &str) -> Result<Library, &'static str> {
-    edit(|library| {
+    let (library, old) = edit(|library| {
+        let old = library.playlists.iter().find(|playlist| playlist.id == id).map(|playlist| playlist.cover.clone()).unwrap_or_default();
         library.playlists.retain(|playlist| playlist.id != id);
-        Ok(())
-    })
-    .map(|(library, _)| library)
+        Ok(old)
+    })?;
+    remove_cover_file(&old);
+    Ok(library)
+}
+
+// ---------------------------------------------------------------- playlist covers
+
+/// Biggest picture accepted as a playlist cover.
+const MAX_COVER: u64 = 12 * 1024 * 1024;
+
+fn covers_dir() -> Option<PathBuf> {
+    let directory = app_data_dir().ok()?.join("music-covers");
+    std::fs::create_dir_all(&directory).ok()?;
+    Some(directory)
+}
+
+/// The picture type from its first bytes (the extension is not trusted).
+fn picture_type(bytes: &[u8]) -> Option<&'static str> {
+    if bytes.starts_with(&[0x89, b'P', b'N', b'G']) {
+        Some("png")
+    } else if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        Some("jpg")
+    } else if bytes.starts_with(b"GIF8") {
+        Some("gif")
+    } else if bytes.len() > 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+        Some("webp")
+    } else {
+        None
+    }
+}
+
+fn valid_cover_name(name: &str) -> bool {
+    !name.is_empty() && name.len() < 80 && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '.') && !name.starts_with('.') && !name.contains("..")
+}
+
+fn remove_cover_file(name: &str) {
+    if valid_cover_name(name) {
+        if let Some(directory) = covers_dir() {
+            let _ = std::fs::remove_file(directory.join(name));
+        }
+    }
+}
+
+/// Use the picture at `path` as the playlist's cover (a copy is kept).
+pub fn set_cover(id: &str, path: &std::path::Path) -> Result<Library, &'static str> {
+    let size = std::fs::metadata(path).map_err(|_| "music_cover_read")?.len();
+    if size > MAX_COVER {
+        return Err("music_cover_big");
+    }
+    let bytes = std::fs::read(path).map_err(|_| "music_cover_read")?;
+    let kind = picture_type(&bytes).ok_or("music_cover_type")?;
+    let directory = covers_dir().ok_or("music_cover_read")?;
+    // A new name each time, so the page does not show the old cached picture.
+    let stamp = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map(|time| time.as_millis()).unwrap_or(0);
+    let safe_id: String = id.chars().filter(char::is_ascii_alphanumeric).take(32).collect();
+    let name = format!("{safe_id}-{stamp}.{kind}");
+    std::fs::write(directory.join(&name), &bytes).map_err(|_| "music_cover_read")?;
+    match edit(|library| Ok(std::mem::replace(&mut playlist_mut(library, id)?.cover, name.clone()))) {
+        Ok((library, old)) => {
+            remove_cover_file(&old);
+            Ok(library)
+        }
+        Err(error) => {
+            remove_cover_file(&name);
+            Err(error)
+        }
+    }
+}
+
+/// Back to the songs' covers.
+pub fn clear_cover(id: &str) -> Result<Library, &'static str> {
+    let (library, old) = edit(|library| Ok(std::mem::take(&mut playlist_mut(library, id)?.cover)))?;
+    remove_cover_file(&old);
+    Ok(library)
+}
+
+/// A chosen cover picture and its content type, for `lamusic`.
+pub fn cover_file(name: &str) -> Option<(Vec<u8>, &'static str)> {
+    if !valid_cover_name(name) {
+        return None;
+    }
+    let bytes = std::fs::read(covers_dir()?.join(name)).ok()?;
+    let kind = match picture_type(&bytes)? {
+        "png" => "image/png",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        _ => "image/jpeg",
+    };
+    Some((bytes, kind))
 }
 
 pub fn remove_track(id: &str, index: usize) -> Result<Library, &'static str> {
@@ -255,11 +350,25 @@ pub fn add_links(id: &str, input: &str) -> Result<(Library, usize), &'static str
 /// A YouTube or Deezer playlist becomes a new playlist with its name. Returns
 /// the Deezer songs not found on YouTube (`progress(done, total)` while they
 /// are looked up).
-pub fn import_playlist(input: &str, progress: &(dyn Fn(usize, usize) + Sync)) -> Result<(Library, Vec<String>), &'static str> {
-    if deezer::wants(input) {
-        return deezer::import(input, progress);
+/// A pasted list of several lines (song links or "Artist - Title") becomes a
+/// playlist named `name`. The flag says Spotify showed only part of a list.
+pub fn import_playlist(input: &str, name: &str, progress: &(dyn Fn(usize, usize) + Sync)) -> Result<(Library, Vec<String>, bool), &'static str> {
+    if textlist::wants(input) {
+        return textlist::import(input, name, progress);
     }
-    import_youtube(input).map(|library| (library, Vec::new()))
+    if spotify::wants(input) {
+        return spotify::import(input, progress);
+    }
+    if deezer::wants(input) {
+        return deezer::import(input, progress).map(|(library, missed)| (library, missed, false));
+    }
+    import_youtube(input).map(|library| (library, Vec::new(), false))
+}
+
+/// Songs pasted as a list added to a playlist. Returns the lines not found
+/// and how many songs were added.
+pub fn add_list(id: &str, input: &str, progress: &(dyn Fn(usize, usize) + Sync)) -> Result<(Library, Vec<String>, usize), &'static str> {
+    textlist::add(id, input, progress)
 }
 
 fn import_youtube(input: &str) -> Result<Library, &'static str> {
@@ -277,6 +386,7 @@ fn import_youtube(input: &str) -> Result<Library, &'static str> {
             name: if title.trim().is_empty() { "YouTube".to_owned() } else { title.chars().take(80).collect() },
             source: list,
             tracks,
+            ..Default::default()
         });
         Ok(())
     })
@@ -285,7 +395,7 @@ fn import_youtube(input: &str) -> Result<Library, &'static str> {
 
 /// Re-read an imported playlist from YouTube or Deezer (its songs replace the
 /// old list). Returns the Deezer songs not found on YouTube.
-pub fn sync_playlist(id: &str, progress: &(dyn Fn(usize, usize) + Sync)) -> Result<(Library, Vec<String>), &'static str> {
+pub fn sync_playlist(id: &str, progress: &(dyn Fn(usize, usize) + Sync)) -> Result<(Library, Vec<String>, bool), &'static str> {
     let source = library()
         .playlists
         .iter()
@@ -295,15 +405,18 @@ pub fn sync_playlist(id: &str, progress: &(dyn Fn(usize, usize) + Sync)) -> Resu
     if source.is_empty() {
         return Err("music_playlist_link");
     }
+    if source.starts_with(spotify::PREFIX) {
+        return spotify::sync(id, &source, progress);
+    }
     if source.starts_with(deezer::PREFIX) {
-        return deezer::sync(id, &source, progress);
+        return deezer::sync(id, &source, progress).map(|(library, missed)| (library, missed, false));
     }
     let (_, tracks) = playlist(&source)?;
     edit(|library| {
         playlist_mut(library, id)?.tracks = tracks;
         Ok(())
     })
-    .map(|(library, _)| (library, Vec::new()))
+    .map(|(library, _)| (library, Vec::new(), false))
 }
 
 /// The length of a song learned while playing it, saved where it was unknown.

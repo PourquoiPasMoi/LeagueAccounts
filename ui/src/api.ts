@@ -556,10 +556,12 @@ export interface MusicTrack {
   duration: number;
 }
 
-/** A playlist read from YouTube or Deezer; `missed` = Deezer songs not found on YouTube. */
+/** A playlist read from YouTube, Spotify, Deezer or a pasted list; `missed` = songs not found on YouTube,
+ * `cut` = Spotify showed only the first 100 songs. */
 export interface MusicImported {
   library: MusicLibrary;
   missed: string[];
+  cut: boolean;
 }
 
 export interface MusicPlaylist {
@@ -568,6 +570,8 @@ export interface MusicPlaylist {
   /** YouTube playlist it came from ("" = made in the app). */
   source: string;
   tracks: MusicTrack[];
+  /** Picture chosen by the player ("" or missing = the songs' covers). */
+  cover?: string;
 }
 
 export interface MusicLibrary {
@@ -595,6 +599,11 @@ export interface MusicPrefs {
 }
 
 /** Cover picture of a YouTube song: "hi" = largest, "lo" = 320×180. */
+/** A playlist's own cover picture (see `MusicPlaylist.cover`). */
+export function playlistCover(name: string): string {
+  return `http://lamusic.localhost/cover/${encodeURIComponent(name)}`;
+}
+
 export const musicCover = (id: string, size: "hi" | "lo"): string =>
   "__TAURI_INTERNALS__" in window
     ? `http://lamusic.localhost/thumb/${id}/${size}`
@@ -699,7 +708,11 @@ export const api = {
   musicCreatePlaylist: (name: string) => call<MusicLibrary>("music_create_playlist", { name }),
   musicRenamePlaylist: (id: string, name: string) => call<MusicLibrary>("music_rename_playlist", { id, name }),
   musicDeletePlaylist: (id: string) => call<MusicLibrary>("music_delete_playlist", { id }),
-  musicImportPlaylist: (link: string) => call<MusicImported>("music_import_playlist", { link }),
+  musicSetCover: (id: string, title: string) => call<MusicLibrary | null>("music_set_cover", { id, title }),
+  musicClearCover: (id: string) => call<MusicLibrary>("music_clear_cover", { id }),
+  musicImportPlaylist: (link: string, name?: string) => call<MusicImported>("music_import_playlist", { link, name: name ?? null }),
+  musicAddList: (id: string, input: string) =>
+    call<{ library: MusicLibrary; added: number; missed: string[] }>("music_add_list", { id, input }),
   musicSyncPlaylist: (id: string) => call<MusicImported>("music_sync_playlist", { id }),
   musicAddLinks: (id: string, input: string) => call<{ library: MusicLibrary; added: number }>("music_add_links", { id, input }),
   musicAddTracks: (id: string, tracks: MusicTrack[]) => call<MusicLibrary>("music_add_tracks", { id, tracks }),

@@ -391,6 +391,25 @@ pub async fn music_rename_playlist(id: String, name: String) -> CommandResult<Li
     run(move || enabled().and_then(|()| music::rename_playlist(&id, &name))).await
 }
 
+/// Pick a picture for the playlist's cover. `None` = nothing picked.
+#[tauri::command]
+pub async fn music_set_cover(window: tauri::WebviewWindow, id: String, title: String) -> CommandResult<Option<Library>> {
+    run(enabled).await?;
+    let picked = crate::views::file_dialog(window, move |dialog| {
+        dialog.set_title(title).add_filter("Pictures", &["png", "jpg", "jpeg", "webp", "gif"]).pick_file()
+    })
+    .await?;
+    let Some(path) = picked else {
+        return Ok(None);
+    };
+    run(move || music::set_cover(&id, &path).map(Some)).await
+}
+
+#[tauri::command]
+pub async fn music_clear_cover(id: String) -> CommandResult<Library> {
+    run(move || enabled().and_then(|()| music::clear_cover(&id))).await
+}
+
 #[tauri::command]
 pub async fn music_delete_playlist(id: String) -> CommandResult<Library> {
     run(move || enabled().and_then(|()| music::delete_playlist(&id))).await
@@ -403,6 +422,8 @@ pub async fn music_delete_playlist(id: String) -> CommandResult<Library> {
 pub struct Imported {
     library: Library,
     missed: Vec<String>,
+    /// Spotify showed only the first 100 songs of the playlist.
+    cut: bool,
 }
 
 /// Progress of a Deezer import: songs looked up on YouTube so far.
@@ -413,11 +434,11 @@ fn import_progress(app: AppHandle) -> impl Fn(usize, usize) + Sync {
 }
 
 #[tauri::command]
-pub async fn music_import_playlist(app: AppHandle, link: String) -> CommandResult<Imported> {
+pub async fn music_import_playlist(app: AppHandle, link: String, name: Option<String>) -> CommandResult<Imported> {
     run(move || {
         enabled()?;
         let progress = import_progress(app);
-        music::import_playlist(&link, &progress).map(|(library, missed)| Imported { library, missed })
+        music::import_playlist(&link, name.as_deref().unwrap_or(""), &progress).map(|(library, missed, cut)| Imported { library, missed, cut })
     })
     .await
 }
@@ -427,7 +448,7 @@ pub async fn music_sync_playlist(app: AppHandle, id: String) -> CommandResult<Im
     run(move || {
         enabled()?;
         let progress = import_progress(app);
-        music::sync_playlist(&id, &progress).map(|(library, missed)| Imported { library, missed })
+        music::sync_playlist(&id, &progress).map(|(library, missed, cut)| Imported { library, missed, cut })
     })
     .await
 }
@@ -437,6 +458,25 @@ pub async fn music_sync_playlist(app: AppHandle, id: String) -> CommandResult<Im
 pub struct Added {
     library: Library,
     added: usize,
+}
+
+/// Songs added from a pasted list, and the lines not found.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AddedList {
+    library: Library,
+    added: usize,
+    missed: Vec<String>,
+}
+
+#[tauri::command]
+pub async fn music_add_list(app: AppHandle, id: String, input: String) -> CommandResult<AddedList> {
+    run(move || {
+        enabled()?;
+        let progress = import_progress(app);
+        music::add_list(&id, &input, &progress).map(|(library, missed, added)| AddedList { library, added, missed })
+    })
+    .await
 }
 
 #[tauri::command]
@@ -488,6 +528,15 @@ pub fn serve(path: &str) -> tauri::http::Response<Vec<u8>> {
     }
     let mut parts = path.trim_start_matches('/').split('/');
     match (parts.next(), parts.next(), parts.next()) {
+        (Some("cover"), Some(name), _) => match music::cover_file(name) {
+            Some((bytes, kind)) => tauri::http::Response::builder()
+                .header("Content-Type", kind)
+                .header("Access-Control-Allow-Origin", "*")
+                .header("Cache-Control", "max-age=31536000")
+                .body(bytes)
+                .unwrap_or_default(),
+            None => empty(404),
+        },
         (Some("thumb"), Some(id), size) => match music::thumb(id, size.unwrap_or("lo")) {
             Some(bytes) => tauri::http::Response::builder()
                 .header("Content-Type", "image/jpeg")

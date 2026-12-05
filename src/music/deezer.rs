@@ -4,12 +4,11 @@
 //! live/cover/sped-up versions unless the Deezer title says so). Matches are
 //! cached on disk, so an update only searches for new songs.
 
-use super::{cache_dir, edit, new_id, playlist_mut, search_items, split_url, Library, Playlist, Track};
+use super::matcher::{self, match_all};
+use super::{edit, new_id, playlist_mut, split_url, Library, Playlist};
 use serde::Deserialize;
 use serde_json::Value;
-use std::collections::HashMap;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{LazyLock, Mutex};
+use std::sync::LazyLock;
 use std::time::Duration;
 
 /// `Playlist.source` of an imported Deezer list: `deezer:playlist:<id>` or
@@ -17,8 +16,6 @@ use std::time::Duration;
 pub const PREFIX: &str = "deezer:";
 /// Songs read from one list at most.
 const MAX_SONGS: usize = 2000;
-/// YouTube searches at the same time.
-const WORKERS: usize = 3;
 
 static CLIENT: LazyLock<Option<reqwest::blocking::Client>> = LazyLock::new(|| {
     reqwest::blocking::Client::builder()
@@ -119,8 +116,15 @@ impl Song {
         }
     }
 
-    fn label(&self) -> String {
-        format!("{} - {}", self.artist.name, self.title)
+    fn song(&self) -> matcher::Song {
+        matcher::Song {
+            key: self.id.to_string(),
+            title: self.title.clone(),
+            short: self.short().to_owned(),
+            artist: self.artist.name.clone(),
+            main: self.artist.name.clone(),
+            duration: self.duration,
+        }
     }
 }
 
@@ -139,7 +143,7 @@ fn get(path: &str) -> Result<Value, &'static str> {
 }
 
 /// Name and songs of a Deezer list.
-fn read_list(kind: Kind, id: &str) -> Result<(String, Vec<Song>), &'static str> {
+fn read_list(kind: Kind, id: &str) -> Result<(String, Vec<matcher::Song>), &'static str> {
     let info = get(&format!("{}/{id}", kind.name()))?;
     let title = info["title"].as_str().unwrap_or("Deezer").trim().to_owned();
     let mut songs: Vec<Song> = Vec::new();
@@ -157,159 +161,8 @@ fn read_list(kind: Kind, id: &str) -> Result<(String, Vec<Song>), &'static str> 
         }
     }
     songs.truncate(MAX_SONGS);
-    Ok((if title.is_empty() { "Deezer".to_owned() } else { title.chars().take(80).collect() }, songs))
-}
-
-// ---------------------------------------------------------------- matching
-
-/// Deezer song id → the YouTube video picked for it (`None` = nothing good).
-type Matches = HashMap<u64, Option<Track>>;
-
-static MATCHES: Mutex<()> = Mutex::new(());
-
-fn matches_file() -> Option<std::path::PathBuf> {
-    Some(cache_dir("deezer")?.join("matches.json"))
-}
-
-fn load_matches() -> Matches {
-    matches_file().and_then(|path| std::fs::read(path).ok()).and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default()
-}
-
-fn save_matches(new: &Matches) {
-    let _guard = MATCHES.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    let mut all = load_matches();
-    all.extend(new.iter().map(|(id, track)| (*id, track.clone())));
-    if let (Some(path), Ok(bytes)) = (matches_file(), serde_json::to_vec(&all)) {
-        let _ = std::fs::write(path, bytes);
-    }
-}
-
-/// Lowercase words (letters and digits of any script).
-fn words(text: &str) -> Vec<String> {
-    text.to_lowercase().split(|c: char| !c.is_alphanumeric()).filter(|word| !word.is_empty()).map(str::to_owned).collect()
-}
-
-/// Versions nobody wants by accident.
-const UNWANTED: &[&str] = &[
-    "live", "cover", "remix", "sped", "speed", "slowed", "reverb", "nightcore", "karaoke", "instrumental", "8d", "reaction",
-    "acoustic", "piano", "tutorial", "bass", "boosted", "extended", "loop", "hour",
-];
-
-/// How well a YouTube result fits a Deezer song (higher is better), or `None`
-/// when it is clearly another recording.
-fn score(song: &Song, track: &Track, topic: bool) -> Option<i32> {
-    let gap = song.duration.abs_diff(track.duration) as i32;
-    if song.duration > 0 && gap > 30 {
-        return None;
-    }
-    let wanted = words(song.short());
-    let full = words(&song.title);
-    let found = words(&format!("{} {}", track.title, track.artist));
-    if wanted.is_empty() || found.is_empty() {
-        return None;
-    }
-    let hits = wanted.iter().filter(|word| found.contains(word)).count();
-    // At least half of the title's words.
-    if hits * 2 < wanted.len() {
-        return None;
-    }
-    let mut points = (hits * 20 / wanted.len()) as i32 * 2;
-    let artist = words(&song.artist.name);
-    if !artist.is_empty() && artist.iter().all(|word| found.contains(word)) {
-        points += 25;
-    }
-    if topic {
-        points += 20;
-    }
-    for word in UNWANTED {
-        if found.iter().any(|found| found == word) && !full.iter().any(|title| title == word) {
-            points -= 30;
-        }
-    }
-    let lower = track.title.to_lowercase();
-    if lower.contains("official audio") || lower.contains("audio officiel") {
-        points += 8;
-    } else if lower.contains("official video") || lower.contains("official music video") || lower.contains("clip officiel") {
-        points += 4;
-    }
-    if song.duration > 0 {
-        points -= gap.min(30) * 2;
-        if gap <= 2 {
-            points += 10;
-        }
-    }
-    Some(points)
-}
-
-/// The YouTube video for one Deezer song (`None` = nothing close enough).
-fn find(song: &Song) -> Result<Option<Track>, &'static str> {
-    let query = format!("{} {}", song.artist.name, song.short());
-    let results = search_items(&query)?;
-    let best = results
-        .into_iter()
-        .take(12)
-        .filter_map(|(track, topic)| score(song, &track, topic).map(|points| (points, track)))
-        .max_by_key(|(points, _)| *points);
-    Ok(best.filter(|(points, _)| *points >= 20).map(|(_, track)| Track {
-        id: track.id,
-        // Deezer's names are clean ("Song", "Artist"), YouTube's are not.
-        title: song.title.clone(),
-        artist: song.artist.name.clone(),
-        duration: track.duration,
-    }))
-}
-
-/// Look every song up (cached ones first), a few at a time.
-fn match_all(songs: &[Song], progress: &(dyn Fn(usize, usize) + Sync)) -> Result<(Vec<Track>, Vec<String>), &'static str> {
-    let cached = load_matches();
-    let mut found: Vec<Option<Option<Track>>> = songs.iter().map(|song| cached.get(&song.id).cloned()).collect();
-    let todo: Vec<usize> = (0..songs.len()).filter(|&index| found[index].is_none()).collect();
-    let total = todo.len();
-    progress(0, total);
-    if total > 0 {
-        let next = AtomicUsize::new(0);
-        let done = AtomicUsize::new(0);
-        let network = AtomicUsize::new(0);
-        let results: Mutex<Vec<(usize, Option<Track>)>> = Mutex::new(Vec::new());
-        std::thread::scope(|scope| {
-            for _ in 0..WORKERS.min(total) {
-                scope.spawn(|| loop {
-                    let slot = next.fetch_add(1, Ordering::SeqCst);
-                    let Some(&index) = todo.get(slot) else { break };
-                    // A dead line: stop instead of failing every song.
-                    if network.load(Ordering::SeqCst) >= 3 {
-                        break;
-                    }
-                    match find(&songs[index]) {
-                        Ok(track) => results.lock().unwrap_or_else(|p| p.into_inner()).push((index, track)),
-                        Err(_) => {
-                            network.fetch_add(1, Ordering::SeqCst);
-                        }
-                    }
-                    progress(done.fetch_add(1, Ordering::SeqCst) + 1, total);
-                });
-            }
-        });
-        let results = results.into_inner().unwrap_or_else(|p| p.into_inner());
-        let new: Matches = results.iter().map(|(index, track)| (songs[*index].id, track.clone())).collect();
-        save_matches(&new);
-        for (index, track) in results {
-            found[index] = Some(track);
-        }
-        if network.load(Ordering::SeqCst) >= 3 && found.iter().all(|entry| !matches!(entry, Some(Some(_)))) {
-            return Err("network");
-        }
-    }
-    let mut tracks = Vec::new();
-    let mut missed = Vec::new();
-    for (song, entry) in songs.iter().zip(found) {
-        match entry {
-            Some(Some(track)) if !tracks.iter().any(|known: &Track| known.id == track.id) => tracks.push(track),
-            Some(Some(_)) => {}
-            _ => missed.push(song.label()),
-        }
-    }
-    Ok((tracks, missed))
+    let name = if title.is_empty() { "Deezer".to_owned() } else { title.chars().take(80).collect() };
+    Ok((name, songs.iter().map(Song::song).collect()))
 }
 
 // ---------------------------------------------------------------- import
@@ -322,7 +175,7 @@ pub fn import(input: &str, progress: &(dyn Fn(usize, usize) + Sync)) -> Result<(
     }
     let (tracks, missed) = match_all(&songs, progress)?;
     let library = edit(|library| {
-        library.playlists.push(Playlist { id: new_id(), name: title, source: format!("{PREFIX}{}:{id}", kind.name()), tracks });
+        library.playlists.push(Playlist { id: new_id(), name: title, source: format!("{PREFIX}{}:{id}", kind.name()), tracks, ..Default::default() });
         Ok(())
     })?
     .0;
@@ -365,7 +218,7 @@ mod tests {
         println!("{title}: {} songs", songs.len());
         let mut hit = 0;
         for song in songs.iter().take(count) {
-            match find(song).expect("search") {
+            match matcher::find(song).expect("search") {
                 Some(track) => {
                     hit += 1;
                     println!("OK   {} ({}s) -> {} ({}s)", song.label(), song.duration, track.id, track.duration);

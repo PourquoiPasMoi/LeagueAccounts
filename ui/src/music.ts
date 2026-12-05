@@ -8,7 +8,8 @@
 // while this page is shown and music plays. In the tray the webview stops
 // drawing (Rust hides it), so every animation here stops by itself.
 
-import { ApiError, api, events, musicCover, type MusicLibrary, type MusicPlaylist, type MusicTrack } from "./api";
+import { ApiError, api, events, musicCover,
+  playlistCover, type MusicLibrary, type MusicPlaylist, type MusicTrack } from "./api";
 import { $, contextMenu, esc, fragment, modal, toast } from "./dom";
 import { icon } from "./icons";
 import { errorText, t } from "./i18n";
@@ -559,7 +560,7 @@ function renderNav(): void {
         .map(
           (playlist) => `
         <button type="button" class="music-nav-row" data-view="${esc(playlist.id)}" aria-selected="${view === playlist.id}">
-          ${playlist.tracks[0] ? `<img src="${esc(musicCover(playlist.tracks[0].id, "lo"))}" alt="" loading="lazy"/>` : `<span class="music-nav-blank">${icon("list-music", 14)}</span>`}
+          ${playlist.cover ? `<img src="${esc(playlistCover(playlist.cover))}" alt="" loading="lazy"/>` : playlist.tracks[0] ? `<img src="${esc(musicCover(playlist.tracks[0].id, "lo"))}" alt="" loading="lazy"/>` : `<span class="music-nav-blank">${icon("list-music", 14)}</span>`}
           <span>${esc(playlist.name)}</span>
           ${queueSource === playlist.id && playing ? `<span class="music-eq is-playing" aria-hidden="true"><i></i><i></i><i></i></span>` : `<em>${playlist.tracks.length}</em>`}
         </button>`,
@@ -610,11 +611,26 @@ function renderMain(): void {
   const covers = playlist.tracks.slice(0, 4);
   main.innerHTML = `
     <header class="music-head">
-      <div class="music-head-cover${covers.length >= 4 ? " is-grid" : ""}">
-        ${covers.length ? (covers.length >= 4 ? covers : covers.slice(0, 1)).map((track) => `<img src="${esc(musicCover(track.id, covers.length >= 4 ? "lo" : "hi"))}" alt=""/>`).join("") : icon("list-music", 34)}
-      </div>
+      <button type="button" class="music-head-cover${!playlist.cover && covers.length >= 4 ? " is-grid" : ""}" data-music="cover" data-tooltip="${esc(t("music.coverChange"))}" aria-label="${esc(t("music.coverChange"))}">
+        ${
+          playlist.cover
+            ? `<img src="${esc(playlistCover(playlist.cover))}" alt=""/>`
+            : covers.length
+              ? (covers.length >= 4 ? covers : covers.slice(0, 1)).map((track) => `<img src="${esc(musicCover(track.id, covers.length >= 4 ? "lo" : "hi"))}" alt=""/>`).join("")
+              : icon("list-music", 34)
+        }
+        <span class="music-head-cover-edit" aria-hidden="true">${icon("pencil", 18)}</span>
+      </button>
       <div class="music-head-text">
-        <span class="music-head-kind">${esc(playlist.source ? t("music.fromYoutube") : t("music.playlist"))}</span>
+        <span class="music-head-kind">${esc(
+          playlist.source.startsWith("spotify:")
+            ? t("music.fromSpotify")
+            : playlist.source.startsWith("deezer:")
+              ? t("music.fromDeezer")
+              : playlist.source
+                ? t("music.fromYoutube")
+                : t("music.playlist"),
+        )}</span>
         <h3>${esc(playlist.name)}</h3>
         <span class="music-head-sub">${esc(songsText(playlist.tracks.length))}${total ? ` · ${esc(lengthText(total))}` : ""}</span>
         <div class="music-head-actions">
@@ -833,11 +849,32 @@ function showMissed(missed: string[]): void {
   });
 }
 
+/** Several non-empty lines: a pasted list of songs. */
+function isList(text: string): boolean {
+  return text.split(/\r?\n/).filter((line) => line.trim()).length > 1;
+}
+
+/** Spotify showed only part of a playlist: how to add the rest. */
+async function showCut(cut: boolean): Promise<void> {
+  if (!cut) return;
+  await modal({
+    title: t("music.cutTitle"),
+    body: `<p class="hint">${esc(t("music.cutHint"))}</p>`,
+    actions: [{ label: t("common.ok"), value: "ok", kind: "primary" }],
+  });
+}
+
 async function importPlaylist(): Promise<void> {
-  const link = await ask(t("music.importTitle"), t("music.playlistLink"), "", t("music.importButton"), t("music.importHint"));
+  const link = await ask(t("music.importTitle"), t("music.playlistLink"), "", t("music.importButton"), t("music.importHint"), true);
   if (!link) return;
+  let name: string | undefined;
+  if (isList(link)) {
+    const asked = await ask(t("music.newPlaylist"), t("music.listName"), "", t("music.importButton"));
+    if (!asked) return;
+    name = asked;
+  }
   toast("info", t("music.importing"));
-  const result = await withProgress(() => busy(null, () => api.musicImportPlaylist(link), t("music.importTitle")));
+  const result = await withProgress(() => busy(null, () => api.musicImportPlaylist(link, name), t("music.importTitle")));
   if (!result) return;
   const next = result.library;
   const made = next.playlists[next.playlists.length - 1];
@@ -845,16 +882,31 @@ async function importPlaylist(): Promise<void> {
   store("musicView", view);
   await refreshLibrary(next);
   if (made) toast("success", made.name, songsText(made.tracks.length));
+  await showCut(result.cut);
   showMissed(result.missed);
 }
 
 async function addSongs(playlist: MusicPlaylist, button: HTMLElement | null): Promise<void> {
   const input = await ask(t("music.addTitle", { name: playlist.name }), t("music.links"), "", t("music.addButton"), t("music.addHint"), true);
   if (!input) return;
-  const result = await busy(button, () => api.musicAddLinks(playlist.id, input), t("music.addSongs"));
+  // Only YouTube links: added as they are. Anything else is looked up on YouTube.
+  const youtubeOnly = input
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .every((line) => /youtu\.?be|^[\w-]{11}$/i.test(line));
+  if (youtubeOnly) {
+    const result = await busy(button, () => api.musicAddLinks(playlist.id, input), t("music.addSongs"));
+    if (!result) return;
+    await refreshLibrary(result.library);
+    toast("success", t("music.added", { count: result.added }));
+    return;
+  }
+  const result = await withProgress(() => busy(button, () => api.musicAddList(playlist.id, input), t("music.addSongs")));
   if (!result) return;
   await refreshLibrary(result.library);
   toast("success", t("music.added", { count: result.added }));
+  showMissed(result.missed);
 }
 
 function addMenu(track: MusicTrack, x: number, y: number): void {
@@ -889,6 +941,12 @@ function addMenu(track: MusicTrack, x: number, y: number): void {
   ]);
 }
 
+/** Pick a picture for the playlist's cover. */
+async function changeCover(playlist: MusicPlaylist): Promise<void> {
+  const next = await busy(null, () => api.musicSetCover(playlist.id, t("music.coverChange")), t("music.coverChange"));
+  if (next) await refreshLibrary(next);
+}
+
 function moreMenu(playlist: MusicPlaylist, x: number, y: number): void {
   contextMenu(x, y, [
     {
@@ -902,16 +960,36 @@ function moreMenu(playlist: MusicPlaylist, x: number, y: number): void {
           if (next) await refreshLibrary(next);
         })(),
     },
+    {
+      icon: "pencil",
+      label: t("music.coverChange"),
+      run: () => void changeCover(playlist),
+    },
+    ...(playlist.cover
+      ? [
+          {
+            icon: "undo",
+            label: t("music.coverReset"),
+            run: () =>
+              void busy(null, () => api.musicClearCover(playlist.id), t("music.coverReset")).then((next) => next && refreshLibrary(next)),
+          },
+        ]
+      : []),
     ...(playlist.source
       ? [
           {
             icon: "refresh-cw",
-            label: playlist.source.startsWith("deezer:") ? t("music.syncDeezer") : t("music.sync"),
+            label: playlist.source.startsWith("deezer:")
+              ? t("music.syncDeezer")
+              : playlist.source.startsWith("spotify:")
+                ? t("music.syncSpotify")
+                : t("music.sync"),
             run: () =>
-              void withProgress(() => busy(null, () => api.musicSyncPlaylist(playlist.id), t("music.sync"))).then((result) => {
+              void withProgress(() => busy(null, () => api.musicSyncPlaylist(playlist.id), t("music.sync"))).then(async (result) => {
                 if (!result) return;
                 void refreshLibrary(result.library);
                 toast("success", t("music.synced"));
+                await showCut(result.cut);
                 showMissed(result.missed);
               }),
           },
@@ -1095,6 +1173,7 @@ export async function openMusic(): Promise<void> {
     if (playlist && action === "play-all") playList(playlist.tracks, playlist.id, 0);
     if (playlist && action === "shuffle-all") playList(playlist.tracks, playlist.id, 0, true);
     if (playlist && action === "add") void addSongs(playlist, button);
+    if (playlist && action === "cover") void changeCover(playlist);
     if (playlist && action === "more") {
       const rect = button.getBoundingClientRect();
       moreMenu(playlist, rect.left, rect.bottom + 4);

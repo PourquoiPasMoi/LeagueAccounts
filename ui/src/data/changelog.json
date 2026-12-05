@@ -1,5 +1,51 @@
 [
  {
+  "version": "5.18.2",
+  "date": "2026-12-04",
+  "items": {
+   "en": [
+    "Music player: import a Spotify playlist, album or song. Paste its link: every song is found on YouTube, and “Update from Spotify” brings in new songs later. Whole playlists are read, however long.",
+    "You can also paste a list of songs, one per line (Spotify or Deezer song links, or “Artist - Title”), to make a playlist or add to one.",
+    "Playlists can have their own cover image: click the cover at the top of a playlist and pick a picture."
+   ],
+   "tr": [
+    "Müzik çalar: Spotify çalma listesi, albüm veya şarkı içe aktarın. Bağlantısını yapıştırın: her şarkı YouTube'da bulunur, “Spotify'dan güncelle” yeni şarkıları sonradan ekler. Listeler ne kadar uzun olursa olsun tamamı okunur.",
+    "Satır başına bir şarkı olacak şekilde (Spotify veya Deezer şarkı bağlantıları ya da “Sanatçı - Başlık”) bir liste yapıştırarak çalma listesi oluşturabilir veya listeye ekleyebilirsiniz.",
+    "Çalma listelerinin kendi kapak resmi olabilir: listenin üstündeki kapağa tıklayıp bir resim seçin."
+   ],
+   "de": [
+    "Musikplayer: Spotify-Playlist, -Album oder -Song importieren. Link einfügen: Jeder Song wird auf YouTube gesucht, „Von Spotify aktualisieren“ holt später neue Songs. Playlists werden vollständig gelesen, egal wie lang.",
+    "Du kannst auch eine Songliste einfügen, ein Song pro Zeile (Spotify- oder Deezer-Songlinks oder „Künstler - Titel“), um eine Playlist zu erstellen oder zu ergänzen.",
+    "Playlists können ein eigenes Titelbild haben: oben in der Playlist auf das Cover klicken und ein Bild wählen."
+   ],
+   "es": [
+    "Reproductor de música: importa una lista, un álbum o una canción de Spotify. Pega su enlace: cada canción se busca en YouTube y «Actualizar desde Spotify» añade las nuevas más tarde. Las listas se leen enteras, sean largas o no.",
+    "También puedes pegar una lista de canciones, una por línea (enlaces de canciones de Spotify o Deezer, o «Artista - Título»), para crear una playlist o añadir a una.",
+    "Las listas pueden tener su propia imagen de portada: haz clic en la portada arriba de la lista y elige una imagen."
+   ],
+   "fr": [
+    "Lecteur de musique : importez une playlist, un album ou un titre Spotify. Collez son lien : chaque titre est trouvé sur YouTube, et « Mettre à jour depuis Spotify » ajoute les nouveaux plus tard. Les playlists sont lues en entier, quelle que soit leur longueur.",
+    "Vous pouvez aussi coller une liste de titres, un par ligne (liens de titres Spotify ou Deezer, ou « Artiste - Titre »), pour créer une playlist ou en compléter une.",
+    "Les playlists peuvent avoir leur propre image de couverture : cliquez sur la couverture en haut de la playlist et choisissez une image."
+   ],
+   "pt": [
+    "Player de música: importe uma playlist, álbum ou música do Spotify. Cole o link: cada música é encontrada no YouTube, e “Atualizar do Spotify” traz as novas depois. As playlists são lidas inteiras, por maiores que sejam.",
+    "Também pode colar uma lista de músicas, uma por linha (links de músicas do Spotify ou Deezer, ou “Artista - Título”), para criar uma playlist ou acrescentar a uma.",
+    "As playlists podem ter a sua própria imagem de capa: clique na capa no topo da playlist e escolha uma imagem."
+   ],
+   "zh": [
+    "音乐播放器：导入 Spotify 歌单、专辑或歌曲。粘贴链接：每首歌都会在 YouTube 上找到，“从 Spotify 更新”之后会加入新歌。无论歌单多长都会完整读取。",
+    "也可以粘贴歌曲列表，每行一首（Spotify 或 Deezer 歌曲链接，或“艺人 - 歌名”），用来创建歌单或添加到歌单。",
+    "播放列表可以使用自己的封面图片：点击播放列表顶部的封面并选择一张图片。"
+   ],
+   "zhTw": [
+    "音樂播放器：匯入 Spotify 播放清單、專輯或歌曲。貼上連結：每首歌都會在 YouTube 上找到，「從 Spotify 更新」之後會加入新歌。無論清單多長都會完整讀取。",
+    "也可以貼上歌曲清單，每行一首（Spotify 或 Deezer 歌曲連結，或「藝人 - 歌名」），用來建立播放清單或加入播放清單。",
+    "播放清單可以使用自己的封面圖片：點擊播放清單頂部的封面並選擇一張圖片。"
+   ]
+  }
+ },
+ {
   "version": "5.18.1",
   "date": "2026-12-04",
   "items": {
