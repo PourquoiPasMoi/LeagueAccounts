@@ -143,6 +143,7 @@ impl Details<'_> {
                 detail: format!("{before}+{after}"),
                 ally: None,
                 mine: true,
+                took: None,
             });
         }
         facts.moments.sort_by(|a, b| a.time.total_cmp(&b.time));
@@ -177,6 +178,7 @@ impl Details<'_> {
             title: String::new(),
             posts: Vec::new(),
             notes: Vec::new(),
+            locked: false,
         }
     }
 }

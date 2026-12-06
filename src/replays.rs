@@ -386,11 +386,13 @@ pub fn download(client: &LeagueApi, game_id: i64) -> bool {
         .is_some_and(|(status, _)| (200..300).contains(&status))
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WatchError {
     InGame,
     OldPatch,
     Failed,
+    /// League answered the watch request with an error (status and its message).
+    Refused(String),
 }
 
 /// Opens a replay in the game through the client. The file must be in the
@@ -398,7 +400,7 @@ pub enum WatchError {
 pub fn watch(client: &LeagueApi, kept: &Path, client_dir: &Path, name: &str) -> Result<(), WatchError> {
     let (_, game_id) = split_name(name).ok_or(WatchError::Failed)?;
     let phase = client.get_json("/lol-gameflow/v1/gameflow-phase").map(|value| text(&value)).unwrap_or_default();
-    if matches!(phase.as_str(), "InProgress" | "Reconnect" | "GameStart" | "ChampSelect") {
+    if matches!(phase.as_str(), "InProgress" | "Reconnect" | "GameStart" | "ChampSelect" | "Matchmaking" | "ReadyCheck") {
         return Err(WatchError::InGame);
     }
     let in_client = client_dir.join(name);
@@ -418,13 +420,13 @@ pub fn watch(client: &LeagueApi, kept: &Path, client_dir: &Path, name: &str) -> 
             _ => break,
         }
     }
-    let started = client
-        .send("POST", &format!("/lol-replays/v1/rofls/{game_id}/watch"), Some(&json!({ "componentType": COMPONENT })))
-        .is_some_and(|(status, _)| (200..300).contains(&status));
-    if started {
-        Ok(())
-    } else {
-        Err(WatchError::Failed)
+    match client.send("POST", &format!("/lol-replays/v1/rofls/{game_id}/watch"), Some(&json!({ "componentType": COMPONENT }))) {
+        Some((status, _)) if (200..300).contains(&status) => Ok(()),
+        Some((status, body)) => {
+            let message = body.get("message").and_then(|value| value.as_str()).unwrap_or_default();
+            Err(WatchError::Refused(format!("{status} {message}").trim().to_owned()))
+        }
+        None => Err(WatchError::Failed),
     }
 }
 

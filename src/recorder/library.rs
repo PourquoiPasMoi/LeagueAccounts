@@ -66,6 +66,8 @@ pub struct RecordingMeta {
     pub posts: Vec<DiscordPost>,
     /// The player's own notes on moments of the video (review), by time.
     pub notes: Vec<Note>,
+    /// Locked by the player: never deleted (by hand, by the disk limit or by "keep for").
+    pub locked: bool,
 }
 
 /// A note the player wrote at a moment of the video.
@@ -317,8 +319,14 @@ pub fn waves_file(video: &Path) -> PathBuf {
 /// A champ select recording an older version kept although the game never
 /// started (dodge): no champion, no moment, no game part, nothing the player
 /// added, and short.
+/// The player locked this recording.
+pub fn is_locked(entry: &Entry) -> bool {
+    entry.meta.as_ref().is_some_and(|meta| meta.locked)
+}
+
 pub fn is_dodged(meta: &RecordingMeta) -> bool {
-    meta.kind == "game"
+    !meta.locked
+        && meta.kind == "game"
         && meta.champion.is_empty()
         && meta.moments.is_empty()
         && meta.champ_select == 0.0
@@ -368,7 +376,7 @@ pub fn apply_retention(root: &Path, keep_hours: &dyn Fn(&str) -> u32, keep: Opti
             continue;
         }
         let Some(path) = resolve(root, &entry.path) else { continue };
-        if keep.as_ref().is_some_and(|keep| *keep == path) {
+        if keep.as_ref().is_some_and(|keep| *keep == path) || is_locked(entry) {
             continue;
         }
         if delete(&path).is_ok() {
@@ -403,7 +411,7 @@ pub fn enforce_limit_by(root: &Path, limit: u64, keep: Option<&Path>, rank: &dyn
             break;
         }
         let Some(path) = resolve(root, &game.path) else { continue };
-        if keep.as_ref().is_some_and(|keep| *keep == path) {
+        if keep.as_ref().is_some_and(|keep| *keep == path) || is_locked(game) {
             continue;
         }
         if delete(&path).is_ok() {

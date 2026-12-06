@@ -27,6 +27,8 @@ pub struct Moment {
     /// The player took part (every moment saved since objectives were filtered
     /// to the player's own; older files lack it on objectives of both teams).
     pub mine: bool,
+    /// For objectives: the player got the last hit (true) or assisted (false).
+    pub took: Option<bool>,
 }
 
 /// What the recording learned about the game.
@@ -240,7 +242,16 @@ impl MomentTracker {
     }
 
     fn push(&mut self, kind: &str, game_time: f64, offset: f64, detail: String, ally: Option<bool>) {
-        self.facts.moments.push(Moment { kind: kind.to_owned(), time: (game_time + offset).max(0.0), game_time, detail, ally, mine: true });
+        self.facts.moments.push(Moment { kind: kind.to_owned(), time: (game_time + offset).max(0.0), game_time, detail, ally, mine: true, took: None });
+    }
+
+    /// An objective the player took part in: last hit or assist.
+    fn objective(&mut self, kind: &str, event: &Value, game_time: f64, offset: f64, detail: String) {
+        let took = self.is_me(event["KillerName"].as_str().unwrap_or_default());
+        self.push(kind, game_time, offset, detail, Some(true));
+        if let Some(moment) = self.facts.moments.last_mut() {
+            moment.took = Some(took);
+        }
     }
 
     /// First blood and multikills come as their own event next to the kill
@@ -299,12 +310,12 @@ impl MomentTracker {
             }
             "FirstBlood" if self.is_me(&text("Recipient")) => self.upgrade_kill("firstBlood", time, offset, String::new()),
             // Objectives only when the player took part: last hit or assist.
-            "DragonKill" if self.involved(event) => self.push("dragon", time, offset, text("DragonType"), Some(true)),
-            "BaronKill" if self.involved(event) => self.push("baron", time, offset, String::new(), Some(true)),
-            "HeraldKill" if self.involved(event) => self.push("herald", time, offset, String::new(), Some(true)),
-            "HordeKill" if self.involved(event) => self.push("grubs", time, offset, String::new(), Some(true)),
-            "TurretKilled" if self.involved(event) => self.push("tower", time, offset, String::new(), Some(true)),
-            "InhibKilled" if self.involved(event) => self.push("inhibitor", time, offset, String::new(), Some(true)),
+            "DragonKill" if self.involved(event) => self.objective("dragon", event, time, offset, text("DragonType")),
+            "BaronKill" if self.involved(event) => self.objective("baron", event, time, offset, String::new()),
+            "HeraldKill" if self.involved(event) => self.objective("herald", event, time, offset, String::new()),
+            "HordeKill" if self.involved(event) => self.objective("grubs", event, time, offset, String::new()),
+            "TurretKilled" if self.involved(event) => self.objective("tower", event, time, offset, String::new()),
+            "InhibKilled" if self.involved(event) => self.objective("inhibitor", event, time, offset, String::new()),
             // An ace counts when the player got the kill that finished it.
             "Ace" if self.is_me(&text("Acer")) => self.push("ace", time, offset, String::new(), Some(true)),
             "GameEnd" => {

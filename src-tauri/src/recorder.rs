@@ -1742,6 +1742,9 @@ pub async fn delete_recording(app: AppHandle, path: String) -> CommandResult<()>
     if is_being_recorded(&file) {
         return Err(fail("recording_busy"));
     }
+    if library::read_meta(&file).is_some_and(|meta| meta.locked) {
+        return Err(fail("recording_locked"));
+    }
     // The game's League replay goes with it (from the app's folder and the client's).
     let root = prefs().root();
     let replay = library::list(&root)
@@ -1923,6 +1926,21 @@ pub async fn rename_recording(app: AppHandle, path: String, name: String) -> Com
 }
 
 /// The player's notes on a recording (review): replaces the whole list.
+#[tauri::command]
+pub async fn set_recording_locked(path: String, locked: bool) -> CommandResult<bool> {
+    let root = prefs().root();
+    tauri::async_runtime::spawn_blocking(move || {
+        let file = library::resolve(&root, &path).ok_or("recording_missing")?;
+        let mut meta = library::read_meta(&file).unwrap_or_default();
+        meta.locked = locked;
+        library::write_meta(&file, &meta).map_err(|_| "file_write")?;
+        Ok(locked)
+    })
+    .await
+    .map_err(|_| fail("operation_failed"))?
+    .map_err(fail)
+}
+
 #[tauri::command]
 pub async fn set_recording_notes(path: String, notes: Vec<library::Note>) -> CommandResult<Vec<library::Note>> {
     let root = prefs().root();

@@ -712,6 +712,7 @@ export const api = {
   championSkins: (championId: number) => call<SkinInfo[]>("champion_skins", { championId }),
   replaysList: () => call<ReplaysView>("replays_list"),
   replaySetKeep: (keep: boolean) => call<void>("replay_set_keep", { keep }),
+  replayKeep: () => call<boolean>("replay_keep"),
   replayWatch: (name: string) => call<void>("replay_watch", { name }),
   replayDelete: (name: string) => call<boolean>("replay_delete", { name }),
   replayOpenFolder: (name: string | null) => call<void>("replay_open_folder", { name }),
@@ -825,6 +826,7 @@ export const api = {
   setNotifyTexts: (texts: Record<string, string>) => call<void>("set_notify_texts", { texts }),
   testNotification: () => call<void>("test_notification"),
   setRecordingNotes: (path: string, notes: RecordingNote[]) => call<RecordingNote[]>("set_recording_notes", { path, notes }),
+  setRecordingLocked: (path: string, locked: boolean) => call<boolean>("set_recording_locked", { path, locked }),
   /** All recordings not in AV1 yet, or only `paths`. */
   startConvert: (paths: string[] | null = null) => call<ConvertStatus>("start_convert", { paths }),
   stopConvert: () => call<void>("stop_convert"),
@@ -1257,6 +1259,8 @@ export interface Moment {
   ally: boolean | null;
   /** The player took part; missing on both teams' objectives in older recordings. */
   mine?: boolean;
+  /** Objectives: last hit by the player (true) or an assist (false); missing in older recordings. */
+  took?: boolean | null;
 }
 
 export interface RecordingMeta {
@@ -1295,6 +1299,8 @@ export interface RecordingMeta {
   posts?: DiscordPost[];
   /** The player's own notes on moments of the video. */
   notes?: RecordingNote[];
+  /** Locked: cannot be deleted. */
+  locked?: boolean;
 }
 
 /** A note written at a moment of a recording. */

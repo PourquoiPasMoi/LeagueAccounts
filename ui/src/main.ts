@@ -19,13 +19,11 @@ import "./gameinfo.css";
 import "./music.css";
 import "./companion.css";
 import "./patchnotes.css";
-import "./replays.css";
 import "./teamview.css";
 // Final layer of the design: must stay the last stylesheet.
 import "./polish.css";
 import { openRecordings } from "./recordings";
 import { openPatchNotes } from "./patchnotes";
-import { openReplays } from "./replays";
 import { askBackupPassphrase, autoAcceptSection, remotePage, sendRemoteTexts, watchRemoteNote, companionNav, companionPages, guideDue, openGuide, openOverview, sendNotifyTexts, wireCompanionSettings } from "./companion";
 import { initMusic, musicOn, musicSpeed, openMusic, setMusicEnabled } from "./music";
 import type { DecayInfo, DiscordWebhook, ModeRule, RecorderPrefs, RecorderStatus } from "./api";
@@ -964,6 +962,7 @@ async function openSettings(): Promise<void> {
   const recorderLoaded = await guard(() => api.recorderPrefs(), "toast.settingsFailed");
   if (!recorderLoaded.ok) return;
   const recorder = recorderLoaded.value;
+  const keepReplays = await api.replayKeep().catch(() => true);
   let recorderFolder = recorder.folder;
   // The folder in use: Change saves it at once, so Save does not ask again.
   let recorderRoot = recorder.root;
@@ -1114,6 +1113,7 @@ async function openSettings(): Promise<void> {
             ${toggle("recCursor", recorder.cursor, t("settings.recCursor"), t("settings.recCursorHint"))}
             ${toggle("recAutoHighlights", recorder.autoHighlights, t("settings.recAutoHighlights"), t("settings.recAutoHighlightsHint"))}
             ${toggle("recTeamView", recorder.teamView, t("settings.recTeamView"), t("settings.recTeamViewHint"))}
+            ${toggle("recKeepReplays", keepReplays, t("rp.keep"), t("rp.keepHint"))}
             ${toggle("recReplayWatch", recorder.replayWatch, t("settings.recReplayWatch"), t("settings.recReplayWatchHint"))}
           </div>
           <div class="settings-group">
@@ -1539,6 +1539,7 @@ async function openSettings(): Promise<void> {
       };
       const recorderSaved = await guard(() => api.setRecorderPrefs(recorderPrefs), "toast.settingsFailed");
       if (!recorderSaved.ok) return false;
+      if (checked("recKeepReplays") !== keepReplays) await api.replaySetKeep(checked("recKeepReplays")).catch(() => undefined);
       // The folder changed: the recordings of the old one can follow.
       if (recorderSaved.value.root !== recorderRoot) {
         const before = recorderRoot;
@@ -2021,7 +2022,6 @@ function wire(): void {
       if (action === "game-settings") void openGameSettings();
       if (action === "recordings") void openRecordings();
       if (action === "overview") showOverview();
-      if (action === "replays") void openReplays();
       if (action === "patch-notes") void openPatchNotes(($("#version").textContent ?? "").replace(/^v/, ""));
       if (action === "remote") openSettingsAt("remote");
       if (action === "music") void openMusic();

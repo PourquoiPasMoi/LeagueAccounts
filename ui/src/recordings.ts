@@ -29,6 +29,33 @@ const FILTERS: [Filter, MessageKey][] = [
   ["notes", "rec.filterNotes"],
 ];
 const KILLS = new Set(["kill", "multikill", "firstBlood"]);
+
+/** Moment kinds the player can hide (Show menu in the viewer), saved in localStorage. */
+const SHOW_GROUPS: [string, MessageKey, (moment: Moment & { note?: number }) => boolean][] = [
+  ["kills", "rec.show.kills", (moment) => KILLS.has(moment.kind)],
+  ["deaths", "rec.show.deaths", (moment) => moment.kind === "death"],
+  ["assists", "rec.show.assists", (moment) => moment.kind === "assist"],
+  ["dragons", "rec.show.dragons", (moment) => moment.kind === "dragon"],
+  ["baron", "rec.show.baron", (moment) => moment.kind === "baron"],
+  ["herald", "rec.show.herald", (moment) => moment.kind === "herald" || moment.kind === "grubs"],
+  ["towers", "rec.show.towers", (moment) => moment.kind === "tower"],
+  ["inhibitors", "rec.show.inhibitors", (moment) => moment.kind === "inhibitor"],
+  ["ace", "rec.show.ace", (moment) => moment.kind === "ace"],
+  ["objAssists", "rec.show.objAssists", (moment) => OBJECTIVES.has(moment.kind) && moment.took === false],
+  ["bookmarks", "rec.show.bookmarks", (moment) => moment.kind === "bookmark"],
+  ["notes", "rec.show.notes", (moment) => moment.kind === "note"],
+  ["gameEnd", "rec.show.gameEnd", (moment) => moment.kind === "gameEnd"],
+];
+const HIDDEN_KEY = "recHiddenMoments";
+const hiddenMoments = new Set<string>((() => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? "[]");
+    return Array.isArray(saved) ? saved.filter((item): item is string => typeof item === "string") : [];
+  } catch {
+    return [];
+  }
+})());
+const momentShown = (moment: Moment & { note?: number }) => !SHOW_GROUPS.some(([id, , test]) => hiddenMoments.has(id) && test(moment));
 function matches(moment: Moment, filter: Filter): boolean {
   if (filter === "kills") return KILLS.has(moment.kind);
   if (filter === "deaths") return moment.kind === "death";
@@ -312,7 +339,9 @@ function momentTone(moment: Moment): string {
 function momentTooltip(moment: Moment): string {
   if (moment.kind === "note") return `${t("moment.note")} · ${clock(moment.time)}\n${moment.detail}`;
   const parts = [momentLabel(moment), clock(moment.gameTime)];
-  if (moment.ally === true) parts.push(t("rec.allyTeam"));
+  if (moment.took === true) parts.push(t("rec.tookIt"));
+  else if (moment.took === false) parts.push(t("rec.objAssist"));
+  else if (moment.ally === true) parts.push(t("rec.allyTeam"));
   if (moment.ally === false) parts.push(t("rec.enemyTeam"));
   if (moment.detail && !["multikill", "gameEnd", "bookmark"].includes(moment.kind)) parts.push(moment.detail);
   return `${parts.join(" · ")}\n${t("rec.momentClipHint")}`;
@@ -478,7 +507,7 @@ export async function openRecordings(focus?: string): Promise<void> {
   let speed = 1;
   let keysShown = false;
 
-  const currentMoments = (): Mark[] => marksOf(selected).filter((moment) => matches(moment, filter));
+  const currentMoments = (): Mark[] => marksOf(selected).filter((moment) => momentShown(moment) && matches(moment, filter));
   const isRecording = (entry: Recording) => status.recording && status.path === entry.path;
   const accounts = () => [...new Set(view.entries.map((entry) => entry.account))].sort((a, b) => (a === UNKNOWN ? 1 : b === UNKNOWN ? -1 : a.localeCompare(b)));
   const shown = () => view.entries.filter((entry) => entry.kind === kind && (!account || entry.account === account));
@@ -572,7 +601,7 @@ export async function openRecordings(focus?: string): Promise<void> {
         <div class="rec-row-main"><strong>${esc(meta?.title || (entry.kind === "game" && meta?.champion ? meta.champion : title(entry)))}</strong>${score ? `<span class="rec-kda">${esc(score)}</span>` : ""}${result}${live}</div>
         <div class="rec-row-tags">${tag}</div>
         <div class="rec-row-sub">${esc(details)}</div>
-        ${selecting ? "" : `<button class="rec-row-delete" data-rec="delete" data-tooltip="${esc(t("menu.delete"))}" aria-label="${esc(t("menu.delete"))}">${icon("trash", 13)}</button>`}
+        ${meta?.locked ? `<span class="rec-row-lock" data-tooltip="${esc(t("rec.lockedHint"))}" aria-label="${esc(t("rec.locked"))}">${icon("lock", 12)}</span>` : selecting ? "" : `<button class="rec-row-delete" data-rec="delete" data-tooltip="${esc(t("menu.delete"))}" aria-label="${esc(t("menu.delete"))}">${icon("trash", 13)}</button>`}
       </div>`;
   };
 
@@ -650,7 +679,7 @@ export async function openRecordings(focus?: string): Promise<void> {
     const moments = currentMoments();
     track.querySelectorAll(".rec-marker").forEach((marker) => marker.remove());
     track.querySelector("[data-rec-handle]")?.insertAdjacentHTML("beforebegin", moments.map(markerHtml).join(""));
-    const all = marksOf(selected);
+    const all = marksOf(selected).filter(momentShown);
     side.querySelectorAll<HTMLElement>("[data-rec-filter]").forEach((button) => {
       button.setAttribute("aria-pressed", String(button.dataset.recFilter === filter));
       const count = all.filter((moment) => matches(moment, button.dataset.recFilter as Filter)).length;
@@ -659,7 +688,10 @@ export async function openRecordings(focus?: string): Promise<void> {
     });
     const rows = moments
       .map((moment, index) => {
-        const detail = moment.detail && !["multikill", "gameEnd", "bookmark"].includes(moment.kind) ? moment.detail : moment.ally === true ? t("rec.allyTeam") : moment.ally === false ? t("rec.enemyTeam") : "";
+        const detail =
+          moment.took === true ? t("rec.tookIt") + (moment.detail ? ` · ${moment.detail}` : "")
+          : moment.took === false ? t("rec.objAssist") + (moment.detail ? ` · ${moment.detail}` : "")
+          : moment.detail && !["multikill", "gameEnd", "bookmark"].includes(moment.kind) ? moment.detail : moment.ally === true ? t("rec.allyTeam") : moment.ally === false ? t("rec.enemyTeam") : "";
         if (moment.kind === "note") {
           // A note: its text in full, and a pencil to change or delete it.
           return `<div class="rec-side-note"><button class="rec-side-row is-note tone-note" data-rec-moment="${index}">
@@ -748,7 +780,8 @@ export async function openRecordings(focus?: string): Promise<void> {
       ${entry.kind === "clip" ? `<button class="btn btn-ghost" data-rec="discord-post">${icon("upload", 14)}<span>${esc(t("rec.discordPost"))}</span></button>` : ""}
       ${entry.kind === "clip" && !isDiscord(entry) ? `<button class="btn btn-ghost" data-rec="discord-version" data-tooltip="${esc(t("rec.discordVersionHint"))}">${icon("upload", 14)}<span>${esc(t("rec.discordVersion"))}</span></button>` : ""}
       <button class="btn btn-ghost" data-rec="reveal">${icon("folder-open", 14)}<span>${esc(t("rec.showFile"))}</span></button>
-      <button class="btn btn-ghost" data-rec="delete-current">${icon("trash", 14)}<span>${esc(t("menu.delete"))}</span></button>`;
+      <button class="btn btn-ghost${entry.meta?.locked ? " is-locked" : ""}" data-rec="lock" aria-pressed="${entry.meta?.locked ? "true" : "false"}" data-tooltip="${esc(t(entry.meta?.locked ? "rec.lockedHint" : "rec.lockHint"))}">${icon(entry.meta?.locked ? "lock" : "lock-open", 14)}<span>${esc(t(entry.meta?.locked ? "rec.unlock" : "rec.lock"))}</span></button>
+      <button class="btn btn-ghost" data-rec="delete-current" ${entry.meta?.locked ? `disabled data-tooltip="${esc(t("rec.lockedHint"))}"` : ""}>${icon("trash", 14)}<span>${esc(t("menu.delete"))}</span></button>`;
   };
 
   const renderPlayer = () => {
@@ -833,7 +866,8 @@ export async function openRecordings(focus?: string): Promise<void> {
       </div>
       <div class="rec-parts" data-rec-parts hidden></div>`;
     side.innerHTML = `
-      <div class="rec-side-head"><h3 class="rec-side-title">${esc(t("rec.moments"))}</h3><button class="btn btn-ghost rec-note-add" data-rec="add-note" data-tooltip="${esc(t("rec.noteAddHint"))}">${icon("plus", 11)}<span>${esc(t("rec.noteAdd"))}</span></button></div>
+      <div class="rec-side-head"><h3 class="rec-side-title">${esc(t("rec.moments"))}</h3><span class="rec-side-tools"><button class="btn btn-ghost rec-note-add" data-rec="show-menu" aria-expanded="false" data-tooltip="${esc(t("rec.showHint"))}">${icon("sliders", 11)}<span>${esc(t("rec.show"))}</span></button><button class="btn btn-ghost rec-note-add" data-rec="add-note" data-tooltip="${esc(t("rec.noteAddHint"))}">${icon("plus", 11)}<span>${esc(t("rec.noteAdd"))}</span></button></span></div>
+      <div class="rec-show-menu" data-rec-show-menu hidden>${SHOW_GROUPS.map(([id, key]) => `<label class="rec-show-item"><input type="checkbox" data-rec-show="${id}" ${hiddenMoments.has(id) ? "" : "checked"} /><span>${esc(t(key))}</span></label>`).join("")}</div>
       <div class="rec-filters">${FILTERS.map(([id, key]) => `<button data-rec-filter="${id}" aria-pressed="${id === filter}"><span>${esc(t(key))}</span><em></em></button>`).join("")}</div>
       <div class="rec-side-list"></div>
       <div class="rec-side-facts">${[entry.name, ...facts].map((fact) => `<span>${esc(String(fact))}</span>`).join("")}</div>`;
@@ -1822,9 +1856,25 @@ export async function openRecordings(focus?: string): Promise<void> {
   };
 
   /** Delete every ticked recording after one confirmation. */
+  const toggleLock = async (entry: Recording) => {
+    const locked = !entry.meta?.locked;
+    try {
+      await api.setRecordingLocked(entry.path, locked);
+      if (entry.meta) entry.meta.locked = locked;
+      toast("success", t(locked ? "rec.lockedNow" : "rec.unlockedNow"));
+      await reload();
+    } catch (error) {
+      toast("error", t("rec.lockFailed"), describe(error));
+    }
+  };
+
   const removeMany = async () => {
-    const paths = [...picked];
-    if (!paths.length) return;
+    const locked = [...picked].filter((path) => view.entries.find((entry) => entry.path === path)?.meta?.locked);
+    const paths = [...picked].filter((path) => !locked.includes(path));
+    if (!paths.length) {
+      if (locked.length) toast("info", t("rec.locked"), t("rec.lockedSkipped", { count: locked.length }));
+      return;
+    }
     const answer = await modal({
       title: t("rec.deleteManyTitle", { count: paths.length }),
       body: `<p class="hint">${esc(t("rec.deleteManyText", { count: paths.length }))}</p>`,
@@ -1844,12 +1894,14 @@ export async function openRecordings(focus?: string): Promise<void> {
     selecting = false;
     if (failed) toast("error", t("rec.deleteFailed"), t("rec.deleteManyFailed", { count: failed }));
     else toast("success", t("rec.deletedMany", { count: paths.length }));
+    if (locked.length) toast("info", t("rec.locked"), t("rec.lockedSkipped", { count: locked.length }));
     await reload();
   };
 
   const remove = async (path: string) => {
     const entry = view.entries.find((item) => item.path === path);
     if (!entry) return;
+    if (entry.meta?.locked) return void toast("info", t("rec.locked"), t("rec.lockedHint"));
     const answer = await modal({
       title: t("rec.deleteTitle"),
       body: `<p class="hint">${esc(t("rec.deleteText", { name: entry.name }))}</p>${view.replays[path] ? `<p class="hint">${esc(t("rec.deleteReplay"))}</p>` : ""}`,
@@ -1959,6 +2011,26 @@ export async function openRecordings(focus?: string): Promise<void> {
     const target = event.target as HTMLElement;
     const action = target.closest<HTMLElement>("[data-rec]")?.dataset.rec;
     const row = target.closest<HTMLElement>("[data-rec-path]");
+    const showMenu = overlay.querySelector<HTMLElement>("[data-rec-show-menu]");
+    const showInput = target.closest<HTMLInputElement>("input[data-rec-show]");
+    if (showInput) {
+      const id = showInput.dataset.recShow!;
+      if (showInput.checked) hiddenMoments.delete(id);
+      else hiddenMoments.add(id);
+      localStorage.setItem(HIDDEN_KEY, JSON.stringify([...hiddenMoments]));
+      return renderMoments();
+    }
+    if (target.closest("[data-rec-show-menu]")) return;
+    if (action === "show-menu" && showMenu) {
+      showMenu.hidden = !showMenu.hidden;
+      overlay.querySelector("[data-rec=\"show-menu\"]")?.setAttribute("aria-expanded", String(!showMenu.hidden));
+      return;
+    }
+    if (showMenu && !showMenu.hidden) {
+      showMenu.hidden = true;
+      overlay.querySelector("[data-rec=\"show-menu\"]")?.setAttribute("aria-expanded", "false");
+    }
+    if (action === "lock" && selected) return void toggleLock(selected);
     if (action === "close") return close();
     if (action === "back") return closeViewer();
     if (action === "delete-current" && selected) return void remove(selected.path);

@@ -469,6 +469,7 @@ pub fn save_clip(root: &Path, relative: &str, parts: &[(f64, f64)], mode: ClipMo
         codec: if mode == ClipMode::Fast { original.codec.clone() } else { "h264".into() },
         champ_select: 0.0,
         post_game: 0.0,
+        locked: false,
         ..original
     };
     let _ = library::write_meta(&target, &meta);

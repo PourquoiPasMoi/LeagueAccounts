@@ -5,7 +5,7 @@
 //! nothing while it is off) and asks the client to download each finished
 //! game's replay, the same call as the replay button in match history.
 
-use crate::views::{fail, CommandResult};
+use crate::views::{fail, fail_with, CommandResult};
 use leagueaccounts::replays::{self, Playback, Replay, WatchError};
 use leagueaccounts::riot_client;
 use leagueaccounts::utils::app_data_dir;
@@ -167,6 +167,12 @@ pub async fn replays_list() -> CommandResult<ReplaysView> {
     .await
 }
 
+/// Settings › Recorder "Keep replays".
+#[tauri::command]
+pub fn replay_keep() -> bool {
+    prefs().keep
+}
+
 #[tauri::command]
 pub fn replay_set_keep(app: AppHandle, keep: bool) -> CommandResult<()> {
     let prefs = Prefs { keep };
@@ -195,12 +201,11 @@ pub async fn replay_watch(name: String) -> CommandResult<()> {
         }
         let client = riot_client::league_client().ok_or_else(|| fail("replay_client_needed"))?;
         let client_dir = replays::client_folder(Some(&client)).ok_or_else(|| fail("replay_failed"))?;
-        replays::watch(&client, &kept_folder(), &client_dir, &name).map_err(|error| {
-            fail(match error {
-                WatchError::InGame => "replay_in_game",
-                WatchError::OldPatch => "replay_old_patch",
-                WatchError::Failed => "replay_failed",
-            })
+        replays::watch(&client, &kept_folder(), &client_dir, &name).map_err(|error| match error {
+            WatchError::InGame => fail("replay_in_game"),
+            WatchError::OldPatch => fail("replay_old_patch"),
+            WatchError::Failed => fail("replay_failed"),
+            WatchError::Refused(detail) => fail_with("replay_failed", detail),
         })
     })
     .await

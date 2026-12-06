@@ -1,5 +1,67 @@
 [
  {
+  "version": "5.19.2",
+  "date": "2026-12-06",
+  "items": {
+   "en": [
+    "Lock a recording (Lock button in the player): a locked recording can't be deleted, not by hand, the disk limit or Keep for.",
+    "Objectives you take part in now say if you took them or assisted (dragons, Baron, Herald, Voidgrubs, towers, inhibitors).",
+    "Show menu in the player's moment list: pick which moments the list and the timeline show (kills, deaths, assists, dragons, towers…).",
+    "The Replays page is gone from the sidebar: a game's replay is reached from its recording (Watch replay). Keep replays is now in Settings › Recorder.",
+    "Watch replay says why when League refuses, and is refused while you are in queue or champ select."
+   ],
+   "tr": [
+    "Kaydı kilitle (oynatıcıdaki Kilitle düğmesi): kilitli kayıt elle, disk sınırıyla ya da Saklama süresiyle silinemez.",
+    "Katıldığın hedefler artık senin mi aldığını yoksa asist mi yaptığını gösterir (ejderhalar, Baron, Herald, Hiçlik Böcekleri, kuleler, inhibitörler).",
+    "Oynatıcının an listesinde Göster menüsü: listede ve zaman çizelgesinde hangi anların görüneceğini seç.",
+    "Tekrarlar sayfası kenar çubuğundan kaldırıldı: bir oyunun tekrarı kaydından açılır (Tekrarı izle). Tekrarları sakla artık Ayarlar › Kaydedici'de.",
+    "Tekrarı izle, League reddederse nedenini söyler; kuyrukta veya şampiyon seçimindeyken çalışmaz."
+   ],
+   "de": [
+    "Aufnahme sperren (Sperren im Player): eine gesperrte Aufnahme wird nicht gelöscht, weder von Hand noch durch Speicherlimit oder Behalten.",
+    "Ziele, an denen du beteiligt bist, zeigen jetzt, ob du sie geholt oder assistiert hast (Drachen, Baron, Herold, Leerenlarven, Türme, Inhibitoren).",
+    "Anzeigen-Menü in der Momentliste: wähle, welche Momente Liste und Zeitleiste zeigen.",
+    "Die Replays-Seite ist aus der Seitenleiste entfernt: das Replay eines Spiels öffnest du über seine Aufnahme (Replay ansehen). Replays behalten ist jetzt in Einstellungen › Aufnahme.",
+    "Replay ansehen nennt den Grund, wenn League ablehnt, und geht nicht in Warteschlange oder Championauswahl."
+   ],
+   "es": [
+    "Bloquea una grabación (botón Bloquear en el reproductor): una grabación bloqueada no se borra, ni a mano ni por el límite de disco ni por Conservar.",
+    "Los objetivos en los que participas indican si los conseguiste tú o diste asistencia (dragones, Barón, Heraldo, larvas, torres, inhibidores).",
+    "Menú Mostrar en la lista de momentos: elige qué momentos muestran la lista y la línea de tiempo.",
+    "La página Repeticiones ya no está en la barra lateral: la repetición de una partida se abre desde su grabación (Ver repetición). Guardar repeticiones está ahora en Ajustes › Grabación.",
+    "Ver repetición dice por qué cuando League se niega, y no funciona en cola ni en la selección de campeón."
+   ],
+   "fr": [
+    "Verrouiller un enregistrement (bouton Verrouiller dans le lecteur) : un enregistrement verrouillé ne peut plus être supprimé, ni à la main, ni par la limite de disque, ni par Garder.",
+    "Les objectifs auxquels tu participes indiquent si tu les as pris ou assistés (dragons, Baron, Héraut, larves, tours, inhibiteurs).",
+    "Menu Afficher dans la liste des moments : choisis les moments affichés dans la liste et la timeline (kills, morts, assists, dragons, tours…).",
+    "La page Replays quitte la barre latérale : le replay d'une partie s'ouvre depuis son enregistrement (Regarder le replay). Garder les replays est maintenant dans Paramètres › Enregistreur.",
+    "Regarder le replay indique la raison quand League refuse, et n'est pas possible en file d'attente ou en sélection des champions."
+   ],
+   "pt": [
+    "Bloqueie uma gravação (botão Bloquear no player): uma gravação bloqueada não é apagada, nem à mão, nem pelo limite de disco, nem por Manter.",
+    "Objetivos em que você participa agora dizem se você pegou ou deu assistência (dragões, Barão, Arauto, larvas, torres, inibidores).",
+    "Menu Mostrar na lista de momentos: escolha quais momentos a lista e a linha do tempo mostram.",
+    "A página Replays saiu da barra lateral: o replay de uma partida abre pela gravação (Ver replay). Guardar replays agora fica em Configurações › Gravador.",
+    "Ver replay diz o motivo quando o League recusa, e não funciona na fila nem na seleção de campeões."
+   ],
+   "zh": [
+    "锁定录像（播放器中的锁定按钮）：锁定的录像不会被删除，无论是手动、磁盘上限还是保留时间。",
+    "你参与的目标现在会显示是你拿下还是助攻（小龙、男爵、先锋、虚空幼虫、防御塔、水晶枢纽）。",
+    "时刻列表中的显示菜单：选择列表和时间轴显示哪些时刻。",
+    "侧边栏移除了“回放”页面：从对局的录像打开回放（观看回放）。“保留回放”现在位于 设置 › 录像。",
+    "League 拒绝时“观看回放”会说明原因；排队或英雄选择中无法观看。"
+   ],
+   "zhTw": [
+    "鎖定錄影（播放器中的鎖定按鈕）：鎖定的錄影不會被刪除，無論是手動、磁碟上限還是保留時間。",
+    "你參與的目標現在會顯示是你拿下還是助攻（小龍、巴龍、預示者、虛空幼蟲、防禦塔、水晶兵營）。",
+    "時刻清單中的顯示選單：選擇清單和時間軸顯示哪些時刻。",
+    "側邊欄移除了「重播」頁面：從對局的錄影開啟重播（觀看重播）。「保留重播」現在位於 設定 › 錄影。",
+    "League 拒絕時「觀看重播」會說明原因；排隊或英雄選擇中無法觀看。"
+   ]
+  }
+ },
+ {
   "version": "5.19.1",
   "date": "2026-12-06",
   "items": {
