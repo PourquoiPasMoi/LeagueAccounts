@@ -393,7 +393,7 @@ fn record(request: &RecordRequest, shared: &Shared, path: &Path, stamp: &str, st
     let outcome = record_inner(request, shared, path, stamp, started_at);
     // The recording ended on its own: its details are in its `.json` now.
     let _ = std::fs::remove_file(journal_path(path));
-    if shared.discard.load(Ordering::Relaxed) && !shared.in_game.load(Ordering::Relaxed) {
+    if !shared.in_game.load(Ordering::Relaxed) {
         let _ = std::fs::remove_file(path);
         return Outcome::Failed("recorder_cancelled");
     }
@@ -713,10 +713,12 @@ fn record_inner(request: &RecordRequest, shared: &Shared, path: &Path, stamp: &s
     }
     moments_done.store(true, Ordering::Relaxed);
     let wrote = clock.is_some();
+    // Champ select that never became a game (dodge, declined, left): nothing is kept.
+    let dropped = shared.discard.load(Ordering::Relaxed) || !shared.in_game.load(Ordering::Relaxed);
     let _ = encoder.finish();
     // The index of a normal MP4, written at the end of the same file. Should
     // it fail, the recording stays in fragments and is done at the next start.
-    if wrote && !shared.discard.load(Ordering::Relaxed) {
+    if wrote && !dropped {
         let _ = defrag::defragment(path);
     }
     // After the video, so the sound files count as up to date (newer than it).
@@ -734,10 +736,14 @@ fn record_inner(request: &RecordRequest, shared: &Shared, path: &Path, stamp: &s
     drop(capture);
     drop(mixer);
     let live = moments.join().unwrap_or_default();
-    if !wrote || shared.discard.load(Ordering::Relaxed) {
+    if !wrote || dropped {
         for label in &written_sources {
             let _ = std::fs::remove_file(library::track_file(path, label));
         }
+    }
+    if dropped {
+        let _ = std::fs::remove_file(path);
+        return Outcome::Failed("recorder_cancelled");
     }
     if !wrote {
         let _ = std::fs::remove_file(path);

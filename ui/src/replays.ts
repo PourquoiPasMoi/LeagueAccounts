@@ -175,7 +175,7 @@ export async function openReplays(focus?: string): Promise<void> {
             </div>
           </div>
           <div class="rp-actions">
-            <button class="btn btn-primary" data-rp="watch" ${canPlay && view?.clientRunning && !busy ? "" : "disabled"}>${icon("play", 15)}<span>${esc(t("rp.watch"))}</span></button>
+            ${view?.watch === false ? "" : `<button class="btn btn-primary" data-rp="watch" ${canPlay && view?.clientRunning && !busy ? "" : "disabled"}>${icon("play", 15)}<span>${esc(t("rp.watch"))}</span></button>`}
             ${view?.recordings[replay.name] ? `<button class="btn btn-ghost" data-rp="recording">${icon("film", 15)}<span>${esc(t("rp.openRecording"))}</span></button>` : ""}
             <button class="btn btn-ghost" data-rp="show">${icon("folder-open", 15)}<span>${esc(t("rp.show"))}</span></button>
             <button class="btn btn-ghost rp-delete" data-rp="delete">${icon("trash", 15)}<span>${esc(t("rp.delete"))}</span></button>
@@ -242,7 +242,7 @@ export async function openReplays(focus?: string): Promise<void> {
       summary.textContent = t("rp.summary", { n: next.replays.length, size: megabytes(kept.reduce((sum, replay) => sum + replay.size, 0)) });
     } catch (error) {
       toast("error", t("rp.title"), failure(error));
-      view = view ?? { replays: [], keptFolder: "", clientFolder: "", keep: true, gamePatch: "", clientRunning: false, recordings: {} };
+      view = view ?? { replays: [], keptFolder: "", clientFolder: "", keep: true, watch: true, gamePatch: "", clientRunning: false, recordings: {} };
     }
     renderList();
     renderDetail();

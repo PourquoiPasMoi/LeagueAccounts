@@ -58,6 +58,8 @@ pub struct ReplaysView {
     pub kept_folder: String,
     pub client_folder: String,
     pub keep: bool,
+    /// Watch replays in League (Settings › Recorder).
+    pub watch: bool,
     /// The installed game's patch (`16.23`), empty when the client is closed.
     pub game_patch: String,
     pub client_running: bool,
@@ -157,6 +159,7 @@ pub async fn replays_list() -> CommandResult<ReplaysView> {
             kept_folder: kept.to_string_lossy().into_owned(),
             client_folder: client_dir.map(|path| path.to_string_lossy().into_owned()).unwrap_or_default(),
             keep: prefs().keep,
+            watch: crate::recorder::replay_watch(),
             game_patch,
             client_running: client.is_some(),
         })
@@ -186,6 +189,9 @@ pub async fn replay_watch(name: String) -> CommandResult<()> {
     blocking(move || {
         if !replays::valid_name(&name) {
             return Err(fail("replay_failed"));
+        }
+        if !crate::recorder::replay_watch() {
+            return Err(fail("replay_watch_off"));
         }
         let client = riot_client::league_client().ok_or_else(|| fail("replay_client_needed"))?;
         let client_dir = replays::client_folder(Some(&client)).ok_or_else(|| fail("replay_failed"))?;

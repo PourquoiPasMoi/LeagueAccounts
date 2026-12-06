@@ -1114,6 +1114,7 @@ async function openSettings(): Promise<void> {
             ${toggle("recCursor", recorder.cursor, t("settings.recCursor"), t("settings.recCursorHint"))}
             ${toggle("recAutoHighlights", recorder.autoHighlights, t("settings.recAutoHighlights"), t("settings.recAutoHighlightsHint"))}
             ${toggle("recTeamView", recorder.teamView, t("settings.recTeamView"), t("settings.recTeamViewHint"))}
+            ${toggle("recReplayWatch", recorder.replayWatch, t("settings.recReplayWatch"), t("settings.recReplayWatchHint"))}
           </div>
           <div class="settings-group">
             <h4 class="settings-group-title">${esc(t("settings.groupBookmarks"))}</h4>
@@ -1520,6 +1521,7 @@ async function openSettings(): Promise<void> {
         cursor: checked("recCursor"),
         autoHighlights: checked("recAutoHighlights"),
         teamView: checked("recTeamView"),
+        replayWatch: checked("recReplayWatch"),
         bookmarkKey: $<HTMLInputElement>('[name="recBookmarkKey"]', root).value,
         bookmarkBefore: Math.min(600, Math.max(1, Math.round(Number($<HTMLInputElement>('[name="recBookmarkBefore"]', root).value) || 60))),
         bookmarkAfter: Math.min(300, Math.max(0, Math.round(Number($<HTMLInputElement>('[name="recBookmarkAfter"]', root).value) || 0))),

@@ -1,5 +1,43 @@
 [
  {
+  "version": "5.19.1",
+  "date": "2026-12-06",
+  "items": {
+   "en": [
+    "A champ select recording is deleted when the game does not start (dodge, declined, left). Such recordings kept by older versions are removed once.",
+    "New switch in Settings › Recorder: Watch replays in League. Turn it off to hide the Watch replay buttons."
+   ],
+   "tr": [
+    "Oyun başlamazsa (kaçış, reddetme, ayrılma) şampiyon seçimi kaydı silinir. Eski sürümlerin sakladığı bu kayıtlar bir kez kaldırılır.",
+    "Ayarlar › Kaydedici'de yeni anahtar: Tekrarları League'de izle. Tekrarı izle düğmelerini gizlemek için kapat."
+   ],
+   "de": [
+    "Eine Aufnahme der Championauswahl wird gelöscht, wenn das Spiel nicht startet (Dodge, abgelehnt, verlassen). Solche Aufnahmen älterer Versionen werden einmal entfernt.",
+    "Neuer Schalter in Einstellungen › Aufnahme: Replays in League ansehen. Ausschalten blendet die Replay-Knöpfe aus."
+   ],
+   "es": [
+    "La grabación de la selección de campeón se borra si la partida no empieza (esquive, rechazada, abandonada). Las que guardaron versiones anteriores se quitan una vez.",
+    "Nuevo interruptor en Ajustes › Grabación: Ver repeticiones en League. Desactívalo para ocultar los botones Ver repetición."
+   ],
+   "fr": [
+    "Un enregistrement de la sélection des champions est supprimé si la partie ne commence pas (dodge, refus, départ). Ceux gardés par les anciennes versions sont retirés une fois.",
+    "Nouveau bouton dans Paramètres › Enregistreur : Regarder les replays dans League. Désactive-le pour cacher les boutons Regarder le replay."
+   ],
+   "pt": [
+    "A gravação da seleção de campeões é apagada se a partida não começar (dodge, recusada, saiu). As guardadas por versões antigas são removidas uma vez.",
+    "Novo botão em Configurações › Gravador: Ver replays no League. Desligue para esconder os botões Ver replay."
+   ],
+   "zh": [
+    "如果对局没有开始（秒退、拒绝、离开），英雄选择录像会被删除。旧版本保留的这类录像会被清除一次。",
+    "设置 › 录像 新增开关：在 League 中观看回放。关闭后隐藏“观看回放”按钮。"
+   ],
+   "zhTw": [
+    "如果對局沒有開始（閃退、拒絕、離開），英雄選擇錄影會被刪除。舊版本保留的這類錄影會被清除一次。",
+    "設定 › 錄影 新增開關：在 League 中觀看重播。關閉後隱藏「觀看重播」按鈕。"
+   ]
+  }
+ },
+ {
   "version": "5.19.0",
   "date": "2026-12-06",
   "items": {

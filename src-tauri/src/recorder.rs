@@ -59,6 +59,8 @@ pub struct RecorderPrefs {
     pub auto_highlights: bool,
     /// Team view: teammates' recordings of the same game side by side.
     pub team_view: bool,
+    /// Kept replays can be opened in League (Watch replay buttons).
+    pub replay_watch: bool,
     /// Video format: h264 (plays everywhere) or av1 (smaller; GPUs with an AV1 encoder).
     pub codec: String,
     /// constant (always the preset's bitrate) or variable (less when little moves).
@@ -136,6 +138,7 @@ impl Default for RecorderPrefs {
             post_game: true,
             auto_highlights: false,
             team_view: false,
+            replay_watch: true,
             codec: "h264".into(),
             rate: "variable".into(),
             modes: complete_modes(Vec::new()),
@@ -242,6 +245,11 @@ static PREFS: Mutex<Option<RecorderPrefs>> = Mutex::new(None);
 /// The recordings folder (replays are kept in its `Replays` subfolder).
 pub(crate) fn recordings_root() -> PathBuf {
     prefs().root()
+}
+
+/// Watch replay buttons on (Settings › Recorder).
+pub fn replay_watch() -> bool {
+    prefs().replay_watch
 }
 
 fn prefs() -> RecorderPrefs {
@@ -646,6 +654,25 @@ fn relabel_old_recordings(root: &std::path::Path) -> bool {
     changed
 }
 
+/// Champ select recordings of games that never started (kept by older versions).
+fn remove_dodged(root: &std::path::Path) -> bool {
+    let mut removed = false;
+    for entry in library::list(root) {
+        let Some(meta) = entry.meta.as_ref() else { continue };
+        if !library::is_dodged(meta) {
+            continue;
+        }
+        let Some(path) = library::resolve(root, &entry.path) else { continue };
+        if is_being_recorded(&path) || leagueaccounts::recorder::gameinfo::live_path(&path).exists() {
+            continue;
+        }
+        if library::delete(&path).is_ok() {
+            removed = true;
+        }
+    }
+    removed
+}
+
 fn convert_old_recordings(app: &AppHandle) {
     let root = prefs().root();
     // Games cut short by a crash or a power cut: index rebuilt, named, listed.
@@ -657,6 +684,9 @@ fn convert_old_recordings(app: &AppHandle) {
         crate::notify::send(app, crate::notify::Kind::Recovered(recovered.len()));
     }
     if relabel_old_recordings(&root) {
+        let _ = app.emit("recordings-changed", ());
+    }
+    if remove_dodged(&root) {
         let _ = app.emit("recordings-changed", ());
     }
     for entry in library::list(&root).into_iter().filter(|entry| entry.kind == "game") {

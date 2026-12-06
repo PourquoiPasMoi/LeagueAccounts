@@ -168,6 +168,7 @@ export interface ReplaysView {
   keptFolder: string;
   clientFolder: string;
   keep: boolean;
+  watch: boolean;
   /** Installed game's patch, e.g. `16.23`; empty when the client is closed. */
   gamePatch: string;
   clientRunning: boolean;
@@ -1115,6 +1116,8 @@ export interface RecorderPrefs {
   autoHighlights: boolean;
   /** Team view: other recordings of the same game side by side. */
   teamView: boolean;
+  /** Watch replay buttons (open a kept replay in League). */
+  replayWatch: boolean;
   /** Video format: h264 plays everywhere, av1 is about half the size (GPUs with an AV1 encoder). */
   codec: "h264" | "av1";
   /** constant = always the preset's bitrate; variable = same quality, less when little moves. */

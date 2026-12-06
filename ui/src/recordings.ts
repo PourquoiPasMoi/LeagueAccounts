@@ -490,6 +490,7 @@ export async function openRecordings(focus?: string): Promise<void> {
   let canConvert = false;
   /** Settings › Recorder › Team view. */
   let teamView = false;
+  let replayWatch = true;
   const convertButton = () => {
     if (!canConvert || !convert) return "";
     if (convert.running) {
@@ -742,7 +743,7 @@ export async function openRecordings(focus?: string): Promise<void> {
       ${entry.kind === "game" ? `<button class="btn btn-ghost" data-rec="game-info" aria-pressed="${gameShown()}">${icon("chart-line", 14)}<span>${esc(t("gi.title"))}</span></button>` : ""}
       ${entry.kind === "game" && bookmarksOf(entry).length ? `<button class="btn btn-ghost" data-rec="bookmarks" data-tooltip="${esc(t("rec.keepBookmarksHint"))}">${momentIcon("bookmark", 14)}<span>${esc(t("rec.keepBookmarks", { count: bookmarksOf(entry).length }))}</span></button>` : ""}
       ${entry.kind === "game" && teamView ? `<button class="btn btn-ghost" data-rec="team" data-tooltip="${esc(t("team.openHint"))}">${icon("layout-grid", 14)}<span>${esc(t("team.open"))}</span></button>` : ""}
-      ${entry.kind === "game" && view.replays[entry.path] ? `<button class="btn btn-ghost" data-rec="replay" data-tooltip="${esc(t("rec.replayHint"))}">${icon("play", 14)}<span>${esc(t("rec.replay"))}</span></button>` : ""}
+      ${entry.kind === "game" && replayWatch && view.replays[entry.path] ? `<button class="btn btn-ghost" data-rec="replay" data-tooltip="${esc(t("rec.replayHint"))}">${icon("play", 14)}<span>${esc(t("rec.replay"))}</span></button>` : ""}
       ${entry.kind === "game" && highlightCount(entry) ? `<button class="btn btn-ghost" data-rec="highlights" data-tooltip="${esc(t("rec.highlightsHint"))}">${icon("film", 14)}<span>${esc(t("rec.highlights"))}</span></button>` : ""}
       ${entry.kind === "clip" ? `<button class="btn btn-ghost" data-rec="discord-post">${icon("upload", 14)}<span>${esc(t("rec.discordPost"))}</span></button>` : ""}
       ${entry.kind === "clip" && !isDiscord(entry) ? `<button class="btn btn-ghost" data-rec="discord-version" data-tooltip="${esc(t("rec.discordVersionHint"))}">${icon("upload", 14)}<span>${esc(t("rec.discordVersion"))}</span></button>` : ""}
@@ -2444,6 +2445,7 @@ export async function openRecordings(focus?: string): Promise<void> {
     .then(async (prefs) => {
       canConvert = prefs.formats.av1Encoder;
       teamView = prefs.teamView;
+      replayWatch = prefs.replayWatch;
       if (selected) renderViewerHead(selected);
       if (canConvert) convert = await api.convertInfo();
       renderHead();

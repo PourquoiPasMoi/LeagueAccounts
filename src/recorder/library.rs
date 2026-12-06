@@ -314,6 +314,21 @@ pub fn waves_file(video: &Path) -> PathBuf {
 }
 
 /// Delete a recording, its moments file and its sound track files.
+/// A champ select recording an older version kept although the game never
+/// started (dodge): no champion, no moment, no game part, nothing the player
+/// added, and short.
+pub fn is_dodged(meta: &RecordingMeta) -> bool {
+    meta.kind == "game"
+        && meta.champion.is_empty()
+        && meta.moments.is_empty()
+        && meta.champ_select == 0.0
+        && meta.game_start.is_none()
+        && meta.title.is_empty()
+        && meta.notes.is_empty()
+        && meta.duration > 0.0
+        && meta.duration < 600.0
+}
+
 pub fn delete(path: &Path) -> std::io::Result<()> {
     std::fs::remove_file(path)?;
     let _ = std::fs::remove_file(meta_path(path));
