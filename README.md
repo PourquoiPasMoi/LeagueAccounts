@@ -138,6 +138,15 @@ Off by default. Turn it on in Settings › Recorder and every League game is rec
 - Under the video, the game's end-of-game stats as in the League client: Scoreboard, Overview (gold advantage over time, kills and objectives, kill map), Stats, Graphs and Runes, with live values on hover. Click a time on the gold graph, the kill strips or the kill map to watch that moment. They are read from the League client's match history after the game and kept next to the recording. Hide them for a full-size view.
 - Built for low-end PCs: the picture is captured and converted on the graphics card and encoded by its own video encoder (NVIDIA, Intel or AMD) through Windows Media Foundation, with a software fallback. Nothing extra to download.
 - Capture only, the way OBS and Medal work (Windows Graphics Capture of the game window, or the whole screen). The game process is never opened, hooked, read or drawn over. Key moments come from Riot's local live game data.
+- Team view (Settings › Recorder, off by default): your teammates' own League Companion recordings of the same game, side by side with yours on the same game clock. Click a view to make it big and switch players at any moment; the sound follows the view you watch. Add their `.mp4` and `.json` files from the player.
+
+### Replays
+
+A Replays page in the sidebar keeps a copy of every League replay after your games (on by default), so they are not lost when the League client clears them, in a `Replays` folder inside your recordings folder.
+
+- Each replay shows both teams with champions, K/D/A, CS, gold, damage, vision and items, read from the replay file itself.
+- Watch opens the replay in League (the client must be running; replays only play on the patch they were made on) and the app controls it: pause, seek, ±10 s, speed and the in-game interface.
+- A replay is linked to the recording of the same game: open one from the other, and deleting the recording deletes its replay too.
 
 ### Patch notes
 

@@ -210,7 +210,7 @@ fn download_and_swap(app: &AppHandle, job: &Install) -> Result<(), (Event, Updat
     let mut reported = 0;
     updates::download(&job.download, &mut file, |received| {
         // About a hundred progress events per download.
-        if received == total || received - reported >= total / 100 {
+        if received == total || received.abs_diff(reported) >= total / 100 {
             reported = received;
             updater.set(app, |status| status.received = received);
         }
@@ -354,6 +354,12 @@ pub fn finish_previous_update() {
 pub fn mislabeled_release() -> Option<String> {
     self_update::installed_target(&Paths::current()?)
         .filter(|release| updates::is_newer(release, env!("CARGO_PKG_VERSION")))
+}
+
+/// This process was started by the previous version after an update.
+pub fn restarted_by_update() -> bool {
+    let args: Vec<OsString> = std::env::args_os().collect();
+    self_update::previous_process(&args).is_some()
 }
 
 pub fn start_minimized_after_restart() -> bool {

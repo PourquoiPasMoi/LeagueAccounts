@@ -200,34 +200,108 @@ fn executable_download(json: &serde_json::Value) -> Option<Download> {
     })
 }
 
+/// Attempts before a download gives up; each one continues where the last stopped.
+const DOWNLOAD_ATTEMPTS: u32 = 6;
+/// An attempt that receives less than this in `STALL_WINDOW` is started again:
+/// a connection that hangs or trickles (some networks and web filters hold
+/// executables) would otherwise sit near 0 % for a very long time.
+const STALL_BYTES: u64 = 8 * 1024;
+const STALL_WINDOW: Duration = Duration::from_secs(20);
+
 /// Stream the executable into `file`, reporting the bytes received so far.
+/// A dropped, stalled or refused connection is retried and resumed with a
+/// Range request; the whole file is still checked against the digest after.
 pub fn download(download: &Download, file: &mut File, mut progress: impl FnMut(u64)) -> Result<(), UpdateError> {
     // Per read, not for the whole transfer: slow connections still finish.
-    let mut response = client(Duration::from_secs(30))?
-        .get(&download.url)
-        .send()?
-        .error_for_status()?;
-    if response.content_length().is_some_and(|length| length != download.size) {
-        return Err(UpdateError::Response);
-    }
-    let mut buffer = vec![0; 64 * 1024];
+    let client = reqwest::blocking::Client::builder()
+        .user_agent(concat!("LeagueAccounts/", env!("CARGO_PKG_VERSION")))
+        .connect_timeout(Duration::from_secs(15))
+        .timeout(Duration::from_secs(30))
+        .build()?;
     let mut received = 0;
+    let mut last_error = UpdateError::Response;
+    for attempt in 0..DOWNLOAD_ATTEMPTS {
+        if attempt > 0 {
+            std::thread::sleep(Duration::from_secs(2 * u64::from(attempt)));
+        }
+        match download_attempt(&client, download, file, &mut received, &mut progress) {
+            Ok(()) => {
+                file.sync_all()?;
+                return Ok(());
+            }
+            // Retrying cannot fix a full or locked disk.
+            Err(Attempt::Fatal(error)) => return Err(error),
+            Err(Attempt::Retry(error)) => last_error = error,
+        }
+    }
+    Err(last_error)
+}
+
+enum Attempt {
+    /// The network failed or stalled: try again from where it stopped.
+    Retry(UpdateError),
+    /// Writing the file failed.
+    Fatal(UpdateError),
+}
+
+impl From<reqwest::Error> for Attempt {
+    fn from(error: reqwest::Error) -> Self {
+        Self::Retry(UpdateError::Request(error))
+    }
+}
+
+fn download_attempt(
+    client: &reqwest::blocking::Client,
+    download: &Download,
+    file: &mut File,
+    received: &mut u64,
+    progress: &mut impl FnMut(u64),
+) -> Result<(), Attempt> {
+    use std::io::{Seek, SeekFrom};
+    let fatal = |error: io::Error| Attempt::Fatal(UpdateError::Io(error));
+    let mut request = client.get(&download.url);
+    if *received > 0 {
+        request = request.header(reqwest::header::RANGE, format!("bytes={}-", *received));
+    }
+    let mut response = request.send()?.error_for_status()?;
+    if *received > 0 && response.status() != reqwest::StatusCode::PARTIAL_CONTENT {
+        // The server sent the whole file again: start over.
+        *received = 0;
+    }
+    if response.content_length().is_some_and(|length| length != download.size - *received) {
+        *received = 0;
+        return Err(Attempt::Retry(UpdateError::Response));
+    }
+    file.set_len(*received).map_err(fatal)?;
+    file.seek(SeekFrom::Start(*received)).map_err(fatal)?;
+    progress(*received);
+    let mut buffer = vec![0; 64 * 1024];
+    let mut window_start = std::time::Instant::now();
+    let mut window_bytes = 0;
     loop {
-        let read = response.read(&mut buffer)?;
+        let read = response.read(&mut buffer).map_err(|error| Attempt::Retry(UpdateError::Io(error)))?;
         if read == 0 {
             break;
         }
-        received += read as u64;
-        if received > download.size {
-            return Err(UpdateError::Response);
+        *received += read as u64;
+        if *received > download.size {
+            *received = 0;
+            return Err(Attempt::Retry(UpdateError::Response));
         }
-        file.write_all(&buffer[..read])?;
-        progress(received);
+        file.write_all(&buffer[..read]).map_err(fatal)?;
+        progress(*received);
+        window_bytes += read as u64;
+        if window_start.elapsed() >= STALL_WINDOW {
+            if window_bytes < STALL_BYTES {
+                return Err(Attempt::Retry(UpdateError::Response));
+            }
+            window_start = std::time::Instant::now();
+            window_bytes = 0;
+        }
     }
-    if received != download.size {
-        return Err(UpdateError::Response);
+    if *received != download.size {
+        return Err(Attempt::Retry(UpdateError::Response));
     }
-    file.sync_all()?;
     Ok(())
 }
 

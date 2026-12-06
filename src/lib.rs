@@ -23,6 +23,7 @@ pub mod protect;
 pub mod recorder;
 #[cfg(windows)]
 pub mod remote;
+pub mod replays;
 pub mod locales;
 pub mod logging;
 pub mod music;

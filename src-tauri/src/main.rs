@@ -16,6 +16,7 @@ mod patchnotes;
 mod recorder;
 mod refresh;
 mod remote;
+mod replays;
 mod scale;
 mod updater;
 mod views;
@@ -1667,6 +1668,9 @@ fn main() {
             recorder::open_recordings_folder,
             recorder::save_clip,
             recorder::recording_game,
+            recorder::team_views,
+            recorder::team_import,
+            recorder::team_remove,
             recorder::match_details,
             recorder::recording_live,
             recorder::recording_waves,
@@ -1703,6 +1707,14 @@ fn main() {
             music::music_now,
             music::music_tray,
             companion::accounts_overview,
+            replays::replays_list,
+            replays::replay_set_keep,
+            replays::replay_watch,
+            replays::replay_delete,
+            replays::replay_open_folder,
+            replays::replay_playback,
+            replays::replay_control,
+            replays::replay_interface,
             patchnotes::patch_notes_list,
             patchnotes::patch_notes,
             patchnotes::patch_notes_search,
@@ -1803,8 +1815,11 @@ fn main() {
     let updater = Updater::new(&settings);
     let ui_scale = settings.ui_scale;
     let ui_language = settings.ui_language.clone();
-    let start_minimized = (settings.start_minimized && std::env::args().any(|arg| arg == AUTOSTART_FLAG))
-        || updater::start_minimized_after_restart();
+    // After an update the window always comes back (never only the tray
+    // icon); when it was behind another app it waits minimized in the taskbar.
+    let after_update = updater::restarted_by_update();
+    let start_minimized = !after_update && settings.start_minimized && std::env::args().any(|arg| arg == AUTOSTART_FLAG);
+    let taskbar_only = after_update && updater::start_minimized_after_restart();
 
     let shared = Arc::new(Shared {
         manager: Mutex::new(manager),
@@ -1825,7 +1840,10 @@ fn main() {
                 scale::apply(&window, 100, ui_scale);
                 // Started with Windows and "start minimized": only the tray icon
                 // shows; the window opens from it.
-                if !start_minimized {
+                if taskbar_only {
+                    let _ = window.minimize();
+                    let _ = window.show();
+                } else if !start_minimized {
                     let _ = window.show();
                     let _ = window.set_focus();
                 } else {
@@ -1840,6 +1858,7 @@ fn main() {
             recorder::spawn(app.handle().clone());
             notify::spawn(app.handle().clone(), Arc::clone(&shared));
             autoaccept::spawn(app.handle().clone());
+            replays::spawn(app.handle().clone());
             remote::spawn(app.handle().clone());
             let handle = app.handle().clone();
             thread::spawn(move || migrate_autostart(&handle));

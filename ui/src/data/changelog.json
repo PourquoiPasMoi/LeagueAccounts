@@ -1,5 +1,67 @@
 [
  {
+  "version": "5.19.0",
+  "date": "2026-12-06",
+  "items": {
+   "en": [
+    "New Replays page (sidebar): the app keeps a copy of every League replay after your games, so they stay when the client removes them. See both teams' stats, open a replay in the game and control it from the app (pause, seek, speed, interface).",
+    "Team view (Settings › Recorder, off by default): watch your teammates' recordings of the same game side by side with yours, on the same game clock, and switch views at any moment. Add their .mp4 and .json files from the player.",
+    "The bookmark key now works while you play: the game was blocking it, now it is read even when League is in front.",
+    "Updates download more reliably: a slow, stalled or dropped connection is retried and continues where it stopped instead of staying at 0 %.",
+    "After an update the window always comes back, never only the tray icon."
+   ],
+   "tr": [
+    "Yeni Tekrarlar sayfası (kenar çubuğu): uygulama maçlarından sonra her League tekrarının bir kopyasını saklar, istemci sildiğinde de kalırlar. İki takımın istatistiklerini gör, tekrarı oyunda aç ve uygulamadan kontrol et (duraklat, ileri/geri, hız, arayüz).",
+    "Takım görünümü (Ayarlar › Kaydedici, varsayılan kapalı): takım arkadaşlarının aynı oyunun kayıtlarını seninkiyle yan yana, aynı oyun saatinde izle ve istediğin an görünüm değiştir. .mp4 ve .json dosyalarını oynatıcıdan ekle.",
+    "Yer imi tuşu artık oyun sırasında çalışıyor: oyun onu engelliyordu, şimdi League öndeyken de okunuyor.",
+    "Güncellemeler daha güvenilir iniyor: yavaş, takılan veya kopan bağlantı yeniden denenir ve %0'da kalmak yerine kaldığı yerden devam eder.",
+    "Güncellemeden sonra pencere her zaman geri gelir, yalnızca tepsi simgesi kalmaz."
+   ],
+   "de": [
+    "Neue Seite Replays (Seitenleiste): Die App behält nach deinen Spielen eine Kopie jedes League-Replays, auch wenn der Client es löscht. Werte beider Teams ansehen, ein Replay im Spiel öffnen und aus der App steuern (Pause, Springen, Tempo, Oberfläche).",
+    "Teamansicht (Einstellungen › Aufnahme, standardmäßig aus): die Aufnahmen deiner Mitspieler vom selben Spiel neben deiner, auf derselben Spieluhr, jederzeit umschaltbar. Ihre .mp4- und .json-Dateien im Player hinzufügen.",
+    "Die Lesezeichen-Taste funktioniert jetzt im Spiel: Das Spiel hat sie blockiert, jetzt wird sie auch gelesen, wenn League im Vordergrund ist.",
+    "Updates laden zuverlässiger: Eine langsame, hängende oder abgebrochene Verbindung wird erneut versucht und macht dort weiter, wo sie aufgehört hat, statt bei 0 % zu bleiben.",
+    "Nach einem Update erscheint das Fenster immer wieder, nicht nur das Tray-Symbol."
+   ],
+   "es": [
+    "Nueva página Repeticiones (barra lateral): la app guarda una copia de cada repetición de League tras tus partidas, así se quedan cuando el cliente las borra. Mira las estadísticas de ambos equipos, abre una repetición en el juego y contrólala desde la app (pausa, saltar, velocidad, interfaz).",
+    "Vista de equipo (Ajustes › Grabación, desactivada por defecto): mira las grabaciones de tus compañeros de la misma partida junto a la tuya, con el mismo reloj, y cambia de vista cuando quieras. Añade sus .mp4 y .json desde el reproductor.",
+    "La tecla de marcador ahora funciona mientras juegas: el juego la bloqueaba, ahora se lee aunque League esté delante.",
+    "Las actualizaciones se descargan con más fiabilidad: una conexión lenta, atascada o cortada se reintenta y continúa donde se quedó en lugar de quedarse en 0 %.",
+    "Tras una actualización la ventana siempre vuelve, no solo el icono de la bandeja."
+   ],
+   "fr": [
+    "Nouvelle page Replays (barre latérale) : l'app garde une copie de chaque replay League après tes parties, ils restent même quand le client les supprime. Vois les statistiques des deux équipes, ouvre un replay dans le jeu et contrôle-le depuis l'app (pause, déplacement, vitesse, interface).",
+    "Vue d'équipe (Paramètres › Enregistreur, désactivée par défaut) : regarde les enregistrements de tes coéquipiers de la même partie à côté du tien, sur la même horloge de jeu, et change de vue à tout moment. Ajoute leurs fichiers .mp4 et .json depuis le lecteur.",
+    "La touche de signet fonctionne enfin en jeu : le jeu la bloquait, elle est maintenant lue même quand League est au premier plan.",
+    "Les mises à jour se téléchargent de façon plus fiable : une connexion lente, bloquée ou coupée est relancée et reprend là où elle s'était arrêtée au lieu de rester à 0 %.",
+    "Après une mise à jour, la fenêtre revient toujours, pas seulement l'icône de la barre des tâches."
+   ],
+   "pt": [
+    "Nova página Replays (barra lateral): o app guarda uma cópia de cada replay do League depois das suas partidas, e eles ficam mesmo quando o cliente os apaga. Veja as estatísticas dos dois times, abra um replay no jogo e controle pelo app (pausa, avançar, velocidade, interface).",
+    "Visão de equipe (Configurações › Gravador, desligada por padrão): veja as gravações dos colegas da mesma partida ao lado da sua, no mesmo relógio de jogo, e troque de visão a qualquer momento. Adicione os .mp4 e .json deles pelo player.",
+    "A tecla de marcador agora funciona enquanto você joga: o jogo a bloqueava, agora ela é lida mesmo com o League em primeiro plano.",
+    "As atualizações baixam com mais confiança: uma conexão lenta, travada ou interrompida é tentada de novo e continua de onde parou em vez de ficar em 0 %.",
+    "Depois de uma atualização a janela sempre volta, não apenas o ícone da bandeja."
+   ],
+   "zh": [
+    "新的回放页面（侧边栏）：每局结束后应用都会保存英雄联盟回放的副本，客户端删除后依然保留。查看双方数据，在游戏中打开回放并在应用中控制（暂停、跳转、速度、界面）。",
+    "团队视角（设置 › 录像，默认关闭）：把队友同一局的录像与你的并排播放，使用同一游戏时间，随时切换视角。在播放器中添加他们的 .mp4 和 .json 文件。",
+    "书签键现在在游戏中可以使用：之前被游戏屏蔽，现在即使 League 在前台也能读取。",
+    "更新下载更可靠：缓慢、卡住或中断的连接会自动重试，并从中断处继续，不再停在 0%。",
+    "更新后窗口总会重新出现，而不是只剩托盘图标。"
+   ],
+   "zhTw": [
+    "新的重播頁面（側邊欄）：每場對戰結束後應用程式都會保存英雄聯盟重播的副本，用戶端刪除後依然保留。查看雙方數據，在遊戲中開啟重播並在應用程式中控制（暫停、跳轉、速度、介面）。",
+    "團隊視角（設定 › 錄影，預設關閉）：把隊友同一場的錄影與你的並排播放，使用同一遊戲時間，隨時切換視角。在播放器中加入他們的 .mp4 和 .json 檔案。",
+    "書籤鍵現在在遊戲中可以使用：之前被遊戲封鎖，現在即使 League 在前景也能讀取。",
+    "更新下載更可靠：緩慢、卡住或中斷的連線會自動重試，並從中斷處繼續，不再停在 0%。",
+    "更新後視窗總會重新出現，而不是只剩系統匣圖示。"
+   ]
+  }
+ },
+ {
   "version": "5.18.2",
   "date": "2026-12-04",
   "items": {

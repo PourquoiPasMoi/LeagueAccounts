@@ -126,6 +126,62 @@ export interface RankProvenance {
   error: "profile_not_found" | "rate_limited" | "provider_unavailable" | "parsing_failed" | "forbidden" | "timeout" | "renewal_failed" | null;
 }
 
+export interface ReplayPlayer {
+  name: string;
+  tag: string;
+  puuid: string;
+  /** Champion's internal name (e.g. `MonkeyKing`). */
+  champion: string;
+  team: number;
+  win: boolean;
+  kills: number;
+  deaths: number;
+  assists: number;
+  cs: number;
+  level: number;
+  gold: number;
+  damage: number;
+  vision: number;
+  items: number[];
+  spells: number[];
+  keystone: number;
+  subStyle: number;
+  position: string;
+}
+
+export interface Replay {
+  name: string;
+  gameId: number;
+  platform: string;
+  version: string;
+  patch: string;
+  lengthMs: number;
+  modifiedMs: number;
+  size: number;
+  kept: boolean;
+  inClient: boolean;
+  players: ReplayPlayer[];
+}
+
+export interface ReplaysView {
+  replays: Replay[];
+  keptFolder: string;
+  clientFolder: string;
+  keep: boolean;
+  /** Installed game's patch, e.g. `16.23`; empty when the client is closed. */
+  gamePatch: string;
+  clientRunning: boolean;
+  /** Replay file name → the recording of that game (path inside the recordings folder). */
+  recordings: Record<string, string>;
+}
+
+export interface ReplayPlayback {
+  time: number;
+  length: number;
+  paused: boolean;
+  speed: number;
+}
+
 export interface AccountView {
   rankProvenance?: RankProvenance | null;
   tftProvenance?: RankProvenance | null;
@@ -653,6 +709,15 @@ export const api = {
   placeModelViewer: (x: number, y: number, width: number, height: number) => call<void>("place_model_viewer", { x, y, width, height }),
   closeModelViewer: () => call<void>("close_model_viewer"),
   championSkins: (championId: number) => call<SkinInfo[]>("champion_skins", { championId }),
+  replaysList: () => call<ReplaysView>("replays_list"),
+  replaySetKeep: (keep: boolean) => call<void>("replay_set_keep", { keep }),
+  replayWatch: (name: string) => call<void>("replay_watch", { name }),
+  replayDelete: (name: string) => call<boolean>("replay_delete", { name }),
+  replayOpenFolder: (name: string | null) => call<void>("replay_open_folder", { name }),
+  replayPlayback: () => call<ReplayPlayback | null>("replay_playback"),
+  replayControl: (change: { time?: number; paused?: boolean; speed?: number }) =>
+    call<ReplayPlayback | null>("replay_control", { time: change.time ?? null, paused: change.paused ?? null, speed: change.speed ?? null }),
+  replayInterface: (visible: boolean) => call<boolean>("replay_interface", { visible }),
   patchNotesList: (locale: string, refresh = false) => call<PatchList>("patch_notes_list", { locale, refresh }),
   patchNotes: (locale: string, slug: string, refresh = false) => call<PatchNotes>("patch_notes", { locale, slug, refresh }),
   /** `topic`: "all", "champion", "item" or "other". */
@@ -795,6 +860,9 @@ export const api = {
   /** End-of-game details saved with a game recording; read from the League client first when `fetch`. */
   matchDetails: (gameId: number, championId: number, kills: number, deaths: number, assists: number) =>
     call<import("./gameinfo").GameDetails>("match_details", { gameId, championId, kills, deaths, assists }),
+  teamViews: (path: string) => call<TeamVideo[]>("team_views", { path }),
+  teamImport: (title: string) => call<number>("team_import", { title }),
+  teamRemove: (path: string) => call<void>("team_remove", { path }),
   recordingGame: (path: string, fetch: boolean) => call<import("./gameinfo").GameDetails | null>("recording_game", { path, fetch }),
   recordingLive: (path: string) => call<import("./broadcast").LiveLog | null>("recording_live", { path }),
   recordingWaves: (path: string) => call<Waves>("recording_waves", { path }),
@@ -1045,6 +1113,8 @@ export interface RecorderPrefs {
   cursor: boolean;
   /** Make a highlight reel clip after every recorded game. */
   autoHighlights: boolean;
+  /** Team view: other recordings of the same game side by side. */
+  teamView: boolean;
   /** Video format: h264 plays everywhere, av1 is about half the size (GPUs with an AV1 encoder). */
   codec: "h264" | "av1";
   /** constant = always the preset's bitrate; variable = same quality, less when little moves. */
@@ -1332,6 +1402,19 @@ export interface Waves {
   levels: number[][];
 }
 
+/** One point of view of a game in the team view. */
+export interface TeamVideo {
+  path: string;
+  riotId: string;
+  champion: string;
+  account: string;
+  /** Video seconds at game time 0. */
+  zero: number;
+  duration: number;
+  imported: boolean;
+  modified: number;
+}
+
 export interface Recording {
   /** Relative to the recordings folder, with "/". */
   path: string;
@@ -1348,9 +1431,12 @@ export interface RecordingsView {
   totalBytes: number;
   limitBytes: number;
   entries: Recording[];
+  /** Game recording path → its League replay file name. */
+  replays: Record<string, string>;
 }
 
 export const events = {
+  onReplaysChanged: (handler: () => void): Promise<UnlistenFn> => listen("replays-changed", () => handler()),
   onPatchNotesProgress: (handler: (progress: PatchProgress) => void): Promise<UnlistenFn> =>
     listen<PatchProgress>("patch-notes-progress", (event) => handler(event.payload)),
   onLoginStep: (handler: (step: LoginStep) => void): Promise<UnlistenFn> =>

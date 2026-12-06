@@ -327,10 +327,11 @@ function title(entry: Recording): string {
   return [meta.champion, meta.queue].filter(Boolean).join(" · ");
 }
 
-export async function openRecordings(): Promise<void> {
+/** `focus`: a recording (path inside the recordings folder) to open in the viewer. */
+export async function openRecordings(focus?: string): Promise<void> {
   if (open) return;
   open = true;
-  let view: RecordingsView = { root: "", totalBytes: 0, limitBytes: 0, entries: [] };
+  let view: RecordingsView = { root: "", totalBytes: 0, limitBytes: 0, entries: [], replays: {} };
   /** Discord webhook id → its current name (for the post history). */
   let hookNames = new Map<string, string>();
   let status: RecorderStatus = { enabled: false, recording: false, account: "", startedAt: 0, path: "", error: "" };
@@ -487,6 +488,8 @@ export async function openRecordings(): Promise<void> {
   /** AV1 conversion ("Save space"): shown when the GPU can encode AV1. */
   let convert: ConvertStatus | null = null;
   let canConvert = false;
+  /** Settings › Recorder › Team view. */
+  let teamView = false;
   const convertButton = () => {
     if (!canConvert || !convert) return "";
     if (convert.running) {
@@ -738,6 +741,8 @@ export async function openRecordings(): Promise<void> {
       </div>
       ${entry.kind === "game" ? `<button class="btn btn-ghost" data-rec="game-info" aria-pressed="${gameShown()}">${icon("chart-line", 14)}<span>${esc(t("gi.title"))}</span></button>` : ""}
       ${entry.kind === "game" && bookmarksOf(entry).length ? `<button class="btn btn-ghost" data-rec="bookmarks" data-tooltip="${esc(t("rec.keepBookmarksHint"))}">${momentIcon("bookmark", 14)}<span>${esc(t("rec.keepBookmarks", { count: bookmarksOf(entry).length }))}</span></button>` : ""}
+      ${entry.kind === "game" && teamView ? `<button class="btn btn-ghost" data-rec="team" data-tooltip="${esc(t("team.openHint"))}">${icon("layout-grid", 14)}<span>${esc(t("team.open"))}</span></button>` : ""}
+      ${entry.kind === "game" && view.replays[entry.path] ? `<button class="btn btn-ghost" data-rec="replay" data-tooltip="${esc(t("rec.replayHint"))}">${icon("play", 14)}<span>${esc(t("rec.replay"))}</span></button>` : ""}
       ${entry.kind === "game" && highlightCount(entry) ? `<button class="btn btn-ghost" data-rec="highlights" data-tooltip="${esc(t("rec.highlightsHint"))}">${icon("film", 14)}<span>${esc(t("rec.highlights"))}</span></button>` : ""}
       ${entry.kind === "clip" ? `<button class="btn btn-ghost" data-rec="discord-post">${icon("upload", 14)}<span>${esc(t("rec.discordPost"))}</span></button>` : ""}
       ${entry.kind === "clip" && !isDiscord(entry) ? `<button class="btn btn-ghost" data-rec="discord-version" data-tooltip="${esc(t("rec.discordVersionHint"))}">${icon("upload", 14)}<span>${esc(t("rec.discordVersion"))}</span></button>` : ""}
@@ -1846,7 +1851,7 @@ export async function openRecordings(): Promise<void> {
     if (!entry) return;
     const answer = await modal({
       title: t("rec.deleteTitle"),
-      body: `<p class="hint">${esc(t("rec.deleteText", { name: entry.name }))}</p>`,
+      body: `<p class="hint">${esc(t("rec.deleteText", { name: entry.name }))}</p>${view.replays[path] ? `<p class="hint">${esc(t("rec.deleteReplay"))}</p>` : ""}`,
       actions: [{ label: t("common.cancel"), value: "cancel" }, { label: t("menu.delete"), value: "delete", kind: "danger" }],
     });
     if (answer !== "delete") return;
@@ -1908,6 +1913,23 @@ export async function openRecordings(): Promise<void> {
     saving = false;
     await reload();
     updateTimeline();
+  };
+
+  /** Starts the linked replay in League right away; every outcome is shown. */
+  const watchReplay = async (name: string, target: HTMLElement) => {
+    const button = target.closest<HTMLButtonElement>("button");
+    if (button?.disabled) return;
+    if (button) button.disabled = true;
+    video?.pause();
+    toast("info", t("rp.starting"), t("rp.startingHint"));
+    try {
+      await api.replayWatch(name);
+    } catch (error) {
+      const text = describe(error);
+      toast("error", t("rp.watchFailed"), text);
+    } finally {
+      if (button) button.disabled = false;
+    }
   };
 
   // ------------------------------------------------------------ events
@@ -1991,6 +2013,12 @@ export async function openRecordings(): Promise<void> {
       return renderGame();
     }
     if (action === "game-load" && selected) return void loadGame(selected, true);
+    if (action === "team" && selected && video) {
+      video.pause();
+      const at = Math.max(0, video.currentTime - gameOffset());
+      return void import("./teamview").then(({ openTeamView }) => openTeamView(selected!.path, at));
+    }
+    if (action === "replay" && selected && view.replays[selected.path]) return void watchReplay(view.replays[selected.path], target);
     if (action === "rename") return void renameCurrent();
     if (action === "clear-clip") {
       range = null;
@@ -2415,9 +2443,12 @@ export async function openRecordings(): Promise<void> {
     .recorderPrefs()
     .then(async (prefs) => {
       canConvert = prefs.formats.av1Encoder;
+      teamView = prefs.teamView;
+      if (selected) renderViewerHead(selected);
       if (canConvert) convert = await api.convertInfo();
       renderHead();
     })
     .catch(() => undefined);
   await reload(false);
+  if (focus && view.entries.some((entry) => entry.path === focus)) select(focus);
 }

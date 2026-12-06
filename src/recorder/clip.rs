@@ -387,9 +387,7 @@ impl Mixer {
         self.emitted = upto;
         if all {
             self.sums.clear();
-            for filled in &mut self.filled {
-                *filled = upto;
-            }
+            self.filled.fill(upto);
         }
         Some((samples, frame))
     }
@@ -398,9 +396,7 @@ impl Mixer {
     fn restart(&mut self, frame: i64) {
         self.sums.clear();
         self.emitted = frame.max(self.emitted);
-        for filled in &mut self.filled {
-            *filled = self.emitted;
-        }
+        self.filled.fill(self.emitted);
     }
 }
 

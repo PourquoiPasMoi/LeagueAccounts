@@ -84,7 +84,7 @@ pub fn run(stop: Arc<AtomicBool>, send: impl Fn(Vec<u8>)) {
     while !stop.load(Ordering::Relaxed) {
         std::thread::sleep(Duration::from_millis(33));
         let fresh = source.drain();
-        let frames: Vec<f32> = fresh.chunks_exact(2).map(|pair| (pair[0] + pair[1]) * 0.5).collect();
+        let frames: Vec<f32> = fresh.as_chunks::<2>().0.iter().map(|pair| (pair[0] + pair[1]) * 0.5).collect();
         if frames.len() >= SIZE {
             mono.copy_from_slice(&frames[frames.len() - SIZE..]);
         } else {

@@ -19,10 +19,13 @@ import "./gameinfo.css";
 import "./music.css";
 import "./companion.css";
 import "./patchnotes.css";
+import "./replays.css";
+import "./teamview.css";
 // Final layer of the design: must stay the last stylesheet.
 import "./polish.css";
 import { openRecordings } from "./recordings";
 import { openPatchNotes } from "./patchnotes";
+import { openReplays } from "./replays";
 import { askBackupPassphrase, autoAcceptSection, remotePage, sendRemoteTexts, watchRemoteNote, companionNav, companionPages, guideDue, openGuide, openOverview, sendNotifyTexts, wireCompanionSettings } from "./companion";
 import { initMusic, musicOn, musicSpeed, openMusic, setMusicEnabled } from "./music";
 import type { DecayInfo, DiscordWebhook, ModeRule, RecorderPrefs, RecorderStatus } from "./api";
@@ -1110,6 +1113,7 @@ async function openSettings(): Promise<void> {
             ${toggle("recPostGame", recorder.postGame, t("settings.recPostGame"), t("settings.recPostGameHint"))}
             ${toggle("recCursor", recorder.cursor, t("settings.recCursor"), t("settings.recCursorHint"))}
             ${toggle("recAutoHighlights", recorder.autoHighlights, t("settings.recAutoHighlights"), t("settings.recAutoHighlightsHint"))}
+            ${toggle("recTeamView", recorder.teamView, t("settings.recTeamView"), t("settings.recTeamViewHint"))}
           </div>
           <div class="settings-group">
             <h4 class="settings-group-title">${esc(t("settings.groupBookmarks"))}</h4>
@@ -1515,6 +1519,7 @@ async function openSettings(): Promise<void> {
         postGame: checked("recPostGame"),
         cursor: checked("recCursor"),
         autoHighlights: checked("recAutoHighlights"),
+        teamView: checked("recTeamView"),
         bookmarkKey: $<HTMLInputElement>('[name="recBookmarkKey"]', root).value,
         bookmarkBefore: Math.min(600, Math.max(1, Math.round(Number($<HTMLInputElement>('[name="recBookmarkBefore"]', root).value) || 60))),
         bookmarkAfter: Math.min(300, Math.max(0, Math.round(Number($<HTMLInputElement>('[name="recBookmarkAfter"]', root).value) || 0))),
@@ -2014,6 +2019,7 @@ function wire(): void {
       if (action === "game-settings") void openGameSettings();
       if (action === "recordings") void openRecordings();
       if (action === "overview") showOverview();
+      if (action === "replays") void openReplays();
       if (action === "patch-notes") void openPatchNotes(($("#version").textContent ?? "").replace(/^v/, ""));
       if (action === "remote") openSettingsAt("remote");
       if (action === "music") void openMusic();

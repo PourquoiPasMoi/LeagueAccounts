@@ -388,7 +388,7 @@ fn merge_into(archive: &mut Vec<MatchRecord>, incoming: Vec<MatchRecord>) -> usi
             }
         }
     }
-    archive.sort_by(|a, b| b.created.cmp(&a.created));
+    archive.sort_by_key(|game| std::cmp::Reverse(game.created));
     archive.truncate(ARCHIVE_LIMIT);
     added
 }
@@ -695,7 +695,7 @@ pub fn parse_champions(inventory: &Value, mastery: Option<&Value>) -> Vec<OwnedC
             }
         })
         .collect();
-    champions.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    champions.sort_by_key(|champion| champion.name.to_lowercase());
     champions
 }
 

@@ -57,6 +57,8 @@ pub struct RecorderPrefs {
     pub post_game: bool,
     /// Make a highlight reel clip after every recorded game.
     pub auto_highlights: bool,
+    /// Team view: teammates' recordings of the same game side by side.
+    pub team_view: bool,
     /// Video format: h264 (plays everywhere) or av1 (smaller; GPUs with an AV1 encoder).
     pub codec: String,
     /// constant (always the preset's bitrate) or variable (less when little moves).
@@ -133,6 +135,7 @@ impl Default for RecorderPrefs {
             cursor: true,
             post_game: true,
             auto_highlights: false,
+            team_view: false,
             codec: "h264".into(),
             rate: "variable".into(),
             modes: complete_modes(Vec::new()),
@@ -235,6 +238,11 @@ fn prefs_path() -> Option<PathBuf> {
 }
 
 static PREFS: Mutex<Option<RecorderPrefs>> = Mutex::new(None);
+
+/// The recordings folder (replays are kept in its `Replays` subfolder).
+pub(crate) fn recordings_root() -> PathBuf {
+    prefs().root()
+}
 
 fn prefs() -> RecorderPrefs {
     let mut cached = PREFS.lock().unwrap_or_else(|error| error.into_inner());
@@ -1552,6 +1560,8 @@ pub struct RecordingsView {
     total_bytes: u64,
     limit_bytes: u64,
     entries: Vec<Entry>,
+    /// Game recording path → its League replay file name.
+    replays: std::collections::HashMap<String, String>,
 }
 
 #[tauri::command]
@@ -1560,7 +1570,9 @@ pub async fn recordings() -> CommandResult<RecordingsView> {
         let prefs = prefs();
         let root = prefs.root();
         let entries = library::list(&root);
+        let replays = crate::replays::links(&root, &entries, &crate::replays::all_replays()).into_iter().collect();
         RecordingsView {
+            replays,
             root: root.display().to_string(),
             total_bytes: library::total_size(&entries),
             limit_bytes: u64::from(prefs.disk_limit_gb) * 1_000_000_000,
@@ -1579,13 +1591,140 @@ fn is_being_recorded(path: &std::path::Path) -> bool {
     })
 }
 
+// ---------------------------------------------------------------- team view
+
+/// One point of view of a game for the team view.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TeamVideo {
+    /// Relative to the recordings folder (played through `larec`).
+    pub path: String,
+    pub riot_id: String,
+    pub champion: String,
+    pub account: String,
+    /// Video seconds at game time 0.
+    pub zero: f64,
+    pub duration: f64,
+    /// Brought in from a teammate (in the team folder): can be removed.
+    pub imported: bool,
+    pub modified: u64,
+}
+
+/// Same game: same game id when both recordings know it, else game clocks
+/// that started within two minutes of each other.
+fn same_game(a: &Entry, b: &Entry, root: &std::path::Path) -> bool {
+    let (Some(meta_a), Some(meta_b)) = (&a.meta, &b.meta) else { return false };
+    let id = |entry: &Entry| library::resolve(root, &entry.path).and_then(|file| crate::replays::game_id_of(&file));
+    if let (Some(first), Some(second)) = (id(a), id(b)) {
+        return first == second;
+    }
+    let (Some(zero_a), Some(zero_b)) = (library::game_zero(meta_a), library::game_zero(meta_b)) else { return false };
+    let wall = |meta: &library::RecordingMeta, zero: f64| meta.started_at as f64 + zero * 1000.0;
+    meta_a.started_at > 0 && meta_b.started_at > 0 && (wall(meta_a, zero_a) - wall(meta_b, zero_b)).abs() < 120_000.0
+}
+
+fn team_video(entry: &Entry) -> Option<TeamVideo> {
+    let meta = entry.meta.as_ref()?;
+    Some(TeamVideo {
+        path: entry.path.clone(),
+        riot_id: meta.riot_id.clone(),
+        champion: meta.champion.clone(),
+        account: entry.account.clone(),
+        zero: library::game_zero(meta)?,
+        duration: meta.duration,
+        imported: entry.kind == "team",
+        modified: entry.modified,
+    })
+}
+
+/// Every recording of the same game as `path`: the recording itself first,
+/// then the other accounts' and the teammates' recordings.
+#[tauri::command]
+pub async fn team_views(path: String) -> CommandResult<Vec<TeamVideo>> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let root = prefs().root();
+        let path = path.replace('\\', "/");
+        let games: Vec<Entry> = library::list(&root).into_iter().filter(|entry| entry.kind == "game").collect();
+        let mine = games.iter().find(|entry| entry.path == path).cloned().ok_or_else(|| fail("recording_missing"))?;
+        let mut videos: Vec<TeamVideo> = team_video(&mine).into_iter().collect();
+        if videos.is_empty() {
+            return Err(fail("team_no_clock"));
+        }
+        let others = games.into_iter().filter(|entry| entry.path != mine.path).chain(library::list_team(&root));
+        videos.extend(others.filter(|entry| same_game(&mine, entry, &root)).filter_map(|entry| team_video(&entry)));
+        Ok(videos)
+    })
+    .await
+    .map_err(|_| fail("recording_missing"))?
+}
+
+/// Brings teammates' recordings (each `.mp4` with its `.json`) into the team
+/// folder. Returns how many were added.
+#[tauri::command]
+pub async fn team_import(window: tauri::WebviewWindow, title: String) -> CommandResult<usize> {
+    let picked = crate::views::file_dialog(window, move |dialog| dialog.set_title(title).add_filter("MP4", &["mp4"]).pick_files()).await?;
+    let Some(files) = picked else { return Ok(0) };
+    tauri::async_runtime::spawn_blocking(move || {
+        let folder = prefs().root().join(library::TEAM);
+        std::fs::create_dir_all(&folder).map_err(|error| fail_with("file_write", error))?;
+        let mut added = 0;
+        for file in files {
+            if library::read_meta(&file).is_none() {
+                continue;
+            }
+            if file.parent() == Some(folder.as_path()) {
+                continue;
+            }
+            let stem = file.file_stem().map(|stem| stem.to_string_lossy().into_owned()).unwrap_or_default();
+            let target = library::unique_file(&folder, &stem);
+            if std::fs::copy(&file, &target).is_err() {
+                let _ = std::fs::remove_file(&target);
+                continue;
+            }
+            for extension in ["json", "game.json", "live.json"] {
+                let source = file.with_extension(extension);
+                if source.is_file() {
+                    let _ = std::fs::copy(&source, target.with_extension(extension));
+                }
+            }
+            added += 1;
+        }
+        Ok(added)
+    })
+    .await
+    .map_err(|_| fail("file_write"))?
+}
+
+/// Removes a teammate's recording from the team folder (never the player's own).
+#[tauri::command]
+pub async fn team_remove(path: String) -> CommandResult<()> {
+    let path = path.replace('\\', "/");
+    if !path.starts_with(&format!("{}/", library::TEAM)) {
+        return Err(fail("recording_missing"));
+    }
+    let file = library::resolve(&prefs().root(), &path).ok_or_else(|| fail("recording_missing"))?;
+    library::delete(&file).map_err(|error| fail_with("file_write", error))
+}
+
 #[tauri::command]
 pub async fn delete_recording(app: AppHandle, path: String) -> CommandResult<()> {
     let file = library::resolve(&prefs().root(), &path).ok_or_else(|| fail("recording_missing"))?;
     if is_being_recorded(&file) {
         return Err(fail("recording_busy"));
     }
+    // The game's League replay goes with it (from the app's folder and the client's).
+    let root = prefs().root();
+    let replay = library::list(&root)
+        .into_iter()
+        .find(|entry| entry.path == path.replace('\\', "/") && entry.kind == "game")
+        .and_then(|entry| crate::replays::links(&root, &[entry], &crate::replays::all_replays()).pop())
+        .map(|(_, name)| name);
     library::delete(&file).map_err(|error| fail_with("file_write", error))?;
+    if let Some(name) = replay {
+        if crate::replays::remove(&name) {
+            let _ = app.emit("replays-changed", ());
+        }
+    }
     let _ = app.emit("recordings-changed", ());
     Ok(())
 }

@@ -86,7 +86,7 @@ fn from_hex(text: &str) -> Option<Vec<u8>> {
         return None;
     }
     let digit = |value: u8| (value as char).to_digit(16).map(|digit| digit as u8);
-    text.chunks_exact(2)
+    text.as_chunks::<2>().0.iter()
         .map(|pair| Some(digit(pair[0])? << 4 | digit(pair[1])?))
         .collect()
 }

@@ -162,6 +162,48 @@ pub fn sweep(root: &Path) -> usize {
     removed
 }
 
+/// Teammates' recordings brought in for the team view (`<root>/Team views`).
+/// Not an account folder (no `Games`/`Clips` inside), so `list` skips it.
+pub const TEAM: &str = "Team views";
+
+/// The teammates' recordings in the team folder (kind "team").
+pub fn list_team(root: &Path) -> Vec<Entry> {
+    let mut entries = Vec::new();
+    let Ok(files) = std::fs::read_dir(root.join(TEAM)) else { return entries };
+    for file in files.flatten() {
+        let path = file.path();
+        if !path.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("mp4")) {
+            continue;
+        }
+        let Ok(metadata) = file.metadata() else { continue };
+        let name = path.file_stem().map(|stem| stem.to_string_lossy().into_owned()).unwrap_or_default();
+        let meta = read_meta(&path);
+        entries.push(Entry {
+            path: format!("{TEAM}/{name}.mp4"),
+            name,
+            account: meta.as_ref().map(|meta| meta.riot_id.clone()).unwrap_or_default(),
+            kind: "team".to_owned(),
+            size: metadata.len(),
+            modified: modified_ms(&metadata),
+            meta,
+        });
+    }
+    entries
+}
+
+/// Video seconds at game time 0: saved by the recorder, else worked out from
+/// the moments (video time minus game time).
+pub fn game_zero(meta: &RecordingMeta) -> Option<f64> {
+    if let Some(start) = meta.game_start.filter(|start| start.is_finite() && *start >= 0.0) {
+        return Some(start);
+    }
+    meta.moments
+        .iter()
+        .filter(|moment| moment.game_time > 0.0)
+        .map(|moment| moment.time - moment.game_time)
+        .min_by(f64::total_cmp)
+}
+
 /// Every recording under the root, newest first.
 pub fn list(root: &Path) -> Vec<Entry> {
     let mut entries = Vec::new();
