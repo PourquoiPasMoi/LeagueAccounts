@@ -1,5 +1,35 @@
 [
  {
+  "version": "5.19.3",
+  "date": "2026-12-08",
+  "items": {
+   "en": [
+    "Login works again after the Riot Client update of December 8 (it stopped at “Signing in to the Riot client”)."
+   ],
+   "tr": [
+    "8 Aralık Riot Client güncellemesinden sonra giriş yeniden çalışıyor (“Riot istemcisine giriş yapılıyor” adımında duruyordu)."
+   ],
+   "de": [
+    "Die Anmeldung funktioniert wieder nach dem Riot-Client-Update vom 8. Dezember (sie blieb bei „Anmeldung im Riot Client“ stehen)."
+   ],
+   "es": [
+    "El inicio de sesión vuelve a funcionar tras la actualización del cliente de Riot del 8 de diciembre (se detenía en “Iniciando sesión en el cliente de Riot”)."
+   ],
+   "fr": [
+    "La connexion fonctionne à nouveau après la mise à jour du client Riot du 8 décembre (elle s’arrêtait à « Connexion au client Riot »)."
+   ],
+   "pt": [
+    "O login voltou a funcionar após a atualização do cliente da Riot de 8 de dezembro (parava em “Entrando no cliente da Riot”)."
+   ],
+   "zh": [
+    "修复 12 月 8 日 Riot 客户端更新后无法登录的问题（会停在“正在登录 Riot 客户端”）。"
+   ],
+   "zhTw": [
+    "修正 12 月 8 日 Riot 用戶端更新後無法登入的問題（會停在「正在登入 Riot 用戶端」）。"
+   ]
+  }
+ },
+ {
   "version": "5.19.2",
   "date": "2026-12-06",
   "items": {

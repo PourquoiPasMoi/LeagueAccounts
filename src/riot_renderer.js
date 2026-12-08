@@ -12,9 +12,23 @@
       const script = [...document.scripts].find(s => new URL(s.src || location.href).pathname.endsWith("/renderer.js"));
       if (!script) return false;
       const source = await (await fetch(script.src)).text();
-      const exportName = source.slice(-30000).match(/getBinding as ([\w$]+)/)?.[1];
+      // Older clients export getBinding from renderer.js itself; newer ones
+      // import it from a shared chunk under its minified name.
+      let exportName = source.slice(-30000).match(/getBinding as ([\w$]+)/)?.[1];
+      let moduleUrl = script.src;
+      if (!exportName) {
+        for (const [, names, from] of source.matchAll(/import\s*\{([^}]*)\}\s*from\s*["']([^"']+)["']/g)) {
+          const entry = names.split(",").map(name => name.trim().split(/\s+as\s+/))
+            .find(([exported, local = exported]) => local === "getBinding");
+          if (entry) {
+            exportName = entry[0];
+            moduleUrl = new URL(from, script.src).href;
+            break;
+          }
+        }
+      }
       if (!exportName) return false;
-      const module = await import(script.src);
+      const module = await import(moduleUrl);
       const binding = module[exportName]();
       const original = binding.post;
       // Capture fixed response categories before Riot resets its auth session.
