@@ -19,11 +19,11 @@
 #friend-wrap .framed-dropdown.is-disabled { display: none; }
 #friend-wrap .framed-dropdown + .framed-native + .framed-dropdown { flex: 0 0 auto; margin-left: 2px; }
 /* Position and size come from `place()` in dropdown.ts; the frame clips the reveal and only the inner list scrolls. */
-.framed-dropdown-options { position: fixed; inset: auto; left: anchor(left); width: anchor-size(width); min-width: 150px; box-sizing: border-box; margin: 6px 0 0; padding: 0; max-height: 0; overflow: hidden; border: 1px solid var(--line-2); border-radius: 12px; background: var(--glass); backdrop-filter: blur(30px) saturate(180%); box-shadow: var(--shadow-2); color: var(--text); opacity: 0; }
+.framed-dropdown-options { position: fixed; inset: auto; left: anchor(left); width: anchor-size(width); min-width: 150px; box-sizing: border-box; margin: 6px 0 0; padding: 0; max-height: 0; overflow: hidden; border: 1px solid var(--line-2); border-radius: var(--r); background: var(--glass); backdrop-filter: blur(30px) saturate(180%); box-shadow: var(--shadow-2); color: var(--text); opacity: 0; }
 .framed-dropdown-options:popover-open { opacity: 1; transition: max-height 320ms var(--ease), opacity 160ms; }
 @starting-style { .framed-dropdown-options:popover-open { max-height: 0; opacity: 0; } }
 .framed-dropdown-scroll { position: relative; max-height: inherit; padding: 5px; box-sizing: border-box; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
-.framed-dropdown-option { position: relative; min-height: 30px; padding: 0 10px; border-radius: 7px; font: 500 13px/30px var(--font-text); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; user-select: none; }
+.framed-dropdown-option { position: relative; min-height: 30px; padding: 0 10px; border-radius: var(--r); font: 500 13px/30px var(--font-text); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; user-select: none; }
 .framed-dropdown-option[aria-selected="true"] { padding-right: 30px; }
 .framed-dropdown-option[aria-selected="true"]::after { content: ''; position: absolute; right: 10px; top: 50%; width: 12px; height: 12px; transform: translateY(-50%); background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.2 6.4l2.6 2.6 5-5.6'/%3E%3C/svg%3E") center / contain no-repeat; }
 .framed-dropdown-option.is-active { color: #fff; background: var(--accent); }
@@ -31,8 +31,8 @@
 @media (prefers-reduced-motion: reduce) { .framed-dropdown-options:popover-open { transition: none; } }
 
 /* Context menu: glass sheet, rows highlight in the accent color. */
-.menu { min-width: 190px; padding: 5px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--glass); backdrop-filter: blur(30px) saturate(180%); box-shadow: var(--shadow-2); animation: menu-in .22s var(--ease) both; }
-.menu-item { justify-content: flex-start; height: 30px; padding: 0 10px; gap: 9px; border-radius: 7px; font: 500 13px/30px var(--font-text); text-align: left; color: var(--text); white-space: nowrap; transition: none; }
+.menu { min-width: 190px; padding: 5px; border: 1px solid var(--line-2); border-radius: var(--r); background: var(--glass); backdrop-filter: blur(30px) saturate(180%); box-shadow: var(--shadow-2); animation: menu-in .22s var(--ease) both; }
+.menu-item { justify-content: flex-start; height: 30px; padding: 0 10px; gap: 9px; border-radius: var(--r); font: 500 13px/30px var(--font-text); text-align: left; color: var(--text); white-space: nowrap; transition: none; }
 .menu-item > span:not(.icon) { flex: 1 1 auto; text-align: left; }
 .menu-item .icon { flex: none; --icon-size: 16px; --icon-mask-size: 13px; color: var(--text-2); }
 .menu-item:is(:hover, :focus-visible) { color: #fff; background: var(--accent); outline: none; }
@@ -41,7 +41,7 @@
 .menu-item.danger:is(:hover, :focus-visible), .menu-item.danger:is(:hover, :focus-visible) .icon { color: #fff; background: var(--danger); }
 
 /* Tooltip. */
-.client-tooltip { position: fixed; z-index: 20000; pointer-events: none; box-sizing: border-box; max-width: min(280px, calc(100vw - 16px)); max-height: calc(100vh - 32px); overflow-wrap: anywhere; padding: 7px 10px; border: 1px solid var(--line-2); border-radius: 9px; background: rgb(44 44 48 / .96); box-shadow: 0 10px 30px -8px rgb(0 0 0 / .7); color: var(--text-soft); font: 12px/17px var(--font-text); animation: tooltip-in 160ms var(--ease); }
+.client-tooltip { position: fixed; z-index: 20000; pointer-events: none; box-sizing: border-box; max-width: min(280px, calc(100vw - 16px)); max-height: calc(100vh - 32px); overflow-wrap: anywhere; padding: 7px 10px; border: 1px solid var(--line-2); border-radius: var(--r); background: rgb(44 44 48 / .96); box-shadow: 0 10px 30px -8px rgb(0 0 0 / .7); color: var(--text-soft); font: 12px/17px var(--font-text); animation: tooltip-in 160ms var(--ease); }
 @keyframes tooltip-in { from { opacity: 0; transform: translateY(3px) scale(.97); } }
 
 /* Shared keyframes the other stylesheets refer to. */

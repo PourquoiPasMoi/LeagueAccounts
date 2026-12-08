@@ -8,7 +8,7 @@ body:not(.ready) > :not(#startup-loader) *, body:not(.ready) > :not(#startup-loa
 .spinner-ring { width: 28px; height: 28px; border-radius: 50%; border: 2.5px solid rgb(255 255 255 / .12); border-top-color: #f5f5f7; animation: startup-spin .8s linear infinite; }
 #startup-loader[data-failed] #startup-animation { display: none; }
 #startup-error { grid-area: 1 / 1; max-width: 360px; padding: 24px; text-align: center; }
-#startup-retry { margin-top: 16px; padding: 8px 22px; border: 0; border-radius: 999px; background: #f5f5f7; color: #0b0b0d; font: inherit; font-weight: 600; cursor: pointer; }
+#startup-retry { margin-top: 16px; padding: 8px 22px; border: 0; border-radius: var(--r); background: #f5f5f7; color: #0b0b0d; font: inherit; font-weight: 600; cursor: pointer; }
 @keyframes startup-spin { to { transform: rotate(1turn); } }
 
 /* The opening: the two halves of the mark glide together, a light passes over them, the name rises.

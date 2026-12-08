@@ -61,8 +61,8 @@
 
 /* ------------------------------------------------------------------ segmented controls */
 
-.segmented { padding: 2px; gap: 2px; border: 0; border-radius: 9px; background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--line); }
-.segmented button { padding: 5px 11px; border-radius: 7px; font-size: 12px; font-weight: 500; color: var(--text-2); transition: background .18s, color .18s; }
+.segmented { padding: 2px; gap: 2px; border: 0; border-radius: var(--r); background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--line); }
+.segmented button { padding: 5px 11px; border-radius: var(--r); font-size: 12px; font-weight: 500; color: var(--text-2); transition: background .18s, color .18s; }
 .segmented button + button { border-left: 0; }
 .segmented button[aria-pressed="true"] { color: var(--text); background: rgb(255 255 255 / .14); box-shadow: 0 1px 2px rgb(0 0 0 / .35); }
 
@@ -80,17 +80,17 @@
 /* ------------------------------------------------------------------ recordings */
 
 .rec-kind-tab { border-radius: var(--r) var(--r) 0 0; }
-.rec-kind-tab em { border-radius: 99px; padding: 3px 7px; }
+.rec-kind-tab em { border-radius: var(--r); padding: 3px 7px; }
 .rec-kind-tab[aria-selected="true"] { box-shadow: inset 0 -2px 0 var(--accent); background: none; border-color: transparent; }
 .rec-kind-tab.is-clip[aria-selected="true"] { box-shadow: inset 0 -2px 0 var(--accent); }
-.rec-modes button, .rec-filters button { border-radius: 99px; }
+.rec-modes button, .rec-filters button { border-radius: var(--r); }
 .rec-modes button[aria-pressed="true"], .rec-filters button[aria-pressed="true"] { background: var(--fill-2); border-color: transparent; }
 .rec-row { border-radius: var(--r); background: rgb(255 255 255 / .03); transition: border-color .2s, background .2s, transform .3s var(--ease); }
 .rec-row:hover { transform: translateY(-1px); background: rgb(255 255 255 / .05); }
 .rec-row.is-selected, .rec-row.is-picked { background: rgb(var(--accent-rgb) / .08); border-color: rgb(var(--accent-rgb) / .6); box-shadow: none; }
 .rec-mode-tag, .rec-clip-tag { border-radius: 5px; }
 .rec-side-row { border-radius: var(--r-sm); }
-.rec-state { border-radius: 99px; }
+.rec-state { border-radius: var(--r); }
 
 /* ------------------------------------------------------------------ motion */
 
@@ -194,9 +194,9 @@ body { background: transparent; }
 .champion-info { position: absolute; inset: auto 0 0; display: grid; gap: 5px; padding: 10px 12px 11px; text-align: left; }
 .champion-tile .champion-name { max-width: 100%; text-align: left; font: 600 13.5px/1.2 var(--font-display); color: var(--text); }
 .champion-meta { display: flex; align-items: center; gap: 7px; min-height: 18px; }
-.champion-meta b { min-width: 22px; padding: 2px 6px; border-radius: 999px; background: rgb(var(--tint-rgb) / .16); font: 600 11px/1.25 var(--font-text); color: var(--text); text-align: center; font-variant-numeric: tabular-nums; }
+.champion-meta b { min-width: 22px; padding: 2px 6px; border-radius: var(--r); background: rgb(var(--tint-rgb) / .16); font: 600 11px/1.25 var(--font-text); color: var(--text); text-align: center; font-variant-numeric: tabular-nums; }
 .champion-meta em { font-style: normal; font-size: 11.5px; color: var(--text-2); font-variant-numeric: tabular-nums; }
-.champion-tile .champion-skins, .champion-grade { position: absolute; top: 8px; display: inline-flex; align-items: center; gap: 4px; min-height: 0; padding: 3px 7px; border-radius: 999px; background: rgb(var(--bg-rgb) / .72); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); font: 600 11px/1.2 var(--font-text); color: var(--text); }
+.champion-tile .champion-skins, .champion-grade { position: absolute; top: 8px; display: inline-flex; align-items: center; gap: 4px; min-height: 0; padding: 3px 7px; border-radius: var(--r); background: rgb(var(--bg-rgb) / .72); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); font: 600 11px/1.2 var(--font-text); color: var(--text); }
 .champion-tile .champion-skins { left: 8px; }
 .champion-grade { right: 8px; color: var(--accent); }
 .champion-detail-head .champion-3d { margin-left: auto; order: 5; }
@@ -219,7 +219,7 @@ body { background: transparent; }
 .skin-card.is-unowned .skin-art img { filter: saturate(.35) brightness(.7); transition: filter .3s var(--ease); }
 .skin-card.is-unowned:hover .skin-art img { filter: none; }
 .skin-card.is-unowned figcaption b { color: var(--text-2); }
-.skin-tag { position: absolute; left: 8px; top: 8px; padding: 3px 8px; border-radius: 999px; background: rgb(var(--bg-rgb) / .78); font: 600 11px/1.2 var(--font-text); color: var(--text-2); }
+.skin-tag { position: absolute; left: 8px; top: 8px; padding: 3px 8px; border-radius: var(--r); background: rgb(var(--bg-rgb) / .78); font: 600 11px/1.2 var(--font-text); color: var(--text-2); }
 .model-stage p { display: none; }
 
 /* 3D view: the skin's chromas as swatches in the panel's header. */

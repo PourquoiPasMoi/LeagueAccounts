@@ -1352,9 +1352,9 @@ async fn open_logs_folder() -> CommandResult<()> {
 /// Rounded window corners on Windows 11 (the system's standard radius), set
 /// explicitly so an undecorated window always gets them. Earlier Windows ignore it.
 pub(crate) fn round_corners(window: &tauri::WebviewWindow) {
-    use windows_sys::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND};
+    use windows_sys::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUNDSMALL};
     let Ok(hwnd) = window.hwnd() else { return };
-    let preference = DWMWCP_ROUND;
+    let preference = DWMWCP_ROUNDSMALL;
     // SAFETY: `hwnd` is this process's live window and the attribute value is a
     // DWM_WINDOW_CORNER_PREFERENCE that outlives the call.
     unsafe {

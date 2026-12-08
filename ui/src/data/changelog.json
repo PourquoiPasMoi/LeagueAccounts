@@ -1,5 +1,35 @@
 [
  {
+  "version": "5.20.0",
+  "date": "2026-12-08",
+  "items": {
+   "en": [
+    "New, sharper look: the round pills and big rounded corners are gone all over the app; every box, button and panel now has small, slightly softened corners."
+   ],
+   "tr": [
+    "Daha keskin yeni görünüm: uygulamadaki yuvarlak hap şekilleri ve büyük yuvarlak köşeler kalktı; her kutu, düğme ve panelin köşeleri artık küçük ve hafifçe yumuşatılmış."
+   ],
+   "de": [
+    "Neuer, kantigerer Look: Die runden Pillen und großen abgerundeten Ecken sind überall weg; jede Box, jeder Knopf und jedes Panel hat jetzt kleine, leicht weiche Ecken."
+   ],
+   "es": [
+    "Nuevo aspecto más definido: desaparecen las píldoras redondas y las esquinas muy redondeadas en toda la app; cada caja, botón y panel tiene ahora esquinas pequeñas y apenas suavizadas."
+   ],
+   "fr": [
+    "Nouveau look plus net : fini les pilules rondes et les grands coins arrondis dans toute l’app ; chaque boîte, bouton et panneau a maintenant de petits coins légèrement adoucis."
+   ],
+   "pt": [
+    "Novo visual mais definido: as pílulas redondas e os cantos muito arredondados saíram de todo o app; cada caixa, botão e painel agora tem cantos pequenos e levemente suavizados."
+   ],
+   "zh": [
+    "更利落的新外观：全应用去掉了圆形胶囊和大圆角，所有框、按钮和面板现在都是轻微柔化的小圆角。"
+   ],
+   "zhTw": [
+    "更俐落的新外觀：全應用移除了圓形膠囊和大圓角，所有框、按鈕和面板現在都是輕微柔化的小圓角。"
+   ]
+  }
+ },
+ {
   "version": "5.19.3",
   "date": "2026-12-08",
   "items": {

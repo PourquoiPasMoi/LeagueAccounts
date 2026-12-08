@@ -226,7 +226,7 @@ td.gi-items > * { display: inline-block; margin-right: 2px; vertical-align: midd
 .gi-banner-hero b { font: 700 44px/1 var(--font-display); letter-spacing: -.02em; color: var(--text); font-variant-numeric: tabular-nums; }
 .gi-banner-hero div { display: grid; gap: 5px; }
 .gi-banner-hero span { font-size: 13px; color: var(--text-2); }
-.gi-banner-hero em { justify-self: start; padding: 3px 9px; border-radius: 999px; background: var(--fill-2); font: 600 11.5px/1.2 var(--font-text); font-style: normal; color: var(--text); }
+.gi-banner-hero em { justify-self: start; padding: 3px 9px; border-radius: var(--r); background: var(--fill-2); font: 600 11.5px/1.2 var(--font-text); font-style: normal; color: var(--text); }
 .gi-banner.is-win .gi-banner-hero em { background: rgb(var(--accent-rgb) / .18); color: var(--accent); }
 .gi-banner-stats { display: flex; flex-wrap: wrap; gap: 10px 28px; }
 .gi-banner-stats div { display: grid; gap: 3px; }
