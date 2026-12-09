@@ -234,3 +234,31 @@ body { background: transparent; }
 .skin-card[data-model] { cursor: pointer; transition: transform .3s var(--ease), box-shadow .3s var(--ease); }
 .skin-card[data-model]:hover { transform: translateY(-3px); box-shadow: var(--shadow-2); }
 .skin-card[data-model]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Line-chart look shared by rank history, performance trend and the gold graph:
+   dotted field, dashed rules, a glow under the line, ringed markers, dashed cursor. */
+.chart-dotgrid { fill: var(--text-3); fill-opacity: .3; }
+.chart-backdrop { pointer-events: none; opacity: .4; }
+.rank-chart .rule, .trend-chart .rule, .gi-gold .gi-grid,
+.overview-view .rank-chart .rule, .stats-view .trend-chart .rule { stroke: var(--line-2); stroke-dasharray: 4 8; opacity: .8; }
+.overview-view .rank-chart .rule-tier { stroke: rgb(var(--tint-rgb) / .2); stroke-dasharray: 4 8; }
+.chart-glow { fill: none; stroke-width: 5; stroke-linecap: round; opacity: .55; pointer-events: none; animation: chart-glow-in 1s var(--ease) .9s both; }
+.rank-chart .chart-glow { stroke: var(--line); }
+.trend-chart .chart-glow { stroke: var(--emph, var(--text)); opacity: .3; }
+.gi-gold .chart-glow { opacity: .5; }
+@keyframes chart-glow-in { from { opacity: 0; } }
+.chart-mark { stroke: var(--text); stroke-width: 2; pointer-events: none; animation: chart-mark-in .45s var(--spring) 1.2s both; transform-box: fill-box; transform-origin: center; }
+@keyframes chart-mark-in { from { opacity: 0; transform: scale(.3); } }
+.rank-chart .axis, .gi-gold text { fill: var(--text-3); }
+.rank-chart { --axis: color-mix(in srgb, var(--line) 70%, var(--text-3)); }
+.rank-chart text.axis { fill: var(--axis); }
+.hover-guide { stroke: var(--text-2); stroke-dasharray: 3 3; opacity: .5; }
+.hover-dot { fill: var(--accent); stroke: var(--text); stroke-width: 2; filter: drop-shadow(1px 2px 3px rgb(0 0 0 / .8)); }
+.chart-tooltip b { font: 500 11.5px/1.3 var(--font-text); color: var(--text-3); }
+.chart-tooltip span:nth-of-type(1) { color: var(--text); font: 650 16px/1.3 var(--font-display); }
+.chart-tooltip span:nth-of-type(1)::after { content: ""; display: inline-block; width: 7px; height: 7px; margin-left: 8px; vertical-align: 2px; border-radius: 50%; background: var(--accent); }
+.chart-legend .chart-stat { font-style: normal; color: var(--text-3); }
+.chart-legend .chart-stat:first-of-type { margin-left: auto; }
+.chart-legend .chart-stat b { font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+.overview-view .lp-summary .lp-high b, .overview-view .lp-summary .lp-low b { font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .chart-glow, .chart-mark { animation: none; } }

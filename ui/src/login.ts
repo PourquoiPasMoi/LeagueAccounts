@@ -3,6 +3,7 @@
 
 import { accountLabel, type AccountView, type LoginStep, type LoginUpdate } from "./api";
 import { $, esc, fragment, leave } from "./dom";
+import { drawnCheck } from "./anim";
 import { t, type MessageKey } from "./i18n";
 import { icon } from "./icons";
 import { hextechLoader, morphLoader } from "./loader";
@@ -131,7 +132,7 @@ export function openLoginOverlay(options: {
       const icons: Record<StepState, string> = {
         pending: "",
         active: "",
-        done: icon("check", 13),
+        done: drawnCheck(20),
         error: icon("x", 13),
       };
       const box = $(".step-icon", item);

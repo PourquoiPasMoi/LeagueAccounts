@@ -62,8 +62,7 @@ function show(svg: SVGSVGElement, clientX: number): void {
     guide.setAttribute("visibility", "visible");
     guide.innerHTML = `
       <line x1="${point.x}" x2="${point.x}" y1="${box.y + 6}" y2="${box.y + box.height - 20}" class="hover-guide"/>
-      <circle cx="${point.x}" cy="${point.y}" r="11" class="hover-halo"${point.color ? ` style="fill:${point.color}"` : ""}/>
-      <circle cx="${point.x}" cy="${point.y}" r="4.5" class="hover-dot"${point.color ? ` style="stroke:${point.color}"` : ""}/>`;
+      <circle cx="${point.x}" cy="${point.y}" r="6" class="hover-dot"${point.color ? ` style="fill:${point.color}"` : ""}/>`;
   }
 
   if (!tooltip) {

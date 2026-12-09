@@ -4,6 +4,7 @@
 import type { Release } from "./api";
 import { lang, localeTag, t, type Lang } from "./i18n";
 import { esc, modal } from "./dom";
+import { blurIn } from "./anim";
 import entries from "./data/changelog.json";
 
 interface Entry {
@@ -120,6 +121,8 @@ export async function openChangelog(options: ChangelogOptions): Promise<void> {
       <div class="cl-list">${next}${shown.map(block).join("")}</div>`,
     actions: [{ label: t("common.close"), value: "close", kind: "primary" }],
     onOpen: (root) => {
+      const title = root.querySelector<HTMLElement>(".modal-head h2");
+      if (title) blurIn(title, 80);
       root.querySelector("[data-cl-install]")?.addEventListener("click", () => {
         root.querySelector<HTMLElement>(".modal-close")?.click();
         options.install?.();

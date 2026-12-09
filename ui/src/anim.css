@@ -1,0 +1,199 @@
+/* Rolling digits, blur-in words, drawn check marks, stacked toasts, loading skeletons. Imported last. */
+
+/* ---------------------------------------------------------------- rolling digits */
+.roll { display: inline-flex; align-items: baseline; font-variant-numeric: tabular-nums; }
+.roll-digit { position: relative; display: inline-block; overflow: hidden; height: 1.15em; line-height: 1.15em; vertical-align: bottom; }
+.roll-size { visibility: hidden; display: block; }
+.roll-strip { position: absolute; inset: 0 0 auto; display: flex; flex-direction: column; transition: transform .7s var(--spring); will-change: transform; }
+.roll-strip > span { display: block; height: 1.15em; text-align: center; }
+.roll-char { display: inline-block; }
+
+/* ---------------------------------------------------------------- blur-in words */
+.blur-word {
+  display: inline-block;
+  animation: blur-word .7s var(--ease) both;
+  animation-delay: calc(var(--blur-base, 0ms) + var(--w) * var(--step, 60ms));
+}
+@keyframes blur-word {
+  from { opacity: 0; filter: blur(8px); transform: translateY(.25em); }
+  to { opacity: 1; filter: blur(0); transform: none; }
+}
+
+/* ---------------------------------------------------------------- drawn check */
+.drawn-check { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+.drawn-check .dc-ring { stroke-width: 1.5; stroke-dasharray: 1; stroke-dashoffset: 1; transform: rotate(-90deg); transform-origin: center; animation: dc-draw .45s var(--ease) forwards; }
+.drawn-check .dc-tick { stroke-width: 2.2; stroke-dasharray: 1; stroke-dashoffset: 1; animation: dc-draw .32s var(--ease) forwards; }
+.drawn-check.has-ring .dc-tick { stroke-width: 2; animation-delay: .3s; }
+@keyframes dc-draw { to { stroke-dashoffset: 0; } }
+
+/* Login: the finished step draws its ring and tick; a line joins the steps and fills as they finish. */
+.login-overlay .login-steps li { position: relative; }
+.login-overlay .login-steps li.done .step-icon { border-color: transparent; background: none; color: var(--success); animation: none; }
+.login-overlay .login-steps li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: calc(10px + 10px - 1px);
+  top: calc(50% + 12px);
+  width: 2px;
+  height: calc(100% - 20px);
+  border-radius: var(--r-sm);
+  background: linear-gradient(var(--success), var(--success)) no-repeat top / 100% 0%, var(--fill-2);
+  transition: background-size .45s var(--ease) .25s;
+}
+.login-overlay .login-steps li.done:not(:last-child)::after { background-size: 100% 100%, auto; }
+.login-overlay .login-steps li.done .step-label { animation: step-settle .4s var(--ease); }
+@keyframes step-settle { from { transform: translateX(3px); } }
+
+/* ---------------------------------------------------------------- stacked toasts */
+.toasts { display: block; height: var(--stack-h, 0px); transition: height .35s var(--ease); }
+.toasts.is-open { height: var(--open-h, 0px); }
+.toasts .toast {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  translate: var(--drag, 0px) var(--y-stack, 0px);
+  scale: calc(1 - var(--n, 0) * .05);
+  transform-origin: 50% 0;
+  touch-action: none;
+  transition: translate .45s var(--spring), scale .45s var(--spring), opacity .3s var(--ease);
+}
+/* Behind the front one only the edges show. */
+.toasts:not(.is-open) .toast:not(.is-front) > * { opacity: 0; transition: opacity .2s; }
+.toasts .toast > * { transition: opacity .25s .05s; }
+.toasts.is-open .toast { translate: var(--drag, 0px) var(--y-open, 0px); scale: 1; }
+.toasts .toast.is-hidden-deep { opacity: 0; pointer-events: none; }
+.toasts .toast.is-dragging { transition: none; cursor: grabbing; }
+.toasts .toast.is-thrown { translate: 120% var(--y-open, 0px); opacity: 0; transition: translate .3s var(--ease), opacity .3s; }
+.toasts.is-open .toast-life { animation-play-state: paused; }
+.toast-success .toast-icon .drawn-check .dc-tick { animation-delay: .18s; }
+
+/* ---------------------------------------------------------------- border beam */
+/* A short light runs around the card's edge: on hover in the rank colour, always on the signed-in card. */
+@property --beam-angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.card-beam {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  padding: 1px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: conic-gradient(from var(--beam-angle), transparent 0 78%, color-mix(in srgb, var(--beam, var(--tier, var(--accent))) 30%, transparent) 86%, var(--beam, var(--tier, var(--accent))) 96%, transparent 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  opacity: 0;
+  transition: opacity .4s var(--ease);
+  animation: beam-spin 3.2s linear infinite;
+  animation-play-state: paused;
+}
+.card:hover .card-beam { opacity: 1; animation-play-state: running; }
+.card.connected .card-beam { --beam: var(--success); opacity: 1; animation-play-state: running; animation-duration: 4.5s; }
+@keyframes beam-spin { to { --beam-angle: 360deg; } }
+
+/* ---------------------------------------------------------------- skeletons */
+.skeleton-page { display: flex; flex-direction: column; gap: 14px; padding: 4px 0 24px; animation: sk-in .3s var(--ease) both; }
+.skeleton-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 14px; }
+.skeleton-col { display: flex; flex-direction: column; gap: 10px; flex: 1; }
+.skeleton {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: var(--r);
+  background: var(--fill-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  translate: -100% 0;
+  background: linear-gradient(90deg, transparent, var(--fill-2) 35%, var(--fill-3) 50%, var(--fill-2) 65%, transparent);
+  animation: sk-sweep 1.5s var(--ease) infinite;
+}
+.sk-rank { height: 96px; border-radius: var(--r-lg); }
+.sk-chart { height: 220px; border-radius: var(--r-lg); }
+.sk-title { height: 16px; width: 38%; }
+.sk-line { height: 12px; width: 100%; }
+.sk-line.short { width: 62%; }
+.sk-game { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-lg); }
+.sk-dot { flex: none; width: 40px; height: 40px; border-radius: var(--r); }
+@keyframes sk-sweep { to { translate: 100% 0; } }
+@keyframes sk-in { from { opacity: 0; } }
+
+/* ------------------------------------------------------------------ windows open from what was clicked */
+/* morph.ts sets on the window: --morph-x/-y (offset to the clicked element) and --morph-s (its size).
+   Genie: the window pours out of the button and is sucked back into it. Closing must stay within MORPH_OUT_MS (480). */
+.morph-in, .morph-out { transform-origin: 50% 50% !important; }
+.morph-out { pointer-events: none; }
+
+/* Genie: pulled out of the button narrow and tall, then it widens; closing is sucked back in. */
+.morph-in { animation: genie-in .56s both !important; }
+.morph-out { animation: genie-out .48s forwards !important; }
+@keyframes genie-in {
+  0% {
+    opacity: 0; filter: brightness(1.6);
+    transform: translate(var(--morph-x), var(--morph-y)) scale(calc(var(--morph-s) * .35), calc(var(--morph-s) * .2));
+    animation-timing-function: cubic-bezier(.1, .55, .4, 1);
+  }
+  12% { opacity: 1; }
+  62% {
+    transform: translate(calc(var(--morph-x) * .1), calc(var(--morph-y) * .1)) scale(.66, .96);
+    filter: brightness(1.08);
+    animation-timing-function: cubic-bezier(.3, 1.5, .5, 1);
+  }
+  100% { transform: none; filter: none; }
+}
+@keyframes genie-out {
+  0% { transform: none; animation-timing-function: cubic-bezier(.3, 0, .6, 1); }
+  30% {
+    transform: translate(calc(var(--morph-x) * .1), calc(var(--morph-y) * .1)) scale(.66, .94);
+    filter: brightness(1.08);
+    animation-timing-function: cubic-bezier(.6, 0, .9, .45);
+  }
+  85% { opacity: 1; }
+  100% {
+    opacity: 0; filter: brightness(1.6);
+    transform: translate(var(--morph-x), var(--morph-y)) scale(calc(var(--morph-s) * .35), calc(var(--morph-s) * .2));
+  }
+}
+
+/* No known source (Esc on a window opened without a click): it tips back and falls away. */
+.morph-out.morph-drop { animation: morph-drop .34s cubic-bezier(.55, 0, .85, .35) forwards !important; }
+@keyframes morph-drop {
+  0% { transform: perspective(1200px); opacity: 1; }
+  25% { transform: perspective(1200px) translateY(-6px) scale(1.01); opacity: 1; }
+  100% { transform: perspective(1200px) translateY(70px) rotateX(18deg) scale(.86); opacity: 0; }
+}
+
+/* The dim layer behind waits for the window to land. */
+.overlay.is-morphing.overlay-out,
+.profile-overlay.is-morphing.profile-out { animation: fade-out .3s ease .16s forwards; }
+.rec-viewer.morph-in, .rec-viewer.morph-out { border-radius: var(--r-xl); overflow: hidden; }
+
+/* Rings of light at the button: a wave when a window leaves it, a catch when it comes back. */
+.morph-land {
+  position: fixed;
+  z-index: 9999;
+  pointer-events: none;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  box-shadow: 0 0 18px var(--accent);
+  animation: morph-land .55s cubic-bezier(.2, .7, .3, 1) forwards;
+}
+@keyframes morph-land {
+  0% { transform: scale(.4); opacity: .9; }
+  100% { transform: scale(2.4); opacity: 0; border-width: 0; }
+}
+.morph-catch { animation: morph-catch .42s var(--spring); }
+@keyframes morph-catch {
+  0% { scale: 1; }
+  35% { scale: .86; }
+  70% { scale: 1.08; }
+  100% { scale: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton::after, .blur-word, .card-beam { animation: none; }
+  .roll-strip { transition: none; }
+}

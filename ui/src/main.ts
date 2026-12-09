@@ -25,6 +25,7 @@ import "./teamview.css";
 import "./polish.css";
 import "./dock.css";
 import "./loader.css";
+import "./anim.css";
 import { openRecordings } from "./recordings";
 import { openPatchNotes } from "./patchnotes";
 import { askBackupPassphrase, autoAcceptSection, remotePage, sendRemoteTexts, watchRemoteNote, companionNav, companionPages, guideDue, openGuide, openOverview, sendNotifyTexts, wireCompanionSettings } from "./companion";
@@ -38,6 +39,7 @@ import { hydrateIcons, icon } from "./icons";
 import { observeSelects } from "./dropdown";
 import { watchTierNames } from "./fit";
 import { wireControlMotion } from "./motion";
+import { rollTo } from "./anim";
 import { wireTooltips } from "./tooltips";
 import { failStartup, revealApp } from "./startup";
 import { availableRelease, checkUpdateNow, installUpdate, launchUpdate, wireUpdates } from "./update";
@@ -256,7 +258,7 @@ function renderTotalValue(): void {
   box.hidden = present.length === 0;
   if (box.hidden) return;
   const rp = present.reduce((sum, account) => sum + (state.values.get(keyId(keyOf(account))) ?? 0), 0);
-  $(".side-value-amount", box).textContent = formatEuro(rp);
+  rollTo($(".side-value-amount", box), formatEuro(rp));
   $(".side-value-detail", box).textContent = t("value.detail", { rp: formatNumber(rp), count: present.length });
 }
 
@@ -310,6 +312,7 @@ function cardInner(account: AccountView, pending: boolean): string {
   const [gameName, tag] = splitRiotId(accountLabel(account));
   const lp = isRanked(rank) && rank.lp ? `<span class="lp">${esc(rank.lp)} LP</span>` : "";
   return `
+    <span class="card-beam" aria-hidden="true"></span>
     <div class="card-top">
       <div class="identity">
         <div class="name" data-tooltip="${esc(accountLabel(account))}">

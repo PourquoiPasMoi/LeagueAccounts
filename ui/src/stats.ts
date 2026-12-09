@@ -6,7 +6,7 @@ import { icon } from "./icons";
 import championIds from "./data/champion-ids.json";
 import championMeta from "./data/champion-meta.json";
 import { pointsAttribute, type HoverPoint } from "./charthover";
-import { gradientId, smoothArea, smoothPath, type Pt } from "./chartkit";
+import { chartFx, gradientId, notable, smoothArea, smoothPath, type Pt } from "./chartkit";
 
 export type QueueFilter = "all" | "solo" | "flex" | "normal" | "aram" | "arena";
 export type RangeFilter = 20 | 50 | 0;
@@ -217,6 +217,13 @@ function trendChart(newestFirst: MatchRecord[], metric: TrendMetric, profile: Pr
   });
   const curve: Pt[] = rolling.map((point) => [x(point.index), y(point.value)]);
   const fill = gradientId("trend-fill");
+  const fx = chartFx(width, height);
+  const marks = notable(rolling.map((point) => point.value))
+    .map(({ index, kind }) => fx.mark(curve[index][0], curve[index][1], "var(--emph, var(--text))", kind))
+    .join("");
+  const digits = (value: number) => number(value, value < 10 ? 2 : 0);
+  const top = Math.max(...values);
+  const bottom = Math.min(...values);
   return `
     <svg class="trend-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(t("stats.trend"))}" data-points="${pointsAttribute(hover)}">
       <defs>
@@ -224,17 +231,21 @@ function trendChart(newestFirst: MatchRecord[], metric: TrendMetric, profile: Pr
           <stop offset="0" class="trend-stop" stop-opacity=".2"/>
           <stop offset="1" class="trend-stop" stop-opacity="0"/>
         </linearGradient>
+        ${fx.defs}
       </defs>
+      ${fx.backdrop(pad.left, pad.top, width - pad.left - pad.right, height - pad.top - pad.bottom)}
       ${ticks}
       ${bars}
       <path d="${smoothArea(curve, height - pad.bottom)}" fill="url(#${fill})" class="trend-area"/>
       <line x1="${pad.left}" x2="${width - pad.right}" y1="${y(average).toFixed(1)}" y2="${y(average).toFixed(1)}" class="avg-line"/>
+      ${fx.glow(smoothPath(curve))}
       <path d="${smoothPath(curve)}" class="trend-line" pathLength="1"/>
+      ${marks}
       <g class="chart-hover" visibility="hidden"></g>
       <text x="${pad.left}" y="${height - 5}" class="axis">${esc(t("stats.older"))}</text>
       <text x="${width - pad.right}" y="${height - 5}" text-anchor="end" class="axis">${esc(t("stats.newer"))}</text>
     </svg>
-    <div class="chart-legend"><span class="legend-win"></span>${esc(t("profile.win"))}<span class="legend-loss"></span>${esc(t("profile.loss"))}<span class="legend-line"></span>${esc(t("stats.rolling"))}<span class="legend-avg"></span>${esc(t("stats.average", { value: number(average, 2) }))}</div>`;
+    <div class="chart-legend"><span class="legend-win"></span>${esc(t("profile.win"))}<span class="legend-loss"></span>${esc(t("profile.loss"))}<span class="legend-line"></span>${esc(t("stats.rolling"))}<span class="legend-avg"></span>${esc(t("stats.average", { value: number(average, 2) }))}<em class="chart-stat">${esc(t("chart.high"))} <b>${esc(digits(top))}</b></em><em class="chart-stat">${esc(t("chart.low"))} <b>${esc(digits(bottom))}</b></em></div>`;
 }
 
 // ---------------------------------------------------------------- champions

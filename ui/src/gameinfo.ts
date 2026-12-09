@@ -8,7 +8,7 @@ import { esc } from "./dom";
 import { localeTag, t, type MessageKey } from "./i18n";
 import championMeta from "./data/champion-meta.json";
 import { pointsAttribute, wireChartHover, type HoverPoint } from "./charthover";
-import { gradientId, smoothArea, smoothPath, type Pt } from "./chartkit";
+import { chartFx, gradientId, notable, smoothArea, smoothPath, type Pt } from "./chartkit";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Json = Record<string, any>;
@@ -256,6 +256,12 @@ function goldGraph(details: GameDetails, all: Player[]): string {
   }
   const ticks = [0, 1, 2, 3].map((part) => (end * part) / 3).map((time) => `<text x="${x(time)}" y="${height - 6}" text-anchor="middle">${clock(time)}</text>`);
   const dots = points.map(([px, py], index) => `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="3" data-i="${index}" class="${diffs[index] >= 0 ? "is-blue" : "is-red"}"/>`);
+  const fx = chartFx(width, height);
+  // Biggest lead each way and the end of the game.
+  const marks = notable(diffs)
+    .filter(({ index, kind }) => kind === "last" || (kind === "high" ? diffs[index] > 0 : diffs[index] < 0))
+    .map(({ index, kind }) => fx.mark(points[index][0], points[index][1], diffs[index] >= 0 ? "var(--win)" : "var(--loss)", kind))
+    .join("");
   const hover: HoverPoint[] = points.map(([px, py], index) => {
     const ours = frames[index].gold.reduce((total, gold, slot) => total + (blue.has(slot + 1) ? gold : 0), 0);
     const theirs = frames[index].gold.reduce((total, gold) => total + gold, 0) - ours;
@@ -284,13 +290,18 @@ function goldGraph(details: GameDetails, all: Player[]): string {
         <linearGradient id="${fillDown}" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${height - bottom}" y2="${y(0)}">
           <stop offset="0" class="gi-stop-red" stop-opacity=".3"/><stop offset="1" class="gi-stop-red" stop-opacity=".02"/>
         </linearGradient>
+        ${fx.defs}
       </defs>
+      ${fx.backdrop(left, top, width - left - 8, height - top - bottom)}
       ${grid.join("")}${ticks.join("")}
       <path d="${area}" class="gi-area is-blue" fill="url(#${fillUp})" clip-path="url(#${above})"/>
       <path d="${area}" class="gi-area is-red" fill="url(#${fillDown})" clip-path="url(#${below})"/>
+      <g clip-path="url(#${above})">${fx.glow(line, ' style="stroke:var(--win)"')}</g>
+      <g clip-path="url(#${below})">${fx.glow(line, ' style="stroke:var(--loss)"')}</g>
       <path d="${line}" class="gi-line is-blue" clip-path="url(#${above})"/>
       <path d="${line}" class="gi-line is-red" clip-path="url(#${below})"/>
       ${dots.join("")}
+      ${marks}
       <g class="chart-hover" visibility="hidden"></g>
     </svg>`;
 }

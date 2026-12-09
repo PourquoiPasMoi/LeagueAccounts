@@ -10,6 +10,7 @@ import { momentIcon } from "./momenticons";
 import { loadGameAssets, renderGameInfo, type GameDetails } from "./gameinfo";
 import { broadcastHud, type Hud, type LiveLog } from "./broadcast";
 import championIds from "./data/champion-ids.json";
+import { morphHide, morphIn } from "./morph";
 
 const UNKNOWN = "Unknown";
 const OBJECTIVES = new Set(["dragon", "baron", "herald", "grubs", "tower", "inhibitor", "ace"]);
@@ -753,9 +754,11 @@ export async function openRecordings(focus?: string): Promise<void> {
     selected = null;
     range = null;
     parts = [];
-    viewer.hidden = true;
-    player.innerHTML = "";
-    side.innerHTML = "";
+    morphHide(viewer, () => {
+      if (!viewer.hidden || selected) return;
+      player.innerHTML = "";
+      side.innerHTML = "";
+    });
     renderList();
   };
 
@@ -800,7 +803,12 @@ export async function openRecordings(focus?: string): Promise<void> {
     }
     const entry = selected;
     const meta = entry.meta;
-    viewer.hidden = false;
+    if (viewer.hidden || viewer.classList.contains("morph-out")) {
+      delete viewer.dataset.morphToken;
+      viewer.classList.remove("morph-out");
+      viewer.hidden = false;
+      morphIn(viewer);
+    }
     renderViewerHead(entry);
     if (isRecording(entry)) {
       player.innerHTML = `<p class="rec-empty rec-pick">${esc(t("rec.inProgress"))}</p>`;

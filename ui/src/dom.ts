@@ -1,5 +1,7 @@
 import { t } from "./i18n";
 import { hydrateIcons, icon } from "./icons";
+import { drawnCheck } from "./anim";
+import { MORPH_OUT_MS, morphLeaving } from "./morph";
 
 const ESCAPES: Record<string, string> = {
   "&": "&amp;",
@@ -36,13 +38,23 @@ export function leave(element: HTMLElement, className = "leaving"): Promise<void
       resolve();
       return;
     }
+    const panel = morphLeaving(element);
     element.classList.add(className);
+    let finished = false;
     const done = () => {
+      if (finished) return;
+      finished = true;
       element.remove();
       resolve();
     };
-    element.addEventListener("animationend", done, { once: true });
-    setTimeout(done, 450);
+    if (panel) {
+      // Wait for the window to land back where it came from, not for the dim layer.
+      panel.addEventListener("animationend", (event) => { if (event.target === panel) done(); });
+      setTimeout(done, MORPH_OUT_MS + 120);
+    } else {
+      element.addEventListener("animationend", done, { once: true });
+      setTimeout(done, 450);
+    }
   });
 }
 
@@ -54,9 +66,10 @@ const TOAST_ICONS: Record<ToastKind, string> = { success: "check", error: "alert
 
 export function toast(kind: ToastKind, title: string, message = "", duration = 3200): void {
   const root = $("#toasts");
+  wireToastStack(root);
   const element = fragment(`
     <div class="toast toast-${kind}" role="status" style="--life:${duration}ms">
-      <span class="toast-icon">${icon(TOAST_ICONS[kind], 16)}</span>
+      <span class="toast-icon">${kind === "success" ? drawnCheck(16, false) : icon(TOAST_ICONS[kind], 16)}</span>
       <div class="toast-body">
         <strong>${esc(title)}</strong>
         ${message ? `<span>${esc(message)}</span>` : ""}
@@ -65,10 +78,96 @@ export function toast(kind: ToastKind, title: string, message = "", duration = 3
       <span class="toast-life"></span>
     </div>`);
   root.append(element);
-  while (root.children.length > 4) root.firstElementChild?.remove();
-  const dismiss = () => void leave(element, "toast-out");
+  while (root.querySelectorAll(".toast:not(.toast-out)").length > 4) root.querySelector(".toast:not(.toast-out)")?.remove();
+  let gone = false;
+  const dismiss = () => {
+    if (gone) return;
+    gone = true;
+    void leave(element, "toast-out").then(() => stackToasts(root));
+    stackToasts(root);
+  };
   element.querySelector("button")?.addEventListener("click", dismiss);
-  setTimeout(dismiss, duration);
+  swipeAway(element, dismiss);
+  // The clock stops while the pointer is over the stack.
+  let left = duration;
+  let since = Date.now();
+  let timer = setTimeout(dismiss, left);
+  toastClocks.set(element, {
+    pause: () => {
+      clearTimeout(timer);
+      left = Math.max(800, left - (Date.now() - since));
+    },
+    resume: () => {
+      since = Date.now();
+      timer = setTimeout(dismiss, left);
+    },
+  });
+  stackToasts(root);
+}
+
+const toastClocks = new WeakMap<HTMLElement, { pause: () => void; resume: () => void }>();
+
+/** Toasts sit on one another like a deck; the pointer over them spreads them out. */
+function stackToasts(root: HTMLElement): void {
+  const live = [...root.querySelectorAll<HTMLElement>(".toast:not(.toast-out)")].reverse();
+  const gap = 10;
+  let open = 0;
+  live.forEach((element, index) => {
+    element.style.setProperty("--n", String(index));
+    element.style.setProperty("--y-stack", `${-index * 12}px`);
+    element.style.setProperty("--y-open", `${-open}px`);
+    element.style.zIndex = String(100 - index);
+    element.classList.toggle("is-hidden-deep", index > 2);
+    element.classList.toggle("is-front", index === 0);
+    open += element.offsetHeight + gap;
+  });
+  const front = live[0]?.offsetHeight ?? 0;
+  root.style.setProperty("--stack-h", `${front + Math.min(live.length - 1, 2) * 12}px`);
+  root.style.setProperty("--open-h", `${Math.max(0, open - gap)}px`);
+}
+
+function wireToastStack(root: HTMLElement): void {
+  if (root.dataset.stack) return;
+  root.dataset.stack = "1";
+  const each = (action: "pause" | "resume") =>
+    root.querySelectorAll<HTMLElement>(".toast:not(.toast-out)").forEach((element) => toastClocks.get(element)?.[action]());
+  root.addEventListener("pointerenter", () => {
+    root.classList.add("is-open");
+    each("pause");
+  });
+  root.addEventListener("pointerleave", () => {
+    root.classList.remove("is-open");
+    each("resume");
+  });
+}
+
+/** Drag a toast sideways to throw it away. */
+function swipeAway(element: HTMLElement, dismiss: () => void): void {
+  let start: number | null = null;
+  let moved = 0;
+  element.addEventListener("pointerdown", (event) => {
+    if ((event.target as HTMLElement).closest("button")) return;
+    start = event.clientX;
+    moved = 0;
+    element.setPointerCapture(event.pointerId);
+    element.classList.add("is-dragging");
+  });
+  element.addEventListener("pointermove", (event) => {
+    if (start == null) return;
+    moved = Math.max(0, event.clientX - start);
+    element.style.setProperty("--drag", `${moved}px`);
+  });
+  const end = () => {
+    if (start == null) return;
+    start = null;
+    element.classList.remove("is-dragging");
+    if (moved > 90) {
+      element.classList.add("is-thrown");
+      dismiss();
+    } else element.style.setProperty("--drag", "0px");
+  };
+  element.addEventListener("pointerup", end);
+  element.addEventListener("pointercancel", end);
 }
 
 // ---------------------------------------------------------------- modals

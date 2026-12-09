@@ -1,5 +1,43 @@
 [
  {
+  "version": "5.21.1",
+  "date": "2026-12-09",
+  "items": {
+   "en": [
+    "Windows now pour out of the button you clicked and get pulled back into it when they close, like minimizing to a dock. Also new: rolling numbers on the total value, stacked notifications that spread out on hover and swipe away, drawn check marks, a loading outline of the account page, and a light running around the edge of signed-in accounts.",
+    "Charts have a new look: a dotted background, dashed guide lines, a soft glow under the line, ringed markers on the highest, lowest and latest points, and a dashed cursor with a clearer tooltip. Rank history also shows your highest and lowest rank, and Performance trend the best and worst game."
+   ],
+   "tr": [
+    "Pencereler artık tıkladığın düğmeden dökülerek açılıyor ve kapanırken içine geri çekiliyor, tıpkı bir dock'a küçültmek gibi. Ayrıca yeni: toplam değerde dönen rakamlar, üzerine gelince açılan ve kaydırılarak kapatılan yığın bildirimler, çizilerek beliren onay işaretleri, hesap sayfasının yükleme taslağı ve giriş yapılmış hesapların kenarında dolaşan bir ışık.",
+    "Grafikler yenilendi: noktalı arka plan, kesikli kılavuz çizgileri, çizginin altında hafif bir parıltı, en yüksek, en düşük ve son noktalarda halkalı işaretler ve daha net bir bilgi kutusuyla kesikli imleç. Sıralama geçmişi en yüksek ve en düşük sıralamanı, Performans eğilimi de en iyi ve en kötü maçı gösterir."
+   ],
+   "de": [
+    "Fenster strömen jetzt aus dem angeklickten Button heraus und werden beim Schließen wieder hineingezogen, wie beim Minimieren in ein Dock. Außerdem neu: rollende Ziffern beim Gesamtwert, gestapelte Benachrichtigungen, die sich beim Darüberfahren auffächern und weggewischt werden, gezeichnete Häkchen, ein Lade-Umriss der Kontoseite und ein Licht, das um angemeldete Konten läuft.",
+    "Diagramme in neuem Look: gepunkteter Hintergrund, gestrichelte Hilfslinien, ein sanftes Leuchten unter der Linie, Ringmarken am höchsten, tiefsten und letzten Punkt und ein gestrichelter Cursor mit klarerem Tooltip. Der Rangverlauf zeigt auch deinen höchsten und tiefsten Rang, der Leistungstrend das beste und schlechteste Spiel."
+   ],
+   "es": [
+    "Las ventanas ahora salen del botón que pulsaste y vuelven a entrar en él al cerrarse, como al minimizar a un dock. También nuevo: números que ruedan en el valor total, notificaciones apiladas que se abren al pasar el ratón y se descartan deslizando, marcas de verificación dibujadas, un esqueleto de carga de la página de cuenta y una luz que recorre el borde de las cuentas conectadas.",
+    "Los gráficos tienen un nuevo aspecto: fondo de puntos, líneas guía discontinuas, un brillo suave bajo la línea, marcadores con anillo en los puntos más alto, más bajo y último, y un cursor discontinuo con una información más clara. El historial de rango también muestra tu rango máximo y mínimo, y la tendencia de rendimiento la mejor y la peor partida."
+   ],
+   "fr": [
+    "Les fenêtres jaillissent maintenant du bouton cliqué et y sont aspirées à la fermeture, comme une réduction dans un dock. Aussi nouveau : chiffres qui défilent sur la valeur totale, notifications empilées qui s'écartent au survol et se balaient, coches dessinées, une silhouette de chargement de la page du compte et une lumière qui fait le tour des comptes connectés.",
+    "Les graphiques ont un nouveau look : fond pointillé, lignes guides en tirets, une lueur douce sous la courbe, des repères cerclés sur les points le plus haut, le plus bas et le dernier, et un curseur en tirets avec une info-bulle plus claire. L'historique de rang affiche aussi ton rang le plus haut et le plus bas, et la tendance de performance la meilleure et la pire partie."
+   ],
+   "pt": [
+    "As janelas agora saem do botão que você clicou e são puxadas de volta para ele ao fechar, como minimizar para um dock. Também novo: números que rolam no valor total, notificações empilhadas que se abrem ao passar o mouse e são descartadas deslizando, marcas de verificação desenhadas, um esqueleto de carregamento da página da conta e uma luz que percorre a borda das contas conectadas.",
+    "Os gráficos têm um novo visual: fundo pontilhado, linhas guia tracejadas, um brilho suave sob a linha, marcadores com anel nos pontos mais alto, mais baixo e mais recente, e um cursor tracejado com uma dica mais clara. O histórico de elo também mostra seu elo mais alto e mais baixo, e a tendência de desempenho a melhor e a pior partida."
+   ],
+   "zh": [
+    "窗口现在会从你点击的按钮中涌出，关闭时被吸回按钮，就像最小化到程序坞。另有新内容：总价值数字滚动、堆叠通知（悬停展开、滑动关闭）、描画出的对勾、账号页的加载骨架，以及在已登录账号边缘流动的光线。",
+    "图表换了新样式：点阵背景、虚线参考线、线条下方的柔和光晕、最高点/最低点/最新点的圆环标记，以及带更清晰提示框的虚线光标。段位历史还会显示你的最高和最低段位，表现趋势会显示最好和最差的一局。"
+   ],
+   "zhTw": [
+    "視窗現在會從你點擊的按鈕中湧出，關閉時被吸回按鈕，就像最小化到 Dock。另有新內容：總價值數字滾動、堆疊通知（滑過展開、滑動關閉）、描繪出的勾號、帳號頁的載入骨架，以及在已登入帳號邊緣流動的光線。",
+    "圖表換了新樣式：點陣背景、虛線參考線、線條下方的柔和光暈、最高點／最低點／最新點的圓環標記，以及帶更清楚提示框的虛線游標。牌位歷史也會顯示你的最高和最低牌位，表現趨勢會顯示最好和最差的一場。"
+   ]
+  }
+ },
+ {
   "version": "5.21.0",
   "date": "2026-12-09",
   "items": {

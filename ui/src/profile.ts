@@ -21,6 +21,7 @@ import {
 } from "./api";
 import { errorText, lang, localeTag, t, tierName, type MessageKey } from "./i18n";
 import { $, esc, fragment, leave, toast } from "./dom";
+import { blurIn, profileSkeleton } from "./anim";
 import { icon } from "./icons";
 import { APEX, emblem, normalizeTier, palette, rankOf, type Mode } from "./ranks";
 import { accountValue, pricesUpdated, skinPrice } from "./prices";
@@ -30,7 +31,7 @@ import { openMatchDetails } from "./matchdetails";
 import { openModelView } from "./modelview";
 import { itemImage, loadGameAssets, spellImage } from "./gameinfo";
 import { hideChartHover, pointsAttribute, wireChartHover, type HoverPoint } from "./charthover";
-import { gradientId, smoothArea, smoothPath, type Pt } from "./chartkit";
+import { chartFx, gradientId, notable, smoothArea, smoothPath, type Pt } from "./chartkit";
 import { activityHtml, mountSkyline } from "./skyline";
 
 export interface ProfileContext {
@@ -132,6 +133,8 @@ export function openProfile(context: ProfileContext): void {
 
   const account = (): AccountView => context.account() ?? initial;
 
+  /// Blur-in runs once per opened page, not on every redraw of the head.
+  const blurred = { name: false, figures: false };
   const renderHead = () => {
     const current = account();
     const profile = view.profile;
@@ -185,6 +188,19 @@ export function openProfile(context: ProfileContext): void {
         ${loginButton(context.connection(current), "data-profile=\"login\"")}
         <button class="icon-btn profile-close" data-profile="close" aria-label="${esc(t("common.close"))}">${icon("x", 16)}</button>
       </div>`;
+    if (!blurred.name) {
+      blurred.name = true;
+      const name = head.querySelector<HTMLElement>(".profile-identity h2");
+      if (name) blurIn(name, 70);
+    }
+    const figureList = head.querySelector<HTMLElement>(".profile-figures");
+    if (figureList && !blurred.figures) {
+      blurred.figures = true;
+      figureList.querySelectorAll<HTMLElement>("dd").forEach((value, index) => {
+        value.style.setProperty("--blur-base", `${120 + index * 50}ms`);
+        blurIn(value, 40);
+      });
+    }
   };
 
   const renderBody = () => {
@@ -196,7 +212,11 @@ export function openProfile(context: ProfileContext): void {
       const count = view.profile?.champions.length;
       champions.textContent = count ? `${t("profile.champions")} (${count})` : t("profile.champions");
     }
-    if (tab === "overview") {
+    if (tab === "overview" && !loaded) {
+      // Placeholder shapes until the first data arrives.
+      if (!body.querySelector(".skeleton-page")) body.innerHTML = profileSkeleton();
+    } else if (tab === "overview") {
+      if (body.querySelector(".skeleton-page")) body.replaceChildren();
       renderOverview(body, overviewHtml(account(), view, chartMode, context.mode), overviewChange);
       mountSkyline(body, view.games);
     }
@@ -231,6 +251,7 @@ export function openProfile(context: ProfileContext): void {
       }
     } catch (error) {
       toast("error", t("toast.openFailed"), describe(error), 5000);
+      loaded = true;
     }
     render();
   };
@@ -652,7 +673,16 @@ function lpSummary(points: RankPoint[]): string {
   const won = changes.filter((change) => change > 0).reduce((sum, change) => sum + change, 0);
   const lost = changes.filter((change) => change < 0).reduce((sum, change) => sum + change, 0);
   const net = won + lost;
+  const scored = zoomedPoints(points);
+  const rank = (entry: ScoredPoint) => {
+    const tier = normalizeTier(entry.point.tier);
+    return `${APEX.has(tier) ? tierName(tier) : `${tierName(tier)} ${entry.point.division}`} ${entry.point.lp} LP`;
+  };
+  const high = scored.reduce((best, entry) => (entry.score > best.score ? entry : best));
+  const low = scored.reduce((best, entry) => (entry.score < best.score ? entry : best));
   return `<div class="lp-summary">
+      <span class="lp-high">${esc(t("chart.high"))} <b style="color:${palette(high.point.tier).base}">${esc(rank(high))}</b></span>
+      <span class="lp-low">${esc(t("chart.low"))} <b style="color:${palette(low.point.tier).base}">${esc(rank(low))}</b></span>
       <span class="lp-net ${net > 0 ? "is-up" : net < 0 ? "is-down" : ""}"><b>${net > 0 ? "+" : ""}${net}</b> ${esc(t("profile.lpNet"))}</span>
       <span class="lp-won-total"><b>+${won}</b> ${esc(t("profile.lpWon"))}</span>
       <span class="lp-lost-total"><b>${lost}</b> ${esc(t("profile.lpLost"))}</span>
@@ -760,6 +790,10 @@ function rankChart(points: RankPoint[], mode: Mode): string {
   });
   const last = scored.at(-1)!;
   const color = palette(last.point.tier);
+  const fx = chartFx(width, height);
+  const marks = notable(scored.map((entry) => entry.score))
+    .map(({ index, kind }) => fx.mark(x(scored[index].point.at), y(scored[index].score), palette(normalizeTier(scored[index].point.tier)).base, kind))
+    .join("");
   return `
     <svg class="rank-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(t("profile.lpHistory"))}" style="--line:${color.base};--line-light:${color.light}" data-mode="${mode}" data-points="${pointsAttribute(hover)}">
       <defs>
@@ -768,14 +802,18 @@ function rankChart(points: RankPoint[], mode: Mode): string {
           <stop offset=".6" stop-color="${color.base}" stop-opacity=".06"/>
           <stop offset="1" stop-color="${color.base}" stop-opacity="0"/>
         </linearGradient>
+        ${fx.defs}
       </defs>
+      ${fx.backdrop(pad.left, pad.top, width - pad.left - pad.right, height - pad.top - pad.bottom)}
       ${rules.join("")}
       <path d="${area}" fill="url(#${fill})" class="chart-area"/>
+      ${fx.glow(line)}
       <path d="${line}" class="chart-line" pathLength="1"/>
       <line x1="${pad.left}" x2="${width - pad.right}" y1="${middle}" y2="${middle}" class="lp-zero"/>
       <text x="${pad.left - 8}" y="${(middle + 4).toFixed(1)}" text-anchor="end" class="axis">${esc(t("profile.lpBars"))}</text>
       ${bars}
       ${dots}
+      ${marks}
       <g class="chart-hover" visibility="hidden"></g>
       <text x="${pad.left}" y="${height - 6}" class="axis">${esc(dateFormat.format(start))}</text>
       ${end - start > 2 * 86_400_000 ? ticks : ""}
