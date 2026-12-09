@@ -13,7 +13,7 @@ import { ApiError, api, events, musicCover,
 import { $, contextMenu, esc, fragment, modal, toast } from "./dom";
 import { icon } from "./icons";
 import { errorText, t } from "./i18n";
-import { compensate, coverTint, drawBars } from "./wave";
+import { compensate, coverTint, drawBars, peaksFor } from "./wave";
 
 type Repeat = "off" | "all" | "one";
 
@@ -478,12 +478,12 @@ function syncWave(): void {
   startLoop();
 }
 
-/** One animation loop for the page (progress + wave), only while it is shown. */
+/** One animation loop for the page or the open floating card (progress + wave), only while shown. */
 function startLoop(): void {
-  if (frameLoop || !pageOpen || !windowVisible) return;
+  if (frameLoop || (!pageOpen && !fabOpen) || !windowVisible) return;
   const step = () => {
     frameLoop = 0;
-    if (!pageOpen || !windowVisible || document.visibilityState !== "visible") return;
+    if ((!pageOpen && !fabOpen) || !windowVisible || document.visibilityState !== "visible") return;
     paintProgress();
     const moving = drawWave();
     if (playing || moving) frameLoop = requestAnimationFrame(step);
@@ -513,7 +513,7 @@ function readTint(image: HTMLImageElement, id: string): void {
 }
 
 function applyTint(tint: string): void {
-  document.querySelectorAll<HTMLElement>(".music-overlay, .music-mini").forEach((element) => element.style.setProperty("--music-tint", tint));
+  document.querySelectorAll<HTMLElement>(".music-overlay, .music-fab").forEach((element) => element.style.setProperty("--music-tint", tint));
 }
 
 // ---------------------------------------------------------------- page
@@ -711,8 +711,7 @@ function paintProgress(): void {
     const lengthLabel = overlay.querySelector<HTMLElement>("[data-length]");
     if (lengthLabel) lengthLabel.textContent = clockText(duration);
   }
-  const bar = mini?.querySelector<HTMLElement>(".music-mini-bar span");
-  if (bar) bar.style.width = `${duration ? Math.min(100, (value / duration) * 100) : 0}%`;
+  paintFabProgress();
 }
 
 /** Play/pause state everywhere (page, rows, nav, mini player). */
@@ -1212,46 +1211,206 @@ export async function openMusic(): Promise<void> {
   else page.querySelector<HTMLElement>(".music-modal")?.focus();
 }
 
-// ---------------------------------------------------------------- mini player (sidebar)
+// ---------------------------------------------------------------- floating player (bottom right)
 
+/** The music button in the bottom-right corner; it morphs into a small player card and back. */
 let mini: HTMLElement | null = null;
+let fabOpen = false;
+let fabTrack = "";
+function paintFabWave(id: string): void {
+  if (!mini || fabTrack === id) return;
+  fabTrack = id;
+  const bars = peaksFor(id).map((peak) => `<i style="height:${Math.round(peak * 100)}%"></i>`).join("");
+  mini.querySelectorAll<HTMLElement>(".fab-bars").forEach((row) => (row.innerHTML = bars));
+}
+
+/** Time, length and the played part of the wave (every frame while the card is open). */
+function paintFabProgress(): void {
+  if (!mini || !fabOpen) return;
+  const value = nowTime();
+  mini.style.setProperty("--progress", `${duration ? Math.min(100, (value / duration) * 100) : 0}%`);
+  mini.querySelector<HTMLElement>("[data-fab-time]")!.textContent = clockText(value);
+  mini.querySelector<HTMLElement>("[data-fab-length]")!.textContent = clockText(duration);
+}
 
 function paintMini(): void {
   if (!mini) return;
   const track = current();
-  mini.hidden = !enabled || !track;
-  if (!track) return;
-  const art = mini.querySelector<HTMLImageElement>(".music-mini-art")!;
-  const src = musicCover(track.id, "lo");
-  if (art.getAttribute("src") !== src) art.src = src;
-  mini.querySelector<HTMLElement>(".music-mini-text strong")!.textContent = track.title;
-  mini.querySelector<HTMLElement>(".music-mini-text span")!.textContent = track.artist;
-  const play = mini.querySelector<HTMLElement>('[data-mini="toggle"]')!;
-  play.innerHTML = icon(playing ? "pause" : "play", 15);
-  play.setAttribute("aria-label", playing ? t("music.pause") : t("music.play"));
+  mini.hidden = !enabled;
+  mini.classList.toggle("is-empty", !track);
   mini.classList.toggle("is-playing", playing);
-  paintProgress();
+  if (!playing && fabOpen && mini.classList.contains("is-covered")) setFabOpen(false);
+  const face = mini.querySelector<HTMLImageElement>(".fab-art")!;
+  const cover = mini.querySelector<HTMLImageElement>(".fab-cover")!;
+  if (track) {
+    const src = musicCover(track.id, "lo");
+    if (face.getAttribute("src") !== src) {
+      face.src = src;
+      cover.src = src;
+    }
+    mini.querySelector<HTMLElement>(".fab-meta strong")!.textContent = track.title;
+    mini.querySelector<HTMLElement>(".fab-meta .fab-artist")!.textContent = track.artist;
+    const list = playlistById(queueSource);
+    mini.querySelector<HTMLElement>(".fab-meta .fab-from")!.textContent = list ? list.name : "";
+    paintFabWave(track.id);
+  } else {
+    face.removeAttribute("src");
+    cover.removeAttribute("src");
+  }
+  const play = mini.querySelector<HTMLElement>('[data-fab="toggle"]')!;
+  play.innerHTML = icon(playing ? "pause" : "play", 18);
+  play.setAttribute("aria-label", playing ? t("music.pause") : t("music.play"));
+  const mute = mini.querySelector<HTMLElement>('[data-fab="mute"]')!;
+  const silent = muted || volume === 0;
+  mute.innerHTML = icon(silent ? "volume-x" : "volume", 16);
+  mute.setAttribute("aria-label", silent ? t("music.unmute") : t("music.mute"));
+  const slider = mini.querySelector<HTMLInputElement>(".music-volume")!;
+  const shownVolume = muted ? 0 : volume;
+  if (!slider.matches(":active")) slider.value = String(shownVolume);
+  slider.style.setProperty("--fill", `${shownVolume}%`);
+  paintFabProgress();
+  fitFab();
+}
+
+/** Size the shell to the card so the morph has two real sizes to move between. */
+function fitFab(): void {
+  if (!mini) return;
+  const card = mini.querySelector<HTMLElement>(".fab-card")!;
+  mini.style.setProperty("--card-h", `${card.offsetHeight}px`);
+}
+
+function setFabOpen(open: boolean): void {
+  if (!mini || open === fabOpen) return;
+  fabOpen = open;
+  fitFab();
+  mini.classList.toggle("is-open", open);
+  mini.querySelector<HTMLElement>(".fab-card")!.inert = !open;
+  mini.querySelector<HTMLElement>(".fab-face")!.setAttribute("aria-expanded", String(open));
+  if (open) {
+    paintMini();
+    startLoop();
+  }
+}
+
+function seekFromWave(wave: HTMLElement, clientX: number): void {
+  if (!duration) return;
+  const box = wave.getBoundingClientRect();
+  seek(Math.min(1, Math.max(0, (clientX - box.left) / box.width)) * duration);
+  paintFabProgress();
 }
 
 function mountMini(): void {
-  const bottom = document.querySelector<HTMLElement>(".side-bottom");
-  if (!bottom || mini) return;
+  if (mini) return;
   mini = fragment(`
-    <div class="music-mini" hidden>
-      <button type="button" class="music-mini-open" data-mini="open" aria-label="${esc(t("music.open"))}">
-        <img class="music-mini-art" alt=""/>
-        <span class="music-mini-text"><strong></strong><span></span></span>
+    <div class="music-fab" hidden>
+      <button type="button" class="fab-face" data-fab="open" aria-label="${esc(t("side.music"))}" aria-expanded="false">
+        <img class="fab-art" alt=""/>
+        <span class="fab-glyph">${icon("music", 20)}</span>
+        <span class="fab-eq" aria-hidden="true"><i></i><i></i><i></i></span>
       </button>
-      <button type="button" class="music-mini-btn" data-mini="toggle"></button>
-      <button type="button" class="music-mini-btn" data-mini="next" aria-label="${esc(t("music.next"))}">${icon("skip-forward", 15)}</button>
-      <div class="music-mini-bar"><span></span></div>
+      <div class="fab-card" inert>
+        <div class="fab-top">
+          <img class="fab-cover" alt=""/>
+          <div class="fab-meta">
+            <strong></strong>
+            <span class="fab-artist"></span>
+            <span class="fab-from"></span>
+          </div>
+          <button type="button" class="fab-icon" data-fab="page" aria-label="${esc(t("music.open"))}" title="${esc(t("music.open"))}">${icon("maximize", 15)}</button>
+        </div>
+        <div class="fab-empty">
+          <strong>${esc(t("music.nothing"))}</strong>
+          <span>${esc(t("music.nothingHint"))}</span>
+          <button type="button" class="btn" data-fab="page">${esc(t("music.open"))}</button>
+        </div>
+        <div class="fab-wave" role="slider" tabindex="0" aria-label="${esc(t("music.seek"))}">
+          <div class="fab-bars"></div>
+          <div class="fab-bars is-played"></div>
+          <span class="fab-head"></span>
+        </div>
+        <div class="fab-times"><span data-fab-time>0:00</span><span data-fab-length>0:00</span></div>
+        <div class="fab-controls">
+          <div class="fab-transport">
+            <button type="button" class="fab-icon" data-fab="previous" aria-label="${esc(t("music.previous"))}">${icon("skip-back", 16)}</button>
+            <button type="button" class="fab-play" data-fab="toggle"></button>
+            <button type="button" class="fab-icon" data-fab="next" aria-label="${esc(t("music.next"))}">${icon("skip-forward", 16)}</button>
+          </div>
+          <div class="fab-volume">
+            <button type="button" class="fab-icon" data-fab="mute"></button>
+            <input class="music-volume" type="range" min="0" max="100" aria-label="${esc(t("music.volume"))}"/>
+          </div>
+        </div>
+      </div>
     </div>`);
-  bottom.prepend(mini);
-  mini.addEventListener("click", (event) => {
-    const action = (event.target as HTMLElement).closest<HTMLElement>("[data-mini]")?.dataset.mini;
-    if (action === "open") void openMusic();
+  document.body.append(mini);
+  const shell = mini;
+  // Cover not cached yet: try YouTube's thumbnail once, else show the note glyph.
+  shell.querySelectorAll("img").forEach((image) =>
+    image.addEventListener("error", () => {
+      const cached = /lamusic\.localhost\/thumb\/([^/]+)/.exec(image.src);
+      if (cached) image.src = `https://i.ytimg.com/vi/${cached[1]}/mqdefault.jpg`;
+      else image.removeAttribute("src");
+    }),
+  );
+  shell.addEventListener("click", (event) => {
+    const action = (event.target as HTMLElement).closest<HTMLElement>("[data-fab]")?.dataset.fab;
+    if (action === "open") setFabOpen(!fabOpen);
+    if (action === "page") {
+      setFabOpen(false);
+      void openMusic();
+    }
     if (action === "toggle") toggle();
     if (action === "next") next();
+    if (action === "previous") previous();
+    if (action === "mute") toggleMute();
+  });
+  shell.querySelector<HTMLInputElement>(".music-volume")!.addEventListener("input", (event) => {
+    setVolume(Number((event.target as HTMLInputElement).value));
+    paintControls();
+  });
+  const wave = shell.querySelector<HTMLElement>(".fab-wave")!;
+  wave.addEventListener("pointerdown", (event) => {
+    wave.setPointerCapture(event.pointerId);
+    seekFromWave(wave, event.clientX);
+  });
+  wave.addEventListener("pointermove", (event) => {
+    if (wave.hasPointerCapture(event.pointerId)) seekFromWave(wave, event.clientX);
+  });
+  wave.addEventListener("keydown", (event) => {
+    const step = event.key === "ArrowRight" ? 5 : event.key === "ArrowLeft" ? -5 : 0;
+    if (!step || !duration) return;
+    event.preventDefault();
+    seek(Math.min(duration, Math.max(0, nowTime() + step)));
+  });
+  // Paused/stopped: hide while a page, drawer or dialog is on top (playing: always shown).
+  const watchCover = () => {
+    const covered = Boolean(
+      document.querySelector(
+        ".overlay:not(.overlay-out), .drawer-overlay:not(.drawer-out), .profile-overlay:not(.profile-out), .team-layer, .login-overlay",
+      ),
+    );
+    shell.classList.toggle("is-covered", covered);
+    if (covered && !playing && fabOpen) setFabOpen(false);
+  };
+  // Pages open on <body>, dialogs in #modal-root: watch both (one check per frame at most).
+  let coverQueued = 0;
+  const queueCover = () => {
+    if (!coverQueued) coverQueued = requestAnimationFrame(() => ((coverQueued = 0), watchCover()));
+  };
+  const observer = new MutationObserver(queueCover);
+  observer.observe(document.body, { childList: true });
+  const modalRoot = document.querySelector("#modal-root");
+  if (modalRoot) observer.observe(modalRoot, { childList: true });
+  watchCover();
+  // Click anywhere else (or Escape): fold back into the button.
+  document.addEventListener("pointerdown", (event) => {
+    if (fabOpen && !shell.contains(event.target as Node)) setFabOpen(false);
+  });
+  document.addEventListener("keydown", (event) => {
+    if (fabOpen && event.key === "Escape") {
+      setFabOpen(false);
+      shell.querySelector<HTMLElement>(".fab-face")?.focus();
+    }
   });
 }
 

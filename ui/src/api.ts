@@ -1166,6 +1166,8 @@ export interface DecayInfo {
   key: Key;
   queue: string;
   tier: string;
+  division: string;
+  lp: number;
   /** Riot's own count when the client reported one. */
   days: number | null;
   /** Unix ms of the snapshot holding `days`. */

@@ -30,6 +30,8 @@ import { openMatchDetails } from "./matchdetails";
 import { openModelView } from "./modelview";
 import { itemImage, loadGameAssets, spellImage } from "./gameinfo";
 import { hideChartHover, pointsAttribute, wireChartHover, type HoverPoint } from "./charthover";
+import { gradientId, smoothArea, smoothPath, type Pt } from "./chartkit";
+import { activityHtml, mountSkyline } from "./skyline";
 
 export interface ProfileContext {
   /** The latest view of the account (it may change while the page is open). */
@@ -194,7 +196,10 @@ export function openProfile(context: ProfileContext): void {
       const count = view.profile?.champions.length;
       champions.textContent = count ? `${t("profile.champions")} (${count})` : t("profile.champions");
     }
-    if (tab === "overview") renderOverview(body, overviewHtml(account(), view, chartMode, context.mode), overviewChange);
+    if (tab === "overview") {
+      renderOverview(body, overviewHtml(account(), view, chartMode, context.mode), overviewChange);
+      mountSkyline(body, view.games);
+    }
     overviewChange = "data";
     if (tab === "stats") renderStats(body, view.games, view.profile, statsFilters, statsChange);
     statsChange = "data";
@@ -503,9 +508,14 @@ function overviewHtml(account: AccountView, view: ProfileView, chartMode: ChartQ
     <div class="overview-grid">
     <aside class="overview-side">
     <div class="ranked-cards">${cards.join("")}</div>
+    ${seasonHistory(view.seasons ?? [])}
+    ${championPerformance(view.games, profile)}
+    </aside>
+    <div class="overview-main">
     <section class="profile-panel rank-panel" data-reveal>
       <header class="panel-head">
         <h3>${esc(t("profile.lpHistory"))} <span class="chart-queue">${esc(t(QUEUE_TITLES[CHART_QUEUES[shown]]))}</span></h3>
+        ${lpSummary(points)}
         <div class="chart-tools">
         <div class="segmented chart-zoom" data-tooltip="${esc(t("profile.zoomHint"))}">
           ${ZOOMS.map((days) => `<button data-chart-zoom="${days}" aria-pressed="${chartZoom === days}">${esc(zoomLabel(days))}</button>`).join("")}
@@ -513,12 +523,10 @@ function overviewHtml(account: AccountView, view: ProfileView, chartMode: ChartQ
         </div>
       </header>
       ${rankChart(points, shown === "tft" ? "tft" : "lol")}
+      ${lpLegend(points)}
       ${historyNote(points)}
     </section>
-    ${seasonHistory(view.seasons ?? [])}
-    ${championPerformance(view.games, profile)}
-    </aside>
-    <div class="overview-main">
+    ${activityHtml(view.games)}
     ${recentGames(view.games, profile, mode)}
     </div>
     </div>
@@ -619,6 +627,43 @@ function zoomLabel(days: number): string {
   return t("profile.zoomWeeks", { n: days / 7 });
 }
 
+type ScoredPoint = { point: RankPoint; score: number };
+
+/** LP change of each point against the one before (0 for the first). */
+function lpChanges(scored: ScoredPoint[]): number[] {
+  return scored.map((entry, index) => (index ? entry.score - scored[index - 1].score : 0));
+}
+
+/** The points inside the current zoom, with the standing held before it first. */
+function zoomedPoints(points: RankPoint[]): ScoredPoint[] {
+  const all = points
+    .map((point) => ({ point, score: ladderScore(point) }))
+    .filter((entry): entry is ScoredPoint => entry.score !== null);
+  const from = chartZoom ? Date.now() - chartZoom * 86_400_000 : -Infinity;
+  const before = all.filter((entry) => entry.point.at < from).at(-1);
+  const inside = all.filter((entry) => entry.point.at >= from);
+  return before ? [before, ...inside] : inside;
+}
+
+/** Net LP, LP won and LP lost over the zoomed range. */
+function lpSummary(points: RankPoint[]): string {
+  const changes = lpChanges(zoomedPoints(points)).slice(1);
+  if (!changes.length) return "";
+  const won = changes.filter((change) => change > 0).reduce((sum, change) => sum + change, 0);
+  const lost = changes.filter((change) => change < 0).reduce((sum, change) => sum + change, 0);
+  const net = won + lost;
+  return `<div class="lp-summary">
+      <span class="lp-net ${net > 0 ? "is-up" : net < 0 ? "is-down" : ""}"><b>${net > 0 ? "+" : ""}${net}</b> ${esc(t("profile.lpNet"))}</span>
+      <span class="lp-won-total"><b>+${won}</b> ${esc(t("profile.lpWon"))}</span>
+      <span class="lp-lost-total"><b>${lost}</b> ${esc(t("profile.lpLost"))}</span>
+    </div>`;
+}
+
+function lpLegend(points: RankPoint[]): string {
+  if (zoomedPoints(points).length < 2) return "";
+  return `<div class="chart-legend lp-legend"><span class="legend-line"></span>${esc(t("profile.lpLegendRank"))}<span class="legend-win"></span>${esc(t("profile.lpWon"))}<span class="legend-loss"></span>${esc(t("profile.lpLost"))}</div>`;
+}
+
 function rankChart(points: RankPoint[], mode: Mode): string {
   const all = points
     .map((point) => ({ point, score: ladderScore(point) }))
@@ -640,8 +685,10 @@ function rankChart(points: RankPoint[], mode: Mode): string {
     ? [...head, { point: { ...latest.point, at: Math.max(now, latest.point.at + 60_000) }, score: latest.score }]
     : head;
   const width = 1180;
-  const height = 260;
-  const pad = { left: 92, right: 18, top: 16, bottom: 28 };
+  const height = 330;
+  // The LP won/lost bars sit in a band between the line and the dates.
+  const band = { top: 250, bottom: 304 };
+  const pad = { left: 92, right: 18, top: 16, bottom: height - band.top + 14 };
   const scores = line_points.map((entry) => entry.score);
   let low = Math.floor((Math.min(...scores) - 40) / 100) * 100;
   let high = Math.ceil((Math.max(...scores) + 40) / 100) * 100;
@@ -651,8 +698,21 @@ function rankChart(points: RankPoint[], mode: Mode): string {
   const span = Math.max(1, line_points.at(-1)!.point.at - start);
   const x = (at: number) => pad.left + ((at - start) / span) * (width - pad.left - pad.right);
   const y = (score: number) => pad.top + (1 - (score - low) / (high - low)) * (height - pad.top - pad.bottom);
-  const line = line_points.map((entry) => `${x(entry.point.at).toFixed(1)},${y(entry.score).toFixed(1)}`).join(" ");
-  const area = `${pad.left},${height - pad.bottom} ${line} ${x(line_points.at(-1)!.point.at).toFixed(1)},${height - pad.bottom}`;
+  const curve: Pt[] = line_points.map((entry) => [x(entry.point.at), y(entry.score)]);
+  const line = smoothPath(curve);
+  const area = smoothArea(curve, height - pad.bottom);
+  const changes = lpChanges(scored);
+  const biggest = Math.max(20, ...changes.map((change) => Math.abs(change)));
+  const middle = (band.top + band.bottom) / 2;
+  const half = (band.bottom - band.top) / 2 - 2;
+  const barWidth = Math.max(2, Math.min(9, ((width - pad.left - pad.right) / Math.max(1, scored.length)) * 0.6));
+  const bars = changes.map((change, index) => {
+    if (!index || !change) return "";
+    const tall = Math.max(2, (Math.abs(change) / biggest) * half);
+    const top = change > 0 ? middle - tall : middle;
+    return `<rect x="${(x(scored[index].point.at) - barWidth / 2).toFixed(1)}" y="${top.toFixed(1)}" width="${barWidth.toFixed(1)}" height="${tall.toFixed(1)}" rx="1" data-i="${index}" class="lp-bar ${change > 0 ? "lp-won" : "lp-lost"}" style="--b:${(index / Math.max(1, scored.length - 1)).toFixed(3)}"/>`;
+  }).join("");
+  const fill = gradientId("rank-fill");
 
   // Horizontal rules at division boundaries, labelled at tier boundaries.
   const rules: string[] = [];
@@ -703,14 +763,18 @@ function rankChart(points: RankPoint[], mode: Mode): string {
   return `
     <svg class="rank-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(t("profile.lpHistory"))}" style="--line:${color.base};--line-light:${color.light}" data-mode="${mode}" data-points="${pointsAttribute(hover)}">
       <defs>
-        <linearGradient id="chart-fill" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stop-color="${color.base}" stop-opacity=".28"/>
+        <linearGradient id="${fill}" x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" stop-color="${color.base}" stop-opacity=".22"/>
+          <stop offset=".6" stop-color="${color.base}" stop-opacity=".06"/>
           <stop offset="1" stop-color="${color.base}" stop-opacity="0"/>
         </linearGradient>
       </defs>
       ${rules.join("")}
-      <polygon points="${area}" fill="url(#chart-fill)" class="chart-area"/>
-      <polyline points="${line}" class="chart-line" pathLength="1"/>
+      <path d="${area}" fill="url(#${fill})" class="chart-area"/>
+      <path d="${line}" class="chart-line" pathLength="1"/>
+      <line x1="${pad.left}" x2="${width - pad.right}" y1="${middle}" y2="${middle}" class="lp-zero"/>
+      <text x="${pad.left - 8}" y="${(middle + 4).toFixed(1)}" text-anchor="end" class="axis">${esc(t("profile.lpBars"))}</text>
+      ${bars}
       ${dots}
       <g class="chart-hover" visibility="hidden"></g>
       <text x="${pad.left}" y="${height - 6}" class="axis">${esc(dateFormat.format(start))}</text>

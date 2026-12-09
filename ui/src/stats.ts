@@ -6,6 +6,7 @@ import { icon } from "./icons";
 import championIds from "./data/champion-ids.json";
 import championMeta from "./data/champion-meta.json";
 import { pointsAttribute, type HoverPoint } from "./charthover";
+import { gradientId, smoothArea, smoothPath, type Pt } from "./chartkit";
 
 export type QueueFilter = "all" | "solo" | "flex" | "normal" | "aram" | "arena";
 export type RangeFilter = 20 | 50 | 0;
@@ -194,8 +195,9 @@ function trendChart(newestFirst: MatchRecord[], metric: TrendMetric, profile: Pr
     <line x1="${pad.left}" x2="${width - pad.right}" y1="${y(value).toFixed(1)}" y2="${y(value).toFixed(1)}" class="rule"/>
     <text x="${pad.left - 6}" y="${(y(value) + 4).toFixed(1)}" text-anchor="end" class="axis">${esc(number(value, value < 10 ? 1 : 0))}</text>`).join("");
   const bars = points.map((point, order) => {
-    const barWidth = Math.max(3, (width - pad.left - pad.right) / games.length - 3);
-    return `<rect x="${(x(point.index) - barWidth / 2).toFixed(1)}" y="${y(point.value).toFixed(1)}" width="${barWidth.toFixed(1)}" height="${(height - pad.bottom - y(point.value)).toFixed(1)}" rx="1.5" data-i="${order}" style="--b:${(order / Math.max(1, points.length - 1)).toFixed(3)}" class="${point.game.win ? "bar-win" : "bar-loss"}"/>`;
+    // Thin bars with air between them; the curve on top carries the trend.
+    const barWidth = Math.min(10, Math.max(2, ((width - pad.left - pad.right) / games.length) * 0.42));
+    return `<rect x="${(x(point.index) - barWidth / 2).toFixed(1)}" y="${y(point.value).toFixed(1)}" width="${barWidth.toFixed(1)}" height="${Math.max(0, height - pad.bottom - y(point.value)).toFixed(1)}" rx="${Math.min(2, barWidth / 2).toFixed(1)}" data-i="${order}" style="--b:${(order / Math.max(1, points.length - 1)).toFixed(3)}" class="${point.game.win ? "bar-win" : "bar-loss"}"/>`;
   }).join("");
   // Hover readout: the game's result, the metric, K/D/A and when it was played.
   const hover: HoverPoint[] = points.map((point, order) => {
@@ -213,13 +215,21 @@ function trendChart(newestFirst: MatchRecord[], metric: TrendMetric, profile: Pr
       color: game.win ? "var(--win)" : "var(--loss)",
     };
   });
-  const line = rolling.map((point) => `${x(point.index).toFixed(1)},${y(point.value).toFixed(1)}`).join(" ");
+  const curve: Pt[] = rolling.map((point) => [x(point.index), y(point.value)]);
+  const fill = gradientId("trend-fill");
   return `
     <svg class="trend-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(t("stats.trend"))}" data-points="${pointsAttribute(hover)}">
+      <defs>
+        <linearGradient id="${fill}" x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" class="trend-stop" stop-opacity=".2"/>
+          <stop offset="1" class="trend-stop" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
       ${ticks}
       ${bars}
+      <path d="${smoothArea(curve, height - pad.bottom)}" fill="url(#${fill})" class="trend-area"/>
       <line x1="${pad.left}" x2="${width - pad.right}" y1="${y(average).toFixed(1)}" y2="${y(average).toFixed(1)}" class="avg-line"/>
-      <polyline points="${line}" class="trend-line" pathLength="1"/>
+      <path d="${smoothPath(curve)}" class="trend-line" pathLength="1"/>
       <g class="chart-hover" visibility="hidden"></g>
       <text x="${pad.left}" y="${height - 5}" class="axis">${esc(t("stats.older"))}</text>
       <text x="${width - pad.right}" y="${height - 5}" text-anchor="end" class="axis">${esc(t("stats.newer"))}</text>

@@ -5,7 +5,7 @@ import { accountLabel, type AccountView, type LoginStep, type LoginUpdate } from
 import { $, esc, fragment, leave } from "./dom";
 import { t, type MessageKey } from "./i18n";
 import { icon } from "./icons";
-import { hextechLoader } from "./loader";
+import { hextechLoader, morphLoader } from "./loader";
 import { emblem } from "./ranks";
 
 type StepState = "pending" | "active" | "done" | "error";
@@ -134,7 +134,9 @@ export function openLoginOverlay(options: {
         done: icon("check", 13),
         error: icon("x", 13),
       };
-      $(".step-icon", item).innerHTML = icons[state];
+      const box = $(".step-icon", item);
+      box.innerHTML = icons[state];
+      if (state === "active") box.append(morphLoader("sm"));
     });
     steps.forEach((step) => {
       if (states.get(step) === "done") done++;

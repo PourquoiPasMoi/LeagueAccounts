@@ -66,13 +66,13 @@ td.gi-items > * { display: inline-block; margin-right: 2px; vertical-align: midd
 .gi-overview h4 { margin: 0 0 10px; font: 600 15px/1 var(--font-display); color: var(--text); }
 .gi-gold { width: 100%; height: auto; display: block; }
 .gi-gold text { fill: var(--text-3); font-size: 11px; font-family: var(--font-text); }
-.gi-grid { stroke: var(--line); stroke-width: 1; }
-.gi-area.is-blue { fill: rgb(var(--win-rgb) / 0.251); }
-.gi-area.is-red { fill: rgb(var(--loss-rgb) / 0.251); }
-.gi-line { fill: none; stroke-width: 2; }
+.gi-grid { stroke: var(--line); stroke-width: 1; opacity: .7; }
+.gi-stop-blue { stop-color: var(--win); }
+.gi-stop-red { stop-color: var(--loss); }
+.gi-line { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .gi-line.is-blue { stroke: var(--win); }
 .gi-line.is-red { stroke: var(--loss); }
-.gi-gold circle { stroke: var(--s1); stroke-width: 1; }
+.gi-gold circle[data-i] { opacity: 0; }
 .gi-gold circle.is-blue, .gi-map circle.is-blue { fill: var(--win); }
 .gi-gold circle.is-red, .gi-map circle.is-red { fill: var(--loss); }
 .gi-strip { display: grid; grid-template-columns: 1fr; margin-top: 6px; padding: 4px 10px 8px 44px; }
@@ -166,7 +166,6 @@ td.gi-items > * { display: inline-block; margin-right: 2px; vertical-align: midd
 
 /* Hover: everything that has a number shows it. */
 .gi-gold circle { transition: r 100ms linear; }
-.gi-gold.has-active circle.is-active { r: 5; stroke: var(--text); stroke-width: 1.5; }
 .gi-map .gi-kill { cursor: default; transition: r 100ms linear; }
 .gi-map .gi-kill:hover { r: 8; stroke: var(--text); }
 .gi-strip i:hover { transform: scale(1.5); box-shadow: 0 0 0 1px var(--line-3); }

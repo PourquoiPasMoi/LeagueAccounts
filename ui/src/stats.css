@@ -248,7 +248,7 @@
 
 /* Rank history */
 .overview-view .chart-queue { font-weight: 500; color: var(--text-3); letter-spacing: 0; }
-.profile-overlay:not(.finder-overlay) .overview-view .rank-chart { max-height: 340px; }
+.profile-overlay:not(.finder-overlay) .overview-view .rank-chart { max-height: 380px; }
 .overview-view .rank-chart .rule { stroke: rgb(var(--tint-rgb) / .07); }
 .overview-view .rank-chart .rule-tier { stroke: rgb(var(--tint-rgb) / .16); }
 .overview-view .rank-chart text { font: 500 11.5px var(--font-text); font-variant-numeric: tabular-nums; }
@@ -359,10 +359,11 @@
 .stats-view:not(.overview-view) .role-box[aria-pressed="true"] .role-glyph { color: var(--accent); }
 
 /* Charts: flat colour, no glow, no filled tracks. */
-.stats-view:not(.overview-view) .weekday-bar, .stats-view:not(.overview-view) .hour-col { background: none; border-radius: 4px; box-shadow: inset 0 -1px 0 var(--line); }
-.stats-view:not(.overview-view) .weekday-bar span, .stats-view:not(.overview-view) .hour-col span { border-radius: 4px 4px 0 0; }
-.stats-view:not(.overview-view) .weekday-bar span.is-good, .stats-view:not(.overview-view) .hour-col span.is-good { background: rgb(var(--win-rgb) / .8); }
-.stats-view:not(.overview-view) .weekday-bar span.is-bad, .stats-view:not(.overview-view) .hour-col span.is-bad { background: rgb(var(--loss-rgb) / .5); }
+.stats-view:not(.overview-view) .weekday-bar, .stats-view:not(.overview-view) .hour-col { background: none; border-radius: 0; box-shadow: inset 0 -1px 0 var(--line); justify-content: center; }
+.stats-view:not(.overview-view) .weekday-bar span { width: 34%; min-width: 8px; max-width: 26px; }
+.stats-view:not(.overview-view) .weekday-bar span, .stats-view:not(.overview-view) .hour-col span { border-radius: var(--r-sm) var(--r-sm) 0 0; }
+.stats-view:not(.overview-view) .weekday-bar span.is-good, .stats-view:not(.overview-view) .hour-col span.is-good { background: linear-gradient(180deg, rgb(var(--win-rgb) / .95), rgb(var(--win-rgb) / .25)); }
+.stats-view:not(.overview-view) .weekday-bar span.is-bad, .stats-view:not(.overview-view) .hour-col span.is-bad { background: linear-gradient(180deg, rgb(var(--loss-rgb) / .8), rgb(var(--loss-rgb) / .18)); }
 .stats-view:not(.overview-view) .hour:hover .hour-col { box-shadow: inset 0 -1px 0 var(--line-3); }
 .stats-view:not(.overview-view) .radar-shape { fill: rgb(var(--accent-rgb) / .14); stroke-width: 1.5; filter: none; }
 .stats-view:not(.overview-view) .radar-ring { stroke: var(--line); }
@@ -378,3 +379,69 @@
 .stats-view:not(.overview-view) .champion-cell img { border-radius: var(--r); }
 .stats-view:not(.overview-view) .rate-bar { height: 4px; }
 .stats-view:not(.overview-view) .form-game:hover { transform: translateY(-2px); box-shadow: none; }
+
+/* Charts, smooth: curves with a soft fill fading down, thin bars, quiet grid. */
+.stats-view .trend-chart .trend-area { opacity: 0; }
+.stats-view .is-in .trend-chart .trend-area { animation: stat-fade .9s var(--ease) calc(var(--d, 0ms) + 900ms) both; }
+.stats-view .trend-chart .rule { stroke: var(--line); opacity: .6; }
+.stats-view .trend-chart .avg-line { stroke: var(--text-3); stroke-dasharray: 3 5; opacity: .7; }
+.stats-view .trend-chart .bar-win { fill: rgb(var(--win-rgb) / .55); }
+.stats-view .trend-chart .bar-loss { fill: rgb(var(--loss-rgb) / .45); }
+.stats-view:not(.overview-view) .trend-chart .trend-line { stroke-width: 2; }
+.overview-view .rank-chart .chart-line { stroke-width: 2.25; }
+@media (prefers-reduced-motion: reduce) { .stats-view .trend-chart .trend-area { opacity: 1; animation: none; } }
+.stats-view:not(.overview-view) .hour-col { display: flex; justify-content: center; }
+.stats-view:not(.overview-view) .hour-col span { width: 46%; min-width: 4px; max-width: 14px; }
+.stats-view .trend-chart .bar-win { fill: rgb(var(--win-rgb) / .4); }
+.stats-view .trend-chart .bar-loss { fill: rgb(var(--loss-rgb) / .34); }
+
+/* Rank history at the top of the main column: LP won/lost bars under the line. */
+.overview-view .overview-main .rank-panel { margin-bottom: 16px; }
+.overview-view .rank-panel .panel-head { flex-wrap: wrap; gap: 10px 16px; }
+.overview-view .lp-summary { display: flex; align-items: baseline; gap: 14px; margin-left: auto; font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.overview-view .lp-summary b { font-weight: 600; color: var(--text); }
+.overview-view .lp-summary .lp-net.is-up b, .overview-view .lp-summary .lp-won-total b { color: var(--win); }
+.overview-view .lp-summary .lp-net.is-down b, .overview-view .lp-summary .lp-lost-total b { color: var(--loss); }
+.overview-view .rank-chart .lp-zero { stroke: rgb(var(--tint-rgb) / .12); stroke-width: 1; }
+.overview-view .rank-chart .lp-bar { transition: opacity .15s var(--ease), fill .15s var(--ease); transform-box: fill-box; transform-origin: center; }
+.overview-view .rank-chart .lp-won { fill: rgb(var(--win-rgb) / .55); transform-origin: bottom; }
+.overview-view .rank-chart .lp-lost { fill: rgb(var(--loss-rgb) / .55); transform-origin: top; }
+.overview-view .rank-chart.has-active .lp-bar { opacity: .35; }
+.overview-view .rank-chart .lp-bar.is-active { opacity: 1; }
+.overview-view .rank-chart .lp-won.is-active { fill: var(--win); }
+.overview-view .rank-chart .lp-lost.is-active { fill: var(--loss); }
+.overview-view .is-in .rank-chart .lp-bar { animation: lp-bar-grow .5s var(--spring) both; animation-delay: calc(var(--d, 0ms) + 300ms + var(--b) * 900ms); }
+@keyframes lp-bar-grow { from { transform: scaleY(0); } }
+.overview-view .lp-legend .legend-line { height: 2px; background: var(--accent); }
+.overview-view .lp-legend .legend-loss { background: rgb(var(--loss-rgb) / .7); }
+@media (prefers-reduced-motion: reduce) { .overview-view .is-in .rank-chart .lp-bar { animation: none; } }
+
+/* Activity panel: day heatmap that stands up into a skyline (skyline.ts) */
+.activity-panel .sky-switch button { display: inline-flex; align-items: center; gap: 6px; }
+.activity-panel .sky-switch svg { flex: none; }
+.sky-box { position: relative; height: 160px; margin-top: 4px; border-radius: var(--r); outline: none; user-select: none; touch-action: pan-y; transition: box-shadow .2s var(--ease); }
+.sky-box:focus-visible { box-shadow: 0 0 0 2px rgb(var(--accent-rgb) / .5); }
+.sky-box.is-sky { cursor: grab; }
+.sky-box.is-sky:active { cursor: grabbing; }
+.sky-box canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.sky-tip { position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; display: grid; gap: 1px; padding: 6px 10px; white-space: nowrap; border-radius: var(--r); background: var(--glass); border: 1px solid var(--line-2); box-shadow: var(--shadow-1); backdrop-filter: blur(16px) saturate(1.4); font-size: 12px; color: var(--text-3); animation: sky-tip-in .14s var(--ease); }
+.sky-tip > b { color: var(--text); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.sky-tip-record b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.sky-tip-record .is-win { color: var(--win-light); }
+.sky-tip-record .is-loss { color: var(--loss-light); }
+@keyframes sky-tip-in { from { opacity: 0; margin-top: 4px; } }
+.sky-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; }
+.sky-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.sky-chip { display: inline-flex; align-items: center; gap: 8px; padding: 5px 10px 5px 6px; border: 1px solid var(--line); border-radius: var(--r); background: var(--fill-1); color: var(--text); font: inherit; font-size: 12.5px; cursor: pointer; transition: background .18s var(--ease), border-color .18s var(--ease), transform .18s var(--spring); }
+.sky-chip:hover { background: var(--fill-2); }
+.sky-chip:active { transform: scale(.97); }
+.sky-chip[aria-pressed="true"] { background: var(--fill-3); border-color: var(--line-3); }
+.sky-chip-icon { display: grid; place-items: center; width: 20px; height: 20px; border-radius: var(--r-sm); background: var(--fill-1); }
+.sky-chip.is-win .sky-chip-icon { color: var(--win-light); }
+.sky-chip.is-loss .sky-chip-icon { color: var(--loss-light); }
+.sky-chip.is-gold .sky-chip-icon { color: var(--warning); }
+.sky-chip-label { color: var(--text-3); }
+.sky-chip b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.sky-legend { display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--text-3); }
+.sky-legend i { width: 11px; height: 11px; border-radius: var(--r-sm); }
+@media (prefers-reduced-motion: reduce) { .sky-tip { animation: none; } }

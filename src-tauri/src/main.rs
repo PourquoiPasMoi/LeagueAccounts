@@ -955,6 +955,8 @@ struct DecayInfo {
     /// `RANKED_SOLO_5x5` or `RANKED_FLEX_SR`.
     queue: String,
     tier: String,
+    division: String,
+    lp: i64,
     /// Riot's own count (`warnings.daysUntilDecay`) when the client gave one.
     days: Option<i64>,
     /// Unix ms of the snapshot that holds `days`.
@@ -977,6 +979,8 @@ async fn decay_index(state: AppState<'_>) -> CommandResult<Vec<DecayInfo>> {
                 key: Key { account_id: decay.account_id, region: decay.region },
                 queue: decay.queue,
                 tier: decay.tier,
+                division: decay.division,
+                lp: decay.lp,
                 days: decay.days,
                 at: decay.at,
                 last_game: decay.last_game,

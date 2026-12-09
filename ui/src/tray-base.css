@@ -86,7 +86,7 @@ code { border-radius: 5px; }
 
 .titlebar { grid-template-columns: 1fr auto 1fr; padding-left: 16px; background: rgb(var(--bg-rgb) / .62); backdrop-filter: blur(26px) saturate(170%); border-bottom: 1px solid var(--line); }
 .brand { gap: 9px; }
-.brand-icon { width: 22px; height: 22px; border-radius: 6px; filter: none; }
+.brand-icon { width: 22px; height: 22px; border-radius: 0; filter: none; }
 .brand-name { font-family: var(--font-display); font-size: 13px; font-weight: 600; letter-spacing: -.005em; color: var(--text-2); }
 
 /* Segmented control with a sliding thumb. */

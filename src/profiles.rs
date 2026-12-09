@@ -728,8 +728,9 @@ pub fn parse_ranked(stats: &Value) -> Vec<RankedQueue> {
 /// Shown only when Riot says so (`displayDecayWarning`) or the count is low.
 fn decay_days(warnings: &Value) -> Option<i64> {
     let days = warnings["daysUntilDecay"].as_i64()?;
-    let shown = warnings["displayDecayWarning"].as_bool().unwrap_or(false);
-    (days >= 0 && (shown || days <= 14)).then_some(days)
+    // Kept even when Riot hides the warning: without it the card falls back
+    // to an estimate from an older game and shows a wrong date.
+    (days >= 0).then_some(days)
 }
 
 fn title_case(value: &str) -> String {

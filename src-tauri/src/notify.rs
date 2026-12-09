@@ -91,12 +91,13 @@ fn text(key: &str, values: &[(&str, &str)]) -> String {
     result
 }
 
-/// The app's picture for Windows, written once to the cache folder.
+/// The app's picture for Windows, kept in the cache folder (rewritten when the app's icon changes).
 fn icon() -> Option<PathBuf> {
+    const ICON: &[u8] = include_bytes!("../icons/128x128.png");
     let path = app_data_dir().ok()?.join("cache").join("toast-icon.png");
-    if !path.is_file() {
+    if std::fs::read(&path).ok().as_deref() != Some(ICON) {
         std::fs::create_dir_all(path.parent()?).ok()?;
-        std::fs::write(&path, include_bytes!("../icons/128x128.png")).ok()?;
+        std::fs::write(&path, ICON).ok()?;
     }
     Some(path)
 }

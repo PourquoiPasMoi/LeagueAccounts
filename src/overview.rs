@@ -19,6 +19,8 @@ pub struct Decay {
     /// `RANKED_SOLO_5x5` or `RANKED_FLEX_SR`.
     pub queue: String,
     pub tier: String,
+    pub division: String,
+    pub lp: i64,
     /// Riot's own count (`warnings.daysUntilDecay`) when the client gave one.
     pub days: Option<i64>,
     /// Unix ms of the snapshot that holds `days`.
@@ -57,12 +59,15 @@ pub fn decay(accounts: &[Account]) -> Vec<Decay> {
                 "master" | "grandmaster" | "challenger" => 14,
                 _ => continue,
             };
-            let last_game = games.iter().filter(|game| game.queue_id == queue_id || game.queue == opgg).map(|game| game.created).max().unwrap_or(0);
+            let archived = games.iter().filter(|game| game.queue_id == queue_id || game.queue == opgg).map(|game| game.created).max().unwrap_or(0);
+            // The snapshot's recent games can be newer than the archive.
+            let recent = profile.matches.iter().filter(|game| game.queue_id == queue_id).map(|game| game.created).max().unwrap_or(0);
+            let last_game = archived.max(recent);
             let days = ranked.and_then(|entry| entry.decay_days);
             if days.is_none() && last_game == 0 {
                 continue;
             }
-            list.push(Decay { account_id: key.account_id.clone(), region: key.region.clone(), queue: queue.into(), tier, days, at: profile.synced_at, last_game, bank });
+            list.push(Decay { account_id: key.account_id.clone(), region: key.region.clone(), queue: queue.into(), tier, division: ranked.map(|entry| entry.division.clone()).unwrap_or_default(), lp: ranked.map(|entry| entry.lp).unwrap_or(0), days, at: profile.synced_at, last_game, bank });
         }
     }
     list

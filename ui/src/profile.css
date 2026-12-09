@@ -192,8 +192,8 @@
 /* ------------------------------------------------------------- chart */
 
 .rank-chart { display: block; width: 100%; height: auto; overflow: visible; }
-.rank-chart .rule { stroke: #ffffff0d; stroke-width: 1; }
-.rank-chart .rule-tier { stroke: #ffffff21; stroke-width: 1; stroke-dasharray: 3 4; }
+.rank-chart .rule { stroke: var(--line); stroke-width: 1; opacity: .6; }
+.rank-chart .rule-tier { stroke: var(--line-2); stroke-width: 1; stroke-dasharray: 2 5; }
 .rank-chart text { font: 600 10.5px var(--font-text); }
 .rank-chart text.axis { fill: var(--text-3); }
 .rank-chart .chart-line {
@@ -633,8 +633,9 @@
 /* ------------------------------------------------------------- chart hover */
 
 .rank-chart, .trend-chart { cursor: crosshair; }
-.hover-guide { stroke: var(--emph); stroke-width: 1; stroke-dasharray: 3 3; opacity: .7; }
-.hover-dot { fill: var(--emph); stroke: var(--on-accent); stroke-width: 2; filter: drop-shadow(0 0 6px var(--line-3)); }
+.hover-guide { stroke: var(--text-3); stroke-width: 1; opacity: .55; }
+.hover-halo { fill: var(--text); opacity: .14; }
+.hover-dot { fill: var(--s1); stroke: var(--text); stroke-width: 2; }
 .chart-tooltip {
   position: fixed;
   z-index: 20000;
@@ -642,18 +643,21 @@
   display: flex;
   flex-direction: column;
   gap: 3px;
-  min-width: 150px;
-  padding: 9px 12px;
+  min-width: 160px;
+  padding: 10px 13px 11px;
   border: 1px solid var(--line-2);
-  border-left: 3px solid var(--accent, var(--line-3));
-  background: rgb(var(--s1-rgb) / 0.949);
-  box-shadow: 0 6px 22px #000a;
+  background: rgb(var(--s1-rgb) / 0.92);
+  backdrop-filter: blur(14px) saturate(1.3);
+  box-shadow: 0 12px 32px #0009, inset 0 1px 0 rgb(var(--tint-rgb) / 0.06);
   font: 12px/1.35 var(--font-text);
   color: var(--text-2);
   border-radius: var(--r);
 }
 .chart-tooltip b { font: 600 13px/1.3 var(--font-display); color: var(--text); }
-.chart-tooltip span:nth-of-type(1) { color: var(--text-soft); font-weight: 600; }
+.chart-tooltip b { margin-bottom: 2px; }
+.chart-tooltip span { font-variant-numeric: tabular-nums; }
+.chart-tooltip span:nth-of-type(1) { color: var(--accent, var(--text)); font: 600 15px/1.3 var(--font-display); }
+.chart-tooltip span:last-child:not(:nth-of-type(1)) { color: var(--text-3); font-size: 11px; }
 
 /* ------------------------------------------------------------- form and records */
 
@@ -862,6 +866,9 @@
 
 /* Trend and rank charts: the bar or dot of the point under the pointer. */
 .trend-chart rect { transition: opacity .1s; }
-.trend-chart.has-active rect:not(.is-active) { opacity: .25; }
+.trend-chart.has-active rect:not(.is-active) { opacity: .35; }
 .trend-chart rect.is-active { opacity: 1; filter: brightness(1.6) saturate(1.3); }
-.rank-chart .chart-dot.is-active { r: 5; stroke: var(--text); stroke-width: 1.5; }
+.rank-chart .chart-dot { opacity: 0; transition: opacity .15s; }
+.rank-chart .chart-dot.is-active { opacity: 0; }
+.trend-chart .trend-stop { stop-color: var(--text); }
+.trend-chart .trend-area { pointer-events: none; }

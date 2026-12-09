@@ -1,0 +1,58 @@
+/* Animated edge on the account cards (blobedge.ts). A blob in the card's rank
+   colours (--tier-light, --tier, --tier-dark from updateCard) runs around the border; ::before is the lit 1px edge, ::after the faint glow inside. */
+@property --bx { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
+@property --by { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
+
+:root {
+  --blob-size: 130px;
+  --blob-edge: 1.5px;
+  --blob-glow: .1;
+  --blob-speed: 9s;
+}
+
+/* Set on the card so the blob's ::before/::after inherit them. */
+.card.has-blob-edge { --blob-a: var(--tier-light); --blob-b: var(--tier); --blob-c: var(--tier-dark, var(--tier)); }
+
+.has-blob-edge { position: relative; isolation: isolate; border-color: transparent !important; }
+
+.has-blob-edge > i.blob-edge {
+  position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  border-radius: inherit;
+  animation: blob-orbit var(--blob-speed) linear infinite;
+  animation-delay: var(--blob-delay, 0s);
+}
+.blob-edge::before,
+.blob-edge::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit;
+  background: radial-gradient(circle var(--blob-size) at var(--bx) var(--by),
+    var(--blob-a) 0%, var(--blob-b) 35%, var(--blob-c) 60%, transparent 80%);
+}
+/* A quiet resting edge under the blob, so the whole card stays outlined. */
+.blob-edge::before {
+  background:
+    radial-gradient(circle var(--blob-size) at var(--bx) var(--by), var(--blob-a) 0%, var(--blob-b) 35%, var(--blob-c) 60%, transparent 80%),
+    linear-gradient(var(--line), var(--line));
+}
+/* The edge: only a thin ring of the blob shows. */
+.blob-edge::before {
+  padding: var(--blob-edge);
+  -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+/* The glow inside the card. */
+.blob-edge::after { opacity: var(--blob-glow); filter: blur(18px); }
+
+/* Pass on the inherited custom props (::before/::after read the parent's). */
+.blob-edge::before, .blob-edge::after { --bx: inherit; --by: inherit; }
+
+@keyframes blob-orbit {
+  0%   { --bx: 0%;   --by: 0%; }
+  25%  { --bx: 100%; --by: 0%; }
+  50%  { --bx: 100%; --by: 100%; }
+  75%  { --bx: 0%;   --by: 100%; }
+  100% { --bx: 0%;   --by: 0%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .has-blob-edge > i.blob-edge { animation: none; --bx: 100%; --by: 100%; }
+}

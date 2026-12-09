@@ -12,19 +12,17 @@
       <div id="startup-animation" aria-hidden="true">
         <span class="startup-glow"></span>
         <div class="startup-logo">
-          <svg class="startup-mark" viewBox="250 254 726 726">
+          <svg class="startup-mark" viewBox="32 32 192 192">
             <defs>
-              <linearGradient id="startup-gold" x1="0.35" y1="0" x2="0.15" y2="1">
-                <stop offset="0" stop-color="#fbe08e" /><stop offset="0.45" stop-color="#ebc56c" /><stop offset="1" stop-color="#c38f3c" />
-              </linearGradient>
-              <linearGradient id="startup-teal" x1="1" y1="0" x2="0" y2="1">
-                <stop offset="0" stop-color="#0a9fb2" /><stop offset="0.5" stop-color="#0fc8d6" /><stop offset="1" stop-color="#079bb0" />
-              </linearGradient>
+              <mask id="startup-blue" maskUnits="userSpaceOnUse" x="-200" y="-200" width="656" height="656"><path fill="#fff" d="M14 18C112 58 144 198 242 238L256 256L0 256L0 0Z" /><path d="M14 18C112 58 144 198 242 238" fill="none" stroke="#000" stroke-width="34" /></mask>
+              <mask id="startup-red" maskUnits="userSpaceOnUse" x="-200" y="-200" width="656" height="656"><path fill="#fff" d="M14 18C112 58 144 198 242 238L256 256L256 0L0 0Z" /><path d="M14 18C112 58 144 198 242 238" fill="none" stroke="#000" stroke-width="34" /></mask>
+              <clipPath id="startup-tile"><rect x="32" y="32" width="192" height="192" rx="6" /></clipPath>
+              <linearGradient id="startup-flow" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5ac8fa" stop-opacity="0" /><stop offset=".5" stop-color="#ffffff" /><stop offset="1" stop-color="#5ac8fa" stop-opacity="0" /></linearGradient>
             </defs>
-            <path class="startup-piece startup-piece-a" fill="url(#startup-gold)" d="M 933,262 L 425,261 L 257,430 L 258,921 L 390,793 L 390,489 L 465,413 L 786,413 Z" />
-            <path class="startup-piece startup-piece-b" fill="url(#startup-teal)" d="M 967,315 L 822,457 L 822,761 L 738,843 L 415,843 L 287,972 L 809,973 L 969,812 Z" />
+            <g class="startup-piece startup-piece-a"><g mask="url(#startup-blue)"><rect x="32" y="32" width="192" height="192" rx="6" fill="#0a84ff" /></g></g>
+            <g class="startup-piece startup-piece-b"><g mask="url(#startup-red)"><rect x="32" y="32" width="192" height="192" rx="6" fill="#0a84ff" /></g></g>
+            <g clip-path="url(#startup-tile)"><path class="startup-river" d="M14 18C112 58 144 198 242 238" pathLength="100" /></g>
           </svg>
-          <span class="startup-sheen"></span>
         </div>
         <p class="startup-name">League Companion</p>
         <span class="startup-line"><i></i></span>
@@ -35,8 +33,6 @@
       </div>
     </div>
     <div class="backdrop" aria-hidden="true">
-      <span class="orb orb-a"></span>
-      <span class="orb orb-b"></span>
     </div>
 
     <header class="titlebar" data-tauri-drag-region>
@@ -57,36 +53,7 @@
     </header>
 
     <div class="shell">
-      <aside class="sidebar">
-        <button class="btn btn-primary btn-block" id="open-add">
-          <span data-icon="plus"></span> <span data-i18n="side.add"></span>
-          <kbd>Ctrl N</kbd>
-        </button>
-
-        <nav class="side-tiles">
-          <button class="side-tile" data-action="overview"><span data-icon="chart-line"></span><span data-i18n="side.overview"></span></button>
-          <button class="side-tile" id="builds-tile" data-action="builds" hidden><span data-icon="swords"></span><span data-i18n="side.builds"></span></button>
-          <button class="side-tile" id="recordings-tile" data-action="recordings"><span data-icon="video"></span><span data-i18n="side.recordings"></span></button>
-          <button class="side-tile" id="music-tile" data-action="music" hidden><span data-icon="music"></span><span data-i18n="side.music"></span></button>
-          <button class="side-tile" data-action="patch-notes"><span data-icon="newspaper"></span><span data-i18n="side.patchNotes"></span></button>
-          <button class="side-tile" data-action="game-settings"><span data-icon="sliders"></span><span data-i18n="side.gameSettings"></span></button>
-          <button class="side-tile" data-action="settings"><span data-icon="settings"></span><span data-i18n="side.settings"></span></button>
-        </nav>
-
-        <section class="side-section">
-          <h3 class="side-title" data-i18n="side.distribution"></h3>
-          <div id="distribution" class="distribution"></div>
-        </section>
-
-        <section class="side-section side-bottom">
-          <button id="total-value" class="side-value" hidden data-i18n-title="finder.title">
-            <span class="side-value-label"><span data-icon="gem"></span><span data-i18n="value.total"></span></span>
-            <span class="side-value-amount"></span>
-            <span class="side-value-detail"></span>
-          </button>
-          <div class="version" id="version"></div>
-        </section>
-      </aside>
+      <div class="version" id="version" hidden></div>
 
       <main class="main" data-i18n-aria="page.title">
         <header class="collection-header">
@@ -96,6 +63,11 @@
           </div>
           <div class="collection-summary">
             <div class="summary-pills">
+              <button id="total-value" class="ladder-update value-pill" hidden data-i18n-title="finder.title">
+                <span class="value-pill-icon" data-icon="gem"></span>
+                <span class="ladder-update-label" data-i18n="value.total"></span><span class="side-value-amount ladder-update-time"></span>
+                <span class="side-value-detail" hidden></span>
+              </button>
               <button id="remote-note" class="ladder-update remote-pill" data-action="remote" hidden>
                 <span class="ladder-update-label"></span><span class="ladder-update-time"></span>
               </button>
@@ -117,6 +89,10 @@
           </label>
           <div class="select-wrap">
             <select id="region-filter" data-i18n-aria="sort.region"></select>
+          </div>
+          <div class="select-wrap" id="tier-wrap">
+            <span class="select-label" data-i18n="sort.rank"></span>
+            <select id="tier-filter" data-i18n-aria="sort.rank"></select>
           </div>
           <div class="select-wrap" id="friend-wrap" data-i18n-title="toolbar.friendTitle">
             <span class="select-label" data-i18n="toolbar.friend"></span>
@@ -143,6 +119,17 @@
         <div id="empty" class="empty" hidden></div>
       </main>
     </div>
+    <nav class="side-tiles dock" aria-label="Menu">
+      <button class="side-tile" data-action="overview"><span data-icon="chart-line"></span><span data-i18n="side.overview"></span></button>
+      <button class="side-tile" id="builds-tile" data-action="builds" hidden><span data-icon="swords"></span><span data-i18n="side.builds"></span></button>
+      <button class="side-tile" id="recordings-tile" data-action="recordings"><span data-icon="video"></span><span data-i18n="side.recordings"></span></button>
+      <button class="side-tile" id="music-tile" data-action="music" hidden><span data-icon="music"></span><span data-i18n="side.music"></span></button>
+      <button class="side-tile" data-action="patch-notes"><span data-icon="newspaper"></span><span data-i18n="side.patchNotes"></span></button>
+      <button class="side-tile" data-action="game-settings"><span data-icon="sliders"></span><span data-i18n="side.gameSettings"></span></button>
+      <button class="side-tile" data-action="settings"><span data-icon="settings"></span><span data-i18n="side.settings"></span></button>
+      <span class="dock-sep" aria-hidden="true"></span>
+      <button class="side-tile dock-add" id="open-add"><span data-icon="plus"></span><span data-i18n="side.add"></span></button>
+    </nav>
 
     <div id="drawer-root"></div>
     <div id="modal-root"></div>

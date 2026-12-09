@@ -99,8 +99,9 @@
 .drawer { animation: drawer-in .55s var(--ease) both; }
 .toast { animation: toast-in .5s var(--spring) both; }
 
-/* Summoner's Rift, barely there, behind the whole app (the picture is the League client's own lobby art). */
-.backdrop::after { content: ""; position: absolute; inset: 0; background: url("/rift.webp") center 38% / cover no-repeat; opacity: .16; -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 60%, transparent 100%); mask-image: linear-gradient(180deg, #000 0%, #000 60%, transparent 100%); pointer-events: none; }
+/* The app's background: League line icons that wake up around the pointer (backdrop.ts). */
+.icon-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+.profile-overlay > .profile-page { z-index: 1; }
 /* The page colour stays on html; body's own would paint over the backdrop layer. */
 body { background: transparent; }
 
@@ -115,7 +116,6 @@ body { background: transparent; }
    The same ground as the main page (colour, Summoner's Rift), a header that says who this is
    at a glance, and two columns: rank and champions on the left, the games on the right. */
 .profile-overlay:not(.finder-overlay) { background: linear-gradient(180deg, var(--bg-2), var(--bg)); }
-.profile-overlay:not(.finder-overlay)::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: url("/rift.webp") center 38% / cover no-repeat; opacity: .16; -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 60%, transparent 100%); mask-image: linear-gradient(180deg, #000 0%, #000 60%, transparent 100%); }
 .profile-overlay:not(.finder-overlay) .profile-page { position: relative; border: 0; border-radius: 0; background: none; box-shadow: none; }
 .profile-overlay:not(.finder-overlay) .profile-head { position: relative; isolation: isolate; overflow: hidden; align-items: start; background: radial-gradient(720px 260px at 0% 0%, color-mix(in srgb, var(--tier, var(--accent)) 13%, transparent), transparent 70%); }
 .profile-overlay:not(.finder-overlay) .profile-head::before { content: ""; position: absolute; inset: 0 0 0 42%; z-index: -1; background-image: var(--hero-art, none); background-position: center 18%; background-size: cover; background-repeat: no-repeat; opacity: .3; -webkit-mask-image: linear-gradient(90deg, transparent, #000 45%, #000 70%, transparent); mask-image: linear-gradient(90deg, transparent, #000 45%, #000 70%, transparent); }
@@ -132,7 +132,6 @@ body { background: transparent; }
 .overview-side .ranked-cards { grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .overview-side .panel-head { flex-wrap: wrap; }
 .overview-side .chart-zoom button { padding-left: 9px; padding-right: 9px; }
-.profile-overlay:not(.finder-overlay) .overview-view .overview-side .rank-chart { max-height: 220px; }
 .overview-side .season-boxes { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
 @media (max-width: 1080px) { .overview-grid { grid-template-columns: minmax(0, 1fr); } }
 

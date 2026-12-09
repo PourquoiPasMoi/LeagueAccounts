@@ -1,5 +1,123 @@
 [
  {
+  "version": "5.21.0",
+  "date": "2026-12-09",
+  "items": {
+   "en": [
+    "New logo: a blue tile with a river running through it is now the app's icon everywhere (window, taskbar, tray, notifications), with a new opening animation.",
+    "LP decay fixed: the card now uses Riot's own days left, says which queue is decaying (Solo or Flex), and the tooltip lists every queue with its rank.",
+    "Rank history now sits full width at the top of the account's Overview, with bars for the LP won and lost in each game and a net / won / lost summary.",
+    "New Activity panel on the account page: one square per day for the last year, blue when you won more, red when you lost more. Switch to Skyline to stand the days up as a small 3D city you can turn, and point at Current streak, Best win streak or Best day to light only those days.",
+    "More room for your accounts: the side panel is gone. Add account is now the blue + button in the dock, the rank filter sits in the toolbar next to the region, and the total skin value is shown at the top next to the next rank update.",
+    "New floating dock: Overview, Recordings, Patch notes, Game settings and Settings now sit in a small dock at the bottom of the window. Icons grow as your mouse passes over them and show their name above.",
+    "New background: the Summoner's Rift picture is gone. In its place, a faint field of dots rolls toward the horizon like a slow sea. Point at it to lift a small hill; click to send a ring across it.",
+    "Animated account cards: a soft light in each account's rank colour now travels slowly around the border of its card on the main page.",
+    "Redrawn charts: rank history, performance trend and the game's gold graph are now smooth curves with a soft fade underneath, bars are thinner, and hovering shows a ring marker with a cleaner info card.",
+    "Music now lives in a small button in the bottom-right corner: click it and it opens into a player with the cover, a waveform you can click to skip, play, previous, next and volume. Click anywhere else to fold it back.",
+    "The tray player (right-click the tray icon) has the same new look: cover, a waveform with the played part in the cover's colour, play, previous, next and volume.",
+    "New loading animation while logging in: four small shapes drift apart, turn and round off, then meet again (also on the step being worked on)."
+   ],
+   "tr": [
+    "Yeni logo: içinden nehir geçen mavi kare artık her yerde uygulamanın simgesi (pencere, görev çubuğu, tepsi, bildirimler); yeni bir açılış animasyonu da var.",
+    "LP düşüşü düzeltildi: kart artık Riot'un kalan gün sayısını kullanıyor, hangi sıranın düştüğünü (Tek/Çift veya Esnek) söylüyor ve ipucu her sırayı ligiyle listeliyor.",
+    "Lig geçmişi artık hesabın Genel Bakış sayfasının en üstünde tam genişlikte; her maçta kazanılan ve kaybedilen LP için çubuklar ve net / kazanılan / kaybedilen özeti var.",
+    "Hesap sayfasında yeni Etkinlik paneli: son bir yılın her günü için bir kare, daha çok kazandığında mavi, daha çok kaybettiğinde kırmızı. Silüet'e geçince günler döndürebileceğin küçük bir 3B şehre dönüşür; Mevcut seri, En iyi galibiyet serisi veya En iyi gün üzerine gelince yalnızca o günler yanar.",
+    "Hesapların için daha fazla yer: yan panel kaldırıldı. Hesap ekle artık alttaki menüde mavi + düğmesi, rank filtresi araç çubuğunda bölgenin yanında, toplam kostüm değeri de üstte bir sonraki rank güncellemesinin yanında.",
+    "Yeni yüzen dock: Genel Bakış, Kayıtlar, Yama notları, Oyun ayarları ve Ayarlar artık pencerenin altındaki küçük bir dock'ta. Fare üzerinden geçerken simgeler büyür ve adları üstte görünür.",
+    "Yeni arka plan: Sihirdar Vadisi resmi kaldırıldı. Yerine ufka doğru yavaş bir deniz gibi dalgalanan soluk bir nokta alanı geldi. Üzerine gelince küçük bir tepe yükselir, tıklayınca bir halka yayılır.",
+    "Hareketli hesap kartları: ana sayfadaki her hesap kartının kenarında artık o hesabın rank rengindeki yumuşak bir ışık yavaşça dolaşıyor.",
+    "Yeniden çizilen grafikler: rank geçmişi, performans eğilimi ve maçın altın grafiği artık altı yumuşakça solan pürüzsüz eğriler; çubuklar daha ince ve üzerine gelince halka işaretli, daha sade bir bilgi kartı çıkıyor.",
+    "Müzik artık sağ alt köşedeki küçük bir düğmede: tıklayınca kapak, tıklayarak atlayabileceğin bir dalga, oynat, önceki, sonraki ve ses ayarıyla bir oynatıcıya açılır. Başka bir yere tıklayınca geri kapanır.",
+    "Görev çubuğu oynatıcısı (tepsi simgesine sağ tıkla) aynı yeni görünüme kavuştu: kapak, çalınan kısmı kapak renginde dalga formu, oynat, önceki, sonraki ve ses.",
+    "Giriş yaparken yeni yükleme animasyonu: dört küçük şekil birbirinden ayrılıyor, dönüp yuvarlaklaşıyor ve yeniden buluşuyor (o anki adımda da)."
+   ],
+   "de": [
+    "Neues Logo: ein blaues Feld mit einem Fluss ist jetzt überall das Symbol der App (Fenster, Taskleiste, Infobereich, Benachrichtigungen), dazu eine neue Startanimation.",
+    "LP-Verfall korrigiert: die Karte nutzt jetzt Riots eigene verbleibende Tage, nennt die verfallende Warteschlange (Solo oder Flex) und der Tooltip zeigt jede Warteschlange mit Rang.",
+    "Der Rangverlauf steht jetzt in voller Breite oben in der Übersicht des Kontos, mit Balken für gewonnene und verlorene LP pro Spiel und einer Netto-/Gewonnen-/Verloren-Zusammenfassung.",
+    "Neues Aktivitäts-Feld auf der Kontoseite: ein Quadrat pro Tag im letzten Jahr, blau wenn du mehr gewonnen, rot wenn du mehr verloren hast. Mit Skyline stehen die Tage als kleine drehbare 3D-Stadt auf; zeige auf Aktuelle Serie, Beste Siegesserie oder Bester Tag, um nur diese Tage hervorzuheben.",
+    "Mehr Platz für deine Konten: Die Seitenleiste ist weg. „Konto hinzufügen“ ist jetzt der blaue +-Knopf im Dock, der Rangfilter steht in der Werkzeugleiste neben der Region, und der Gesamtwert der Skins wird oben neben dem nächsten Rang-Update angezeigt.",
+    "Neues schwebendes Dock: Übersicht, Aufnahmen, Patchnotes, Spieleinstellungen und Einstellungen liegen jetzt in einem kleinen Dock unten im Fenster. Die Symbole wachsen, wenn die Maus darüberfährt, und zeigen ihren Namen darüber.",
+    "Neuer Hintergrund: Das Bild von Summoner's Rift ist weg. Stattdessen rollt ein dezentes Punktfeld wie ein ruhiges Meer bis zum Horizont. Zeig darauf, um einen kleinen Hügel anzuheben; ein Klick schickt einen Ring darüber.",
+    "Animierte Kontokarten: Ein sanftes Licht in der Rangfarbe des Kontos wandert jetzt langsam um den Rand jeder Karte auf der Startseite.",
+    "Neu gezeichnete Diagramme: Rangverlauf, Leistungstrend und das Gold-Diagramm des Spiels sind jetzt glatte Kurven mit sanftem Verlauf darunter, Balken sind schmaler, und beim Darüberfahren erscheint ein Ring mit einer aufgeräumten Infokarte.",
+    "Musik wohnt jetzt in einem kleinen Knopf unten rechts: Ein Klick öffnet einen Player mit Cover, einer anklickbaren Wellenform zum Springen, Wiedergabe, Zurück, Weiter und Lautstärke. Klick daneben klappt ihn wieder zu.",
+    "Der Tray-Player (Rechtsklick auf das Tray-Symbol) hat denselben neuen Look: Cover, eine Wellenform mit dem gespielten Teil in der Farbe des Covers, Abspielen, Zurück, Weiter und Lautstärke.",
+    "Neue Ladeanimation beim Anmelden: vier kleine Formen treiben auseinander, drehen sich, runden sich ab und finden wieder zusammen (auch beim aktuellen Schritt)."
+   ],
+   "es": [
+    "Nuevo logo: un cuadro azul con un río es ahora el icono de la app en todas partes (ventana, barra de tareas, bandeja, notificaciones), con una nueva animación de inicio.",
+    "Decaimiento de LP corregido: la tarjeta usa ahora los días restantes de Riot, indica qué cola decae (Solo o Flex) y la información muestra cada cola con su rango.",
+    "El historial de rango ocupa ahora todo el ancho arriba del Resumen de la cuenta, con barras de los LP ganados y perdidos en cada partida y un resumen neto / ganados / perdidos.",
+    "Nuevo panel de Actividad en la página de la cuenta: un cuadro por día del último año, azul si ganaste más, rojo si perdiste más. Cambia a Skyline para levantar los días como una pequeña ciudad 3D que puedes girar, y señala Racha actual, Mejor racha de victorias o Mejor día para iluminar solo esos días.",
+    "Más espacio para tus cuentas: el panel lateral ha desaparecido. Añadir cuenta es ahora el botón azul + del dock, el filtro de rango está en la barra de herramientas junto a la región y el valor total de las skins aparece arriba junto a la próxima actualización de rango.",
+    "Nuevo dock flotante: Resumen, Grabaciones, Notas del parche, Ajustes del juego y Ajustes están ahora en un pequeño dock en la parte inferior de la ventana. Los iconos crecen al pasar el ratón y muestran su nombre encima.",
+    "Fondo nuevo: la imagen de la Grieta del Invocador desaparece. En su lugar, un tenue campo de puntos ondula hacia el horizonte como un mar en calma. Apunta para levantar una pequeña colina; haz clic para lanzar un anillo.",
+    "Tarjetas de cuenta animadas: una luz suave del color del rango de cada cuenta recorre ahora despacio el borde de su tarjeta en la página principal.",
+    "Gráficos rediseñados: el historial de rango, la tendencia de rendimiento y la gráfica de oro de la partida son ahora curvas suaves con un degradado debajo, las barras son más finas y al pasar el ratón aparece un anillo con una tarjeta de datos más limpia.",
+    "La música vive ahora en un botón pequeño abajo a la derecha: al pulsarlo se abre un reproductor con la portada, una onda en la que puedes pulsar para saltar, reproducir, anterior, siguiente y volumen. Pulsa fuera para cerrarlo.",
+    "El reproductor de la bandeja (clic derecho en el icono de la bandeja) tiene el mismo aspecto nuevo: portada, una forma de onda con la parte reproducida en el color de la portada, reproducir, anterior, siguiente y volumen.",
+    "Nueva animación de carga al iniciar sesión: cuatro pequeñas formas se separan, giran, se redondean y vuelven a juntarse (también en el paso en curso)."
+   ],
+   "fr": [
+    "Nouveau logo : une tuile bleue traversée par une rivière est désormais l'icône de l'app partout (fenêtre, barre des tâches, zone de notification, notifications), avec une nouvelle animation d'ouverture.",
+    "Déclin de LP corrigé : la carte utilise maintenant les jours restants donnés par Riot, indique la file qui décline (Solo ou Flex) et l'infobulle liste chaque file avec son rang.",
+    "L'historique de rang occupe maintenant toute la largeur en haut de l'Aperçu du compte, avec des barres pour les LP gagnés et perdus à chaque partie et un résumé net / gagnés / perdus.",
+    "Nouveau panneau Activité sur la page du compte : un carré par jour sur la dernière année, bleu quand vous avez plus gagné, rouge quand vous avez plus perdu. Passez en Skyline pour dresser les jours en une petite ville 3D que l'on peut tourner, et pointez Série en cours, Meilleure série de victoires ou Meilleur jour pour n'éclairer que ces jours.",
+    "Plus de place pour vos comptes : le panneau latéral a disparu. Ajouter un compte est maintenant le bouton bleu + du dock, le filtre de rang est dans la barre d'outils à côté de la région, et la valeur totale des skins s'affiche en haut à côté de la prochaine mise à jour des rangs.",
+    "Nouveau dock flottant : Vue d'ensemble, Enregistrements, Notes de patch, Réglages du jeu et Paramètres sont maintenant dans un petit dock en bas de la fenêtre. Les icônes grossissent au passage de la souris et affichent leur nom au-dessus.",
+    "Nouveau fond : l'image de la Faille de l'invocateur disparaît. À sa place, un discret champ de points ondule jusqu'à l'horizon comme une mer calme. Pointez pour soulever une petite colline ; cliquez pour y lancer un anneau.",
+    "Cartes de compte animées : une lumière douce à la couleur du rang de chaque compte fait désormais lentement le tour de sa carte sur la page principale.",
+    "Graphiques redessinés : l'historique de rang, la tendance de performance et la courbe d'or de la partie sont maintenant des courbes lisses avec un dégradé doux dessous, les barres sont plus fines et le survol affiche un anneau avec une fiche plus nette.",
+    "La musique tient maintenant dans un petit bouton en bas à droite : un clic l'ouvre en lecteur avec la pochette, une onde cliquable pour avancer, lecture, précédent, suivant et volume. Cliquez ailleurs pour le refermer.",
+    "Le lecteur de la barre des tâches (clic droit sur l'icône) adopte le même nouveau look : pochette, forme d'onde avec la partie jouée aux couleurs de la pochette, lecture, précédent, suivant et volume.",
+    "Nouvelle animation de chargement pendant la connexion : quatre petites formes s'écartent, tournent, s'arrondissent puis se rejoignent (aussi sur l'étape en cours)."
+   ],
+   "pt": [
+    "Novo logo: um quadrado azul com um rio é agora o ícone do app em todo lugar (janela, barra de tarefas, bandeja, notificações), com uma nova animação de abertura.",
+    "Queda de PdL corrigida: o cartão agora usa os dias restantes da própria Riot, diz qual fila está caindo (Solo ou Flex) e a dica lista cada fila com seu elo.",
+    "O histórico de elo agora ocupa toda a largura no topo da Visão geral da conta, com barras dos PdL ganhos e perdidos em cada partida e um resumo líquido / ganhos / perdidos.",
+    "Novo painel de Atividade na página da conta: um quadrado por dia no último ano, azul quando você ganhou mais, vermelho quando perdeu mais. Mude para Skyline para erguer os dias como uma pequena cidade 3D que dá para girar, e aponte para Sequência atual, Melhor sequência de vitórias ou Melhor dia para destacar só esses dias.",
+    "Mais espaço para as suas contas: o painel lateral saiu. Adicionar conta agora é o botão azul + no dock, o filtro de elo fica na barra de ferramentas ao lado da região e o valor total das skins aparece no topo ao lado da próxima atualização de elo.",
+    "Novo dock flutuante: Visão geral, Gravações, Notas da atualização, Configurações do jogo e Configurações agora ficam num pequeno dock na parte de baixo da janela. Os ícones crescem quando o mouse passa e mostram o nome acima.",
+    "Novo fundo: a imagem de Summoner's Rift saiu. No lugar, um campo discreto de pontos ondula até o horizonte como um mar calmo. Aponte para erguer uma pequena colina; clique para lançar um anel.",
+    "Cartões de conta animados: uma luz suave na cor do elo de cada conta agora percorre devagar a borda do seu cartão na página principal.",
+    "Gráficos redesenhados: histórico de rank, tendência de desempenho e o gráfico de ouro da partida agora são curvas suaves com um degradê por baixo, as barras são mais finas e ao passar o mouse aparece um anel com um cartão de dados mais limpo.",
+    "A música agora fica num pequeno botão no canto inferior direito: clique e ele abre um player com a capa, uma onda clicável para pular, tocar, anterior, próxima e volume. Clique fora para fechá-lo.",
+    "O player da bandeja (clique com o botão direito no ícone da bandeja) ganhou o mesmo visual novo: capa, uma forma de onda com a parte tocada na cor da capa, tocar, anterior, próxima e volume.",
+    "Nova animação de carregamento ao entrar: quatro pequenas formas se afastam, giram, arredondam e voltam a se juntar (também na etapa em andamento)."
+   ],
+   "zh": [
+    "新标志：带有一条河流的蓝色方块现在是应用在各处的图标（窗口、任务栏、托盘、通知），并配有新的开场动画。",
+    "胜点衰减已修复：卡片现在使用 Riot 自己给出的剩余天数，标明正在衰减的队列（单双排或灵活），提示中列出每个队列及其段位。",
+    "段位历史现在以全宽显示在账号概览的顶部，带有每场对局赢得和失去胜点的柱条，以及净值 / 赢得 / 失去汇总。",
+    "账号页面新增活跃度面板：过去一年每天一个方块，赢多为蓝色，输多为红色。切换到天际线可将每天立起成一座可旋转的小型 3D 城市；指向当前连胜/连败、最长连胜或最佳一天，只点亮那些日子。",
+    "为账号腾出更多空间：侧边栏已移除。“添加账号”现在是底部菜单里的蓝色 + 按钮，段位筛选移到了工具栏的地区旁边，皮肤总价值显示在顶部“下次段位更新”旁边。",
+    "全新悬浮 Dock：概览、录像、更新说明、游戏设置和设置现在位于窗口底部的小 Dock 中。鼠标经过时图标会放大，并在上方显示名称。",
+    "新背景：召唤师峡谷图片已移除，换成一片淡淡的点阵，像平静的海面一样向地平线缓缓起伏。指向它会隆起一座小丘，点击会荡开一圈波纹。",
+    "账号卡片动画：主页上每张账号卡片的边缘现在会有一道与该账号段位颜色相同的柔光缓缓环绕。",
+    "图表重新绘制：段位历史、表现趋势和对局金币图现在是带柔和渐变的平滑曲线，柱子更细，悬停时显示圆环标记和更简洁的信息卡。",
+    "音乐现在收在右下角的小按钮里：点一下展开为播放器，有封面、可点击跳转的波形、播放、上一首、下一首和音量。点其他地方即可收起。",
+    "托盘播放器（右键单击托盘图标）也换上了同样的新外观：封面、以封面颜色显示已播放部分的波形，以及播放、上一首、下一首和音量。",
+    "登录时的新加载动画：四个小方块分开、旋转、变圆，然后重新聚到一起（当前步骤也是如此）。"
+   ],
+   "zhTw": [
+    "新標誌：帶有一條河流的藍色方塊現在是應用程式在各處的圖示（視窗、工作列、系統匣、通知），並配有新的開場動畫。",
+    "積分衰減已修正：卡片現在使用 Riot 提供的剩餘天數，標明正在衰減的佇列（單雙排或彈性），提示中列出每個佇列及其牌位。",
+    "牌位歷史現在以全寬顯示在帳號概覽頂部，附有每場對戰贏得與失去積分的長條，以及淨值 / 贏得 / 失去摘要。",
+    "帳號頁面新增活躍度面板：過去一年每天一個方塊，贏多為藍色，輸多為紅色。切換到天際線可將每天立起成一座可旋轉的小型 3D 城市；指向目前連勝/連敗、最長連勝或最佳一天，只點亮那些日子。",
+    "為帳號騰出更多空間：側邊欄已移除。「新增帳號」現在是底部選單裡的藍色 + 按鈕，段位篩選移到了工具列的地區旁邊，造型總價值顯示在頂部「下次段位更新」旁邊。",
+    "全新懸浮 Dock：概覽、錄影、更新說明、遊戲設定和設定現在位於視窗底部的小 Dock 中。滑鼠經過時圖示會放大，並在上方顯示名稱。",
+    "新背景：召喚峽谷圖片已移除，換成一片淡淡的點陣，像平靜的海面一樣向地平線緩緩起伏。指向它會隆起一座小丘，點擊會盪開一圈波紋。",
+    "帳號卡片動畫：主頁上每張帳號卡片的邊緣現在會有一道與該帳號段位顏色相同的柔光緩緩環繞。",
+    "圖表重新繪製：段位歷史、表現趨勢與對局金幣圖現在是帶柔和漸層的平滑曲線，長條更細，滑過時顯示圓環標記與更簡潔的資訊卡。",
+    "音樂現在收在右下角的小按鈕裡：點一下展開為播放器，有封面、可點擊跳轉的波形、播放、上一首、下一首和音量。點其他地方即可收起。",
+    "系統匣播放器（在系統匣圖示上按右鍵）也換上同樣的新外觀：封面、以封面顏色顯示已播放部分的波形，以及播放、上一首、下一首和音量。",
+    "登入時的新載入動畫：四個小方塊分開、旋轉、變圓，然後重新聚在一起（目前的步驟也是如此）。"
+   ]
+  }
+ },
+ {
   "version": "5.20.0",
   "date": "2026-12-08",
   "items": {

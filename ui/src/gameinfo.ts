@@ -8,6 +8,7 @@ import { esc } from "./dom";
 import { localeTag, t, type MessageKey } from "./i18n";
 import championMeta from "./data/champion-meta.json";
 import { pointsAttribute, wireChartHover, type HoverPoint } from "./charthover";
+import { gradientId, smoothArea, smoothPath, type Pt } from "./chartkit";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Json = Record<string, any>;
@@ -244,9 +245,10 @@ function goldGraph(details: GameDetails, all: Player[]): string {
   const end = frames.at(-1)!.t || 1;
   const x = (time: number) => left + (time / end) * (width - left - 8);
   const y = (value: number) => top + ((limit - value) / (2 * limit)) * (height - top - bottom);
-  const points = frames.map((frame, index) => [x(frame.t), y(diffs[index])]);
-  const line = points.map(([px, py], index) => `${index ? "L" : "M"}${px.toFixed(1)},${py.toFixed(1)}`).join("");
-  const area = `${line}L${points.at(-1)![0].toFixed(1)},${y(0)}L${points[0][0].toFixed(1)},${y(0)}Z`;
+  const points: Pt[] = frames.map((frame, index) => [x(frame.t), y(diffs[index])]);
+  const line = smoothPath(points);
+  const area = smoothArea(points, y(0));
+  const [above, below, fillUp, fillDown] = ["gi-above", "gi-below", "gi-up", "gi-down"].map(gradientId);
   const steps = limit / 1000 <= 6 ? 1000 : Math.ceil(limit / 6000) * 1000;
   const grid: string[] = [];
   for (let value = -limit; value <= limit; value += steps) {
@@ -268,20 +270,26 @@ function goldGraph(details: GameDetails, all: Player[]): string {
         `${t("gi.team2")}: ${count(theirs)} ${t("gi.goldShort")}`,
         t("gi.clickToWatch"),
       ],
-      color: diff >= 0 ? "#0ac8b9" : "#e06d62",
+      color: diff >= 0 ? "var(--win)" : "var(--loss)",
     };
   });
   return `
     <svg class="gi-gold" viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(t("gi.goldAdvantage"))}" data-points="${pointsAttribute(hover)}" data-times="${esc(JSON.stringify(frames.map((frame) => Math.round(frame.t / 1000))))}">
       <defs>
-        <clipPath id="gi-above"><rect x="0" y="0" width="${width}" height="${y(0)}"/></clipPath>
-        <clipPath id="gi-below"><rect x="0" y="${y(0)}" width="${width}" height="${height}"/></clipPath>
+        <clipPath id="${above}"><rect x="0" y="0" width="${width}" height="${y(0)}"/></clipPath>
+        <clipPath id="${below}"><rect x="0" y="${y(0)}" width="${width}" height="${height}"/></clipPath>
+        <linearGradient id="${fillUp}" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${top}" y2="${y(0)}">
+          <stop offset="0" class="gi-stop-blue" stop-opacity=".3"/><stop offset="1" class="gi-stop-blue" stop-opacity=".02"/>
+        </linearGradient>
+        <linearGradient id="${fillDown}" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${height - bottom}" y2="${y(0)}">
+          <stop offset="0" class="gi-stop-red" stop-opacity=".3"/><stop offset="1" class="gi-stop-red" stop-opacity=".02"/>
+        </linearGradient>
       </defs>
       ${grid.join("")}${ticks.join("")}
-      <path d="${area}" class="gi-area is-blue" clip-path="url(#gi-above)"/>
-      <path d="${area}" class="gi-area is-red" clip-path="url(#gi-below)"/>
-      <path d="${line}" class="gi-line is-blue" clip-path="url(#gi-above)"/>
-      <path d="${line}" class="gi-line is-red" clip-path="url(#gi-below)"/>
+      <path d="${area}" class="gi-area is-blue" fill="url(#${fillUp})" clip-path="url(#${above})"/>
+      <path d="${area}" class="gi-area is-red" fill="url(#${fillDown})" clip-path="url(#${below})"/>
+      <path d="${line}" class="gi-line is-blue" clip-path="url(#${above})"/>
+      <path d="${line}" class="gi-line is-red" clip-path="url(#${below})"/>
       ${dots.join("")}
       <g class="chart-hover" visibility="hidden"></g>
     </svg>`;

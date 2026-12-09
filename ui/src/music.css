@@ -1,7 +1,7 @@
 /* Music player (music.ts): page, now playing, rows, sidebar mini player.
    --music-tint is the cover's main colour (data, like champion art). */
 
-.music-overlay, .music-mini { --music-tint: var(--accent-rgb); }
+.music-overlay, .music-fab { --music-tint: var(--accent-rgb); }
 
 .modal.music-modal {
   width: 100%;
@@ -266,31 +266,103 @@ button.music-head-cover:focus-visible .music-head-cover-edit { opacity: 1; }
 .music-host.is-shown { z-index: 41; opacity: 1; pointer-events: auto; border-radius: var(--r-xl); overflow: hidden; background: #000; }
 .music-host iframe { display: block; width: 100%; height: 100%; border: 0; }
 
-/* ------------------------------------------------------------- sidebar mini player */
+/* ------------------------------------------------------------- floating player (bottom right)
+   One shell that morphs: a 58px square button <-> a 344px player card. The card is laid out at its
+   final size from the start (anchored bottom-right), so only the shell's size moves. */
 
-.music-mini {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  margin-bottom: 10px;
-  padding: 6px 6px 8px;
-  border: 1px solid var(--line);
-  border-radius: var(--r);
-  background: linear-gradient(135deg, rgb(var(--music-tint) / .14), rgb(var(--tint-rgb) / .03));
+.music-fab {
+  --card-w: 344px;
+  --card-h: 220px;
+  --progress: 0%;
+  position: fixed;
+  right: 18px;
+  bottom: 14px;
+  z-index: 25;
+  width: 58px;
+  height: 58px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-lg);
+  background: rgb(var(--bg-rgb) / .78);
+  backdrop-filter: blur(24px) saturate(170%);
+  box-shadow: var(--shadow-1);
   overflow: hidden;
+  /* Closing = the opening in reverse: the card fades first, then the shell springs back to a button. */
+  transition: width .55s .1s var(--spring), height .5s .1s var(--spring), box-shadow .3s .1s, transform .35s var(--ease), opacity .25s, visibility 0s;
 }
-.music-mini[hidden] { display: none; }
-.music-mini-open { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 9px; padding: 0; text-align: left; }
-.music-mini-art { flex: none; width: 36px; height: 36px; border-radius: var(--r); object-fit: cover; background: var(--fill-1); }
-.music-mini-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.music-mini-text strong { font: 600 12px/1.2 var(--font-text); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.music-mini-text span { font-size: 11px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.music-mini-btn { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: var(--text-2); transition: background .2s, color .2s; }
-.music-mini-btn:hover { background: var(--fill-2); color: var(--text); }
-.music-mini-btn .icon { fill: currentColor; }
-.music-mini-bar { position: absolute; left: 8px; right: 8px; bottom: 3px; height: 2px; border-radius: 2px; background: var(--fill-1); overflow: hidden; }
-.music-mini-bar span { display: block; height: 100%; width: 0; background: rgb(var(--music-tint)); }
+/* Paused or stopped: only on the main screen; any page, drawer or dialog on top tucks it away.
+   While a song plays it stays above everything (z 61 > pages 30, dialogs 40, team view 60). */
+.music-fab.is-playing { z-index: 61; }
+.music-fab.is-covered:not(.is-playing) { opacity: 0; visibility: hidden; transform: translateY(10px) scale(.85); pointer-events: none; transition: opacity .2s, transform .3s var(--ease), visibility 0s .3s, width .55s .1s var(--spring), height .5s .1s var(--spring); }
+.music-fab[hidden] { display: none; }
+.music-fab:not(.is-open):hover { transform: translateY(-2px); }
+.music-fab.is-open {
+  width: var(--card-w);
+  height: var(--card-h);
+  box-shadow: var(--shadow-2);
+  transition: width .55s var(--spring), height .5s var(--spring), box-shadow .3s;
+}
+
+/* Closed face: the cover (or a note), a tiny equaliser while playing. */
+.fab-face { position: absolute; right: 0; bottom: 0; width: 56px; height: 56px; padding: 0; display: grid; place-items: center; color: var(--text-2); transition: opacity .3s .38s, transform .5s .34s var(--spring); }
+.music-fab.is-open .fab-face { opacity: 0; transform: scale(.6); pointer-events: none; transition: opacity .12s, transform .3s var(--ease); }
+.fab-art { position: absolute; inset: 7px; width: 42px; height: 42px; border-radius: var(--r); object-fit: cover; }
+.fab-art:not([src]) { display: none; }
+.fab-glyph { display: grid; }
+.fab-glyph .icon { fill: currentColor; }
+.fab-art[src] + .fab-glyph { display: none; }
+.fab-eq { position: absolute; right: 4px; bottom: 4px; display: flex; align-items: flex-end; gap: 2px; height: 12px; padding: 2px 3px; border-radius: 3px; background: rgb(0 0 0 / .62); opacity: 0; transition: opacity .2s; }
+.fab-eq i { width: 2px; height: 100%; background: rgb(var(--music-tint)); transform-origin: bottom; transform: scaleY(.35); }
+.music-fab.is-playing .fab-eq { opacity: 1; }
+.music-fab.is-playing .fab-eq i { animation: fab-eq .9s ease-in-out infinite alternate; }
+.music-fab.is-playing .fab-eq i:nth-child(2) { animation-delay: -.3s; }
+.music-fab.is-playing .fab-eq i:nth-child(3) { animation-delay: -.6s; }
+@keyframes fab-eq { to { transform: scaleY(1); } }
+
+/* Open card. */
+.fab-card { position: absolute; right: 0; bottom: 0; width: var(--card-w); padding: 16px; display: flex; flex-direction: column; gap: 12px; opacity: 0; transform: translateY(6px) scale(.98); transform-origin: bottom right; transition: opacity .2s, transform .35s var(--ease); }
+.music-fab.is-open .fab-card { opacity: 1; transform: none; transition: opacity .3s .12s, transform .45s .1s var(--spring); }
+.fab-top { display: flex; align-items: center; gap: 12px; }
+.fab-cover { flex: none; width: 56px; height: 56px; border-radius: var(--r); object-fit: cover; background: var(--fill-1); box-shadow: 0 6px 18px -6px rgb(var(--music-tint) / .55); }
+.fab-meta { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.fab-meta strong { font: 600 14px/1.25 var(--font-text); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fab-artist { font-size: 12px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fab-from { font-size: 11px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fab-from:empty { display: none; }
+.fab-icon { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: var(--r); color: var(--text-2); transition: background .2s, color .2s, transform .2s var(--ease); }
+.fab-icon:hover { background: var(--fill-2); color: var(--text); }
+.fab-icon:active { transform: scale(.92); }
+.fab-icon .icon { fill: currentColor; }
+
+.fab-wave { position: relative; height: 44px; cursor: pointer; touch-action: none; outline: none; }
+.fab-wave:focus-visible { box-shadow: 0 0 0 2px rgb(var(--accent-rgb) / .6); border-radius: var(--r); }
+.fab-bars { position: absolute; inset: 0; display: flex; align-items: center; gap: 2px; }
+.fab-bars i { flex: 1 1 0; min-height: 3px; border-radius: 1px; background: var(--fill-2); }
+.fab-bars.is-played { clip-path: inset(0 calc(100% - var(--progress)) 0 0); }
+.fab-bars.is-played i { background: rgb(var(--music-tint)); }
+.music-fab:not(.is-playing) .fab-bars.is-played i { background: var(--text); }
+.fab-head { position: absolute; top: -3px; bottom: -3px; left: var(--progress); width: 2px; margin-left: -1px; border-radius: 1px; background: var(--text); box-shadow: 0 0 8px rgb(var(--music-tint) / .8); }
+.fab-times { display: flex; justify-content: space-between; margin-top: -6px; font-size: 11px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+
+.fab-controls { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
+.fab-transport { display: flex; align-items: center; gap: 6px; }
+.fab-play { display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--r-lg); background: var(--text); color: var(--bg); transition: transform .25s var(--spring), filter .2s; }
+.fab-play:hover { filter: brightness(.9); }
+.fab-play:active { transform: scale(.9); }
+.fab-play .icon { fill: currentColor; }
+.fab-volume { display: flex; align-items: center; gap: 4px; }
+.fab-volume .music-volume { width: 92px; }
+
+/* No song yet. */
+.fab-empty { display: none; flex-direction: column; align-items: flex-start; gap: 4px; }
+.fab-empty strong { font: 600 14px/1.25 var(--font-text); color: var(--text); }
+.fab-empty span { font-size: 12px; color: var(--text-3); margin-bottom: 8px; }
+.music-fab.is-empty .fab-empty { display: flex; }
+.music-fab.is-empty :is(.fab-top, .fab-wave, .fab-times, .fab-controls) { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .music-fab, .music-fab.is-open, .fab-card, .music-fab.is-open .fab-card, .fab-face { transition-duration: .01s; transition-delay: 0s; }
+  .music-fab.is-playing .fab-eq i { animation: none; transform: scaleY(.7); }
+}
 
 @media (max-width: 1180px) {
   .music-layout { grid-template-columns: 200px minmax(0, 1fr) 280px; }

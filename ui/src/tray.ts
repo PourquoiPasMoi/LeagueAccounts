@@ -1,7 +1,7 @@
 // Tray player: the small window Rust opens on a right-click of the tray icon
 // while a song is loaded (src-tauri/src/music.rs `open_tray_player`). It is
 // created on that click and destroyed when it loses focus, so its frame loop
-// and the wave meter only run while it is on screen.
+// only runs while it is on screen.
 
 // Its own copy of the design tokens: importing league.css here made Vite move it
 // into a chunk shared with the main window, loaded after polish.css (old look came back).
@@ -10,16 +10,14 @@ import "./tray.css";
 import { api, events, musicCover, type MusicNow } from "./api";
 import { icon } from "./icons";
 import { t } from "./i18n";
-import { compensate, coverTint, drawBars } from "./wave";
+import { coverTint, peaksFor } from "./wave";
 
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 
 let now: MusicNow | null = null;
-let levels: number[] = new Array(48).fill(0);
-const shown: number[] = new Array(48).fill(0);
-let lastWave = 0;
 let tint = "10 132 255";
-const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent-rgb").trim() || "10 132 255";
+/** Song whose bars are drawn (one fixed shape per song). */
+let barsFor = "";
 
 const clockText = (seconds: number): string => {
   const total = Math.max(0, Math.floor(seconds || 0));
@@ -79,10 +77,15 @@ function paint(): void {
     cover.src = src;
     $(".tp-glow").style.backgroundImage = `url('${src}')`;
   }
+  if (barsFor !== now.id) {
+    barsFor = now.id;
+    const bars = peaksFor(now.id).map((peak) => `<i style="height:${Math.round(peak * 100)}%"></i>`).join("");
+    document.querySelectorAll<HTMLElement>(".tp-bars").forEach((row) => (row.innerHTML = bars));
+  }
   $(".tp-text strong").textContent = now.title;
   $(".tp-text strong").title = now.title;
   $(".tp-text span").textContent = now.artist;
-  label($('[data-tray="toggle"]'), now.playing ? "pause" : "play", now.playing ? t("music.pause") : t("music.play"), 20);
+  label($('[data-tray="toggle"]'), now.playing ? "pause" : "play", now.playing ? t("music.pause") : t("music.play"), 18);
   label($('[data-tray="mute"]'), now.volume === 0 ? "volume-x" : "volume", now.volume === 0 ? t("music.unmute") : t("music.mute"), 15);
   // Not while the slider is being dragged (the player answers each step).
   if (!dragging) showVolume(now.volume);
@@ -102,14 +105,12 @@ function frame(): void {
   const length = now?.duration ?? 0;
   $("[data-time]").textContent = clockText(value);
   $("[data-length]").textContent = clockText(length);
-  $(".tp-bar i").style.width = `${length ? Math.min(100, (value / length) * 100) : 0}%`;
-  if (performance.now() - lastWave > 400) levels = levels.map((level) => level * 0.9);
-  drawBars($<HTMLCanvasElement>(".tp-wave"), shown, levels, tint, accent);
+  document.body.style.setProperty("--progress", `${length ? Math.min(100, (value / length) * 100) : 0}%`);
   requestAnimationFrame(frame);
 }
 
-label($('[data-tray="previous"]'), "skip-back", t("music.previous"), 18);
-label($('[data-tray="next"]'), "skip-forward", t("music.next"), 18);
+label($('[data-tray="previous"]'), "skip-back", t("music.previous"), 16);
+label($('[data-tray="next"]'), "skip-forward", t("music.next"), 16);
 label($('[data-tray="open"]'), "maximize", t("music.openApp"), 14);
 label($('[data-tray="quit"]'), "x", t("music.quitApp"), 14);
 
@@ -130,13 +131,8 @@ void events.onMusicNow((next) => {
   now = next;
   paint();
 });
-void events.onMusicWave((next) => {
-  levels = compensate(next, now?.volume ?? 100);
-  lastWave = performance.now();
-});
 void api.musicNow().then((next) => {
   now = next;
   paint();
   requestAnimationFrame(frame);
 });
-void api.musicWave(true);

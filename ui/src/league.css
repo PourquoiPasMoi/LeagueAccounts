@@ -80,13 +80,11 @@ code { border-radius: 5px; }
 
 /* ------------------------------------------------------------------ window */
 
-.backdrop { background: radial-gradient(1100px 620px at 78% -12%, rgb(var(--accent-rgb) / .1), transparent 62%), linear-gradient(180deg, var(--bg-2), var(--bg)); transition: background .6s var(--ease); }
-.orb { opacity: .1; filter: blur(110px); }
-.orb-b { opacity: .07; }
+.backdrop { background: var(--bg); transition: background .6s var(--ease); } /* flat: no accent glow or orbs (5.21) */
 
 .titlebar { grid-template-columns: 1fr auto 1fr; padding-left: 16px; background: rgb(var(--bg-rgb) / .62); backdrop-filter: blur(26px) saturate(170%); border-bottom: 1px solid var(--line); }
 .brand { gap: 9px; }
-.brand-icon { width: 22px; height: 22px; border-radius: 6px; filter: none; }
+.brand-icon { width: 22px; height: 22px; border-radius: 0; filter: none; }
 .brand-name { font-family: var(--font-display); font-size: 13px; font-weight: 600; letter-spacing: -.005em; color: var(--text-2); }
 
 /* Segmented control with a sliding thumb. */
@@ -111,7 +109,7 @@ code { border-radius: 5px; }
 
 /* ------------------------------------------------------------------ layout */
 
-.shell { grid-template-columns: 244px minmax(0, 1fr); }
+.shell { grid-template-columns: minmax(0, 1fr); } /* no sidebar since 5.21: add in the dock, rank filter in the toolbar, total value in the header */
 .sidebar { gap: 20px; padding: 16px 12px 14px; background: rgb(255 255 255 / .022); backdrop-filter: none; border-right: 1px solid var(--line); scrollbar-gutter: stable; }
 .sidebar > * { flex-shrink: 0; }
 .side-title { margin: 0 10px 6px; font-family: var(--font-text); font-size: 11.5px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text-3); }
@@ -350,7 +348,7 @@ code { border-radius: 5px; }
 /* ------------------------------------------------------------------ responsive */
 
 @media (max-width: 1180px) {
-  .shell { grid-template-columns: 212px minmax(0, 1fr); }
+  .shell { grid-template-columns: minmax(0, 1fr); }
   .main { padding-left: 24px; padding-right: 24px; }
   .toolbar { margin-inline: -24px; padding-inline: 24px; }
   .select-label { display: none; }
@@ -369,7 +367,7 @@ code { border-radius: 5px; }
   .main { scroll-behavior: auto; }
 }
 @media (max-width: 800px) {
-  .shell { grid-template-columns: 64px minmax(0, 1fr); }
+  .shell { grid-template-columns: minmax(0, 1fr); }
   .sidebar { padding: 14px 8px 12px; gap: 16px; }
   .sidebar .side-title, .sidebar .dist-name, .sidebar .dist-bar, .sidebar [data-i18n]:not(.side-title), .sidebar kbd { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .sidebar .btn-block { padding: 0; justify-content: center; }
@@ -393,3 +391,7 @@ code { border-radius: 5px; }
 /* Card: LP decay countdown under the LP bar (Diamond and above). */
 .rank-decay { display: inline-flex; align-items: center; gap: 5px; margin-top: 7px; font-size: 11.5px; color: var(--text-2); }
 .rank-decay.is-soon { color: var(--loss); }
+
+/* Total skin value, in the header next to "Next rank update" (5.21). */
+.value-pill .value-pill-icon { display: grid; place-items: center; width: 16px; height: 16px; margin-right: 6px; color: var(--accent); }
+.value-pill .side-value-amount { font: 600 12px/1 var(--font-text); letter-spacing: 0; }

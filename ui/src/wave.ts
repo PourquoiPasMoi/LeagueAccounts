@@ -80,3 +80,16 @@ export function coverTint(image: HTMLImageElement): string | null {
     return null;
   }
 }
+
+const BARS = 56;
+
+/** A fixed wave shape per song (seeded by its id), like a waveform preview (music card, tray player). */
+export function peaksFor(id: string): number[] {
+  let seed = 0;
+  for (const char of id) seed = (seed * 31 + char.charCodeAt(0)) >>> 0;
+  const phase = (seed % 1000) / 160;
+  return Array.from({ length: BARS }, (_, at) => {
+    const wave = 0.42 + 0.24 * Math.sin(at * 0.55 + phase) + 0.16 * Math.sin(at * 0.17 + phase * 2.1) + 0.1 * Math.cos(at * 0.91 + phase);
+    return Math.max(0.12, Math.min(1, wave));
+  });
+}

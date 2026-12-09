@@ -261,7 +261,7 @@ static NOW: Mutex<Option<NowPlaying>> = Mutex::new(None);
 /// taking the focus; that same click must not open it again).
 static TRAY_CLOSED: AtomicU64 = AtomicU64::new(0);
 pub const TRAY_PLAYER: &str = "tray-player";
-const TRAY_SIZE: (f64, f64) = (340.0, 244.0);
+const TRAY_SIZE: (f64, f64) = (344.0, 230.0);
 
 fn now_ms() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |time| time.as_millis() as u64)

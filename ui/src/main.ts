@@ -2,6 +2,7 @@ import "./styles.css";
 import "./features.css";
 import "./login.css";
 import "./league.css";
+import "./blobedge.css";
 import "./client-controls.css";
 import "./glow.css";
 import "./profile.css";
@@ -22,6 +23,8 @@ import "./patchnotes.css";
 import "./teamview.css";
 // Final layer of the design: must stay the last stylesheet.
 import "./polish.css";
+import "./dock.css";
+import "./loader.css";
 import { openRecordings } from "./recordings";
 import { openPatchNotes } from "./patchnotes";
 import { askBackupPassphrase, autoAcceptSection, remotePage, sendRemoteTexts, watchRemoteNote, companionNav, companionPages, guideDue, openGuide, openOverview, sendNotifyTexts, wireCompanionSettings } from "./companion";
@@ -196,24 +199,32 @@ function connectionChip(account: AccountView): string {
 }
 
 /** LP decay countdown (Diamond and above): Riot's number when the client gave
- *  one, else the full bank minus the days since the last ranked game of the queue. */
+ *  one, else the full bank minus the days since the last ranked game of the queue.
+ *  The chip names the queue that decays first; the tooltip lists every queue with its rank. */
 function decayChip(account: AccountView): string {
   const decays = state.decay.get(keyId(keyOf(account)));
   if (!decays?.length) return "";
   const day = 86_400_000;
   const since = (time: number) => Math.floor((Date.now() - time) / day);
   const left = (decay: DecayInfo) => Math.max(0, decay.days != null ? decay.days - since(decay.at) : decay.bank - since(decay.lastGame));
-  const queueName = (queue: string) => t(queue === "RANKED_FLEX_SR" ? "card.decayFlex" : "card.decaySolo");
+  const flex = (decay: DecayInfo) => decay.queue === "RANKED_FLEX_SR";
+  const rank = (decay: DecayInfo) => localizeRank(`${decay.tier} ${decay.division} ${decay.lp} LP`.replace(/\s+/g, " "));
+  const queueName = (decay: DecayInfo) => `${t(flex(decay) ? "card.decayFlex" : "card.decaySolo")} (${rank(decay)})`;
   const date = (time: number) => new Date(time).toLocaleDateString(localeTag());
-  const detail = decays
+  const sorted = [...decays].sort((x, y) => left(x) - left(y));
+  const detail = sorted
     .map((decay) =>
-      decay.days != null
-        ? t("card.decayTitle", { queue: queueName(decay.queue), days: String(left(decay)), date: date(decay.at) })
-        : t("card.decayEstimate", { queue: queueName(decay.queue), days: String(left(decay)), date: date(decay.lastGame), bank: String(decay.bank) }),
+      left(decay) <= 0
+        ? t("card.decayNow", { queue: queueName(decay) })
+        : decay.days != null
+          ? t("card.decayTitle", { queue: queueName(decay), days: String(left(decay)), date: date(decay.at) })
+          : t("card.decayEstimate", { queue: queueName(decay), days: String(left(decay)), date: date(decay.lastGame), bank: String(decay.bank) }),
     )
     .join("\n");
-  const soonest = Math.min(...decays.map(left));
-  const label = soonest <= 0 ? t("card.decaying") : t("card.decay", { days: String(soonest) });
+  const first = sorted[0];
+  const soonest = left(first);
+  const short = t(flex(first) ? "card.decayShortFlex" : "card.decayShortSolo");
+  const label = soonest <= 0 ? t("card.decaying", { queue: short }) : t("card.decay", { queue: short, days: String(soonest) });
   return `<span class="rank-decay${soonest <= 3 ? " is-soon" : ""}" data-tooltip="${esc(detail)}">${icon("clock", 11)}${esc(label)}</span>`;
 }
 
@@ -238,7 +249,7 @@ function valueChip(account: AccountView): string {
   return `<span class="chip chip-value" data-tooltip="${esc(detail)}">${icon("gem", 11)}${esc(formatEuro(rp))}</span>`;
 }
 
-/** Sidebar total of every synced account's skins. */
+/** Header pill: total of every synced account's skins. */
 function renderTotalValue(): void {
   const box = $<HTMLButtonElement>("#total-value");
   const present = state.accounts.filter((account) => state.values.has(keyId(keyOf(account))));
@@ -430,22 +441,13 @@ function renderDistribution(): void {
     const tier = normalizeTier(rankOf(account, state.mode).tier);
     counts.set(tier, (counts.get(tier) ?? 0) + 1);
   });
-  const tiers = TIER_ORDER.filter((tier) => counts.get(tier) || (tier !== "Error" && tier !== "Unranked"));
-  const max = Math.max(1, ...counts.values());
-  const root = $("#distribution");
-  root.innerHTML = tiers
-    .map((tier) => {
-      const count = counts.get(tier) ?? 0;
-      const colors = palette(tier);
-      const active = state.tierFilter === tier;
-      return `<button class="dist-row${active ? " active" : ""}${count ? "" : " zero"}" data-tier="${tier}" aria-pressed="${active}" style="--tier:${colors.base};--w:${count / max}" ${count ? "" : "disabled"}>
-        <span class="dist-emblem">${emblem(tier, 20, state.mode)}</span>
-        <span class="dist-name">${tierName(tier)}</span>
-        <span class="dist-bar"><span></span></span>
-        <span class="dist-count">${count}</span>
-      </button>`;
-    })
-    .join("");
+  const tiers = TIER_ORDER.filter((tier) => counts.get(tier));
+  if (state.tierFilter && !counts.get(state.tierFilter)) state.tierFilter = null;
+  const select = $<HTMLSelectElement>("#tier-filter");
+  select.innerHTML =
+    `<option value="all">${esc(t("toolbar.all"))}</option>` +
+    tiers.map((tier) => `<option value="${tier}">${esc(`${tierName(tier)} (${counts.get(tier)})`)}</option>`).join("");
+  select.value = state.tierFilter ?? "all";
 }
 
 function renderControls(): void {
@@ -2029,10 +2031,9 @@ function wire(): void {
     });
   });
 
-  $("#distribution").addEventListener("click", (event) => {
-    const row = (event.target as HTMLElement).closest<HTMLElement>("[data-tier]");
-    if (!row) return;
-    state.tierFilter = state.tierFilter === row.dataset.tier ? null : (row.dataset.tier ?? null);
+  $<HTMLSelectElement>("#tier-filter").addEventListener("change", (event) => {
+    const value = (event.target as HTMLSelectElement).value;
+    state.tierFilter = value === "all" ? null : value;
     render();
   });
 
