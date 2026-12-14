@@ -152,6 +152,105 @@ pub fn highlight_parts(meta: &RecordingMeta) -> Vec<(f64, f64)> {
     joined
 }
 
+/// How much of the game is kept around each moment in "key moments only" (seconds).
+#[derive(Clone, Copy, Debug)]
+pub struct MomentCut {
+    pub lead: f64,
+    pub tail: f64,
+    pub multi_lead: f64,
+}
+
+/// The parts a "key moments only" recording keeps: everything the player took
+/// part in (kills, multikills, deaths, assists, aces, objectives with the
+/// player, bookmarks). Close parts join.
+pub fn moment_parts(meta: &RecordingMeta, cut: MomentCut) -> Vec<(f64, f64)> {
+    let end_of = |time: f64| if meta.duration > 0.0 { time.min(meta.duration) } else { time };
+    let mut parts: Vec<(f64, f64)> = meta
+        .moments
+        .iter()
+        .filter_map(|moment| {
+            let (lead, tail) = match moment.kind.as_str() {
+                "multikill" => (cut.multi_lead, cut.tail),
+                "kill" | "firstBlood" | "ace" | "death" | "assist" => (cut.lead, cut.tail),
+                "dragon" | "baron" | "herald" | "grubs" | "tower" | "inhibitor" if moment.mine && moment.ally != Some(false) => (cut.lead, cut.tail),
+                "bookmark" => {
+                    // "60+10": seconds before and after the key press.
+                    let mut numbers = moment.detail.split('+').map(|value| value.trim().parse::<f64>().ok());
+                    match (numbers.next().flatten(), numbers.next().flatten()) {
+                        (Some(before), Some(after)) => (before, after),
+                        _ => (cut.lead, cut.tail),
+                    }
+                }
+                _ => return None,
+            };
+            Some(((moment.time - lead).max(0.0), end_of(moment.time + tail)))
+        })
+        .filter(|(start, end)| end > start)
+        .collect();
+    parts.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut joined: Vec<(f64, f64)> = Vec::new();
+    for (start, end) in parts {
+        match joined.last_mut() {
+            Some(last) if start <= last.1 + 2.0 => last.1 = last.1.max(end),
+            _ => joined.push((start, end)),
+        }
+    }
+    joined
+}
+
+/// "Key moments only": replace a finished game recording with only its key
+/// moments (stream copy, every sound track kept). The full file stays when
+/// nothing would be kept, when the cut fails, or when it is locked. Returns
+/// the number of parts kept.
+pub fn keep_moments(file: &Path, cut: MomentCut) -> Result<usize, &'static str> {
+    let original = library::read_meta(file).ok_or("recording_missing")?;
+    if original.kind != "game" || original.locked || !original.segments.is_empty() {
+        return Err("not_needed");
+    }
+    let parts = moment_parts(&original, cut);
+    if parts.is_empty() {
+        return Err("no_moments");
+    }
+    let kept: f64 = parts.iter().map(|(start, end)| end - start).sum();
+    if original.duration > 0.0 && kept >= original.duration * 0.9 {
+        return Err("not_needed");
+    }
+    let temporary = file.with_extension("moments.part");
+    let _ = std::fs::remove_file(&temporary);
+    let landed = clip::cut(file, &temporary, &parts, false, &clip::AudioPlan::All).map_err(|_| "clip_failed")?;
+    let duration = clip::duration(&temporary);
+    if landed.is_empty() || duration <= 0.0 {
+        let _ = std::fs::remove_file(&temporary);
+        return Err("clip_failed");
+    }
+    let place = |time: f64| landed.iter().find(|part| time >= part.source_start && time <= part.source_end).map(|part| part.clip_start + time - part.source_start);
+    let meta = RecordingMeta {
+        duration,
+        game_start: original.game_start.or_else(|| library::game_zero(&original)),
+        segments: landed
+            .iter()
+            .map(|part| library::Segment { start: part.clip_start, end: part.clip_start + (part.source_end - part.source_start), from: part.source_start })
+            .collect(),
+        moments: original.moments.iter().filter_map(|moment| Some(moments::Moment { time: place(moment.time)?, ..moment.clone() })).collect(),
+        notes: original.notes.iter().filter_map(|note| Some(library::Note { time: place(note.time)?, text: note.text.clone() })).collect(),
+        champ_select: 0.0,
+        post_game: 0.0,
+        ..original
+    };
+    // The full game's sound files and levels no longer match: made again.
+    for source in library::SOURCES {
+        let _ = std::fs::remove_file(library::track_file(file, source));
+    }
+    let _ = std::fs::remove_file(library::waves_file(file));
+    if std::fs::remove_file(file).is_err() {
+        let _ = std::fs::remove_file(&temporary);
+        return Err("clip_failed");
+    }
+    std::fs::rename(&temporary, file).map_err(|_| "clip_failed")?;
+    let _ = library::write_meta(file, &meta);
+    Ok(landed.len())
+}
+
 /// Save a highlight reel of a game recording as a clip (Fast: no re-encode).
 pub fn save_highlights(root: &Path, relative: &str) -> Result<Entry, &'static str> {
     let file = library::resolve(root, relative).ok_or("recording_missing")?;
@@ -162,7 +261,7 @@ pub fn save_highlights(root: &Path, relative: &str) -> Result<Entry, &'static st
     }
     let base = if meta.title.is_empty() { file.file_stem().map(|stem| stem.to_string_lossy().into_owned()).unwrap_or_default() } else { meta.title.clone() };
     let name = format!("{base} highlights");
-    let mut entry = save_clip(root, relative, &parts, ClipMode::Fast, Some(&name), None, &HashMap::new())?;
+    let mut entry = save_clip(root, relative, &parts, ClipMode::Fast, Some(&name), None, &HashMap::new(), None)?;
     if let Some(saved) = library::resolve(root, &entry.path) {
         let mut clip_meta = library::read_meta(&saved).unwrap_or_default();
         clip_meta.highlights = true;
@@ -387,9 +486,20 @@ pub fn rename_recording(root: &Path, relative: &str, name: &str) -> Result<Strin
 }
 
 /// `sounds`: the audio sources to keep in the clip (`None` = all of them);
-/// `gains`: their levels (the player's volume per source).
+/// `gains`: their levels (the player's volume per source); `crop`: only that
+/// part of the picture (re-encoded, also in Fast mode).
 #[allow(clippy::too_many_arguments)]
-pub fn save_clip(root: &Path, relative: &str, parts: &[(f64, f64)], mode: ClipMode, name: Option<&str>, sounds: Option<&[String]>, gains: &HashMap<String, f32>) -> Result<Entry, &'static str> {
+pub fn save_clip(
+    root: &Path,
+    relative: &str,
+    parts: &[(f64, f64)],
+    mode: ClipMode,
+    name: Option<&str>,
+    sounds: Option<&[String]>,
+    gains: &HashMap<String, f32>,
+    crop: Option<clip::Crop>,
+) -> Result<Entry, &'static str> {
+    let crop = crop.filter(|crop| !crop.is_whole());
     let source = library::resolve(root, relative).ok_or("recording_missing")?;
     let mut parts: Vec<(f64, f64)> = parts.iter().copied().filter(|(start, end)| start.is_finite() && end.is_finite() && *end > *start + 0.5).map(|(start, end)| (start.max(0.0), end)).collect();
     parts.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -422,23 +532,41 @@ pub fn save_clip(root: &Path, relative: &str, parts: &[(f64, f64)], mode: ClipMo
             Some(label) => vec![label.to_owned()],
         },
         clip::AudioPlan::Mix(numbers) => numbers.iter().filter_map(|(number, _)| original.audio_tracks.get(*number).cloned()).collect(),
+        clip::AudioPlan::All => original.audio_tracks.clone(),
     };
     startup().map_err(|_| "recorder_media")?;
-    let cut = match mode {
-        ClipMode::Fast => clip::cut(&source, &target, &joined, false, &plan),
-        ClipMode::Exact => clip::cut(&source, &target, &joined, true, &plan),
-        ClipMode::Discord => clip::cut_for_size(&source, &target, &joined, DISCORD_BYTES, &plan),
+    let cut = match (mode, crop) {
+        (ClipMode::Discord, crop) => clip::cut_for_size_cropped(&source, &target, &joined, DISCORD_BYTES, crop, &plan),
+        (_, Some(crop)) => clip::cut_cropped(&source, &target, &joined, crop, &plan),
+        (ClipMode::Fast, None) => clip::cut(&source, &target, &joined, false, &plan),
+        (ClipMode::Exact, None) => clip::cut(&source, &target, &joined, true, &plan),
     };
     let duration = if cut.is_ok() { clip::duration(&target) } else { 0.0 };
     shutdown();
     let landed = cut.map_err(|_| "clip_failed")?;
     let clip_start = landed.first().map_or(first, |part| part.source_start);
     let total = landed.last().map_or(0.0, |part| part.clip_start + (part.source_end - part.source_start));
+    // Several parts, or parts of a recording that already has some: where
+    // each piece was in the full recording (game time, HUD, stats).
+    let segments: Vec<library::Segment> = if landed.len() > 1 || !original.segments.is_empty() {
+        landed
+            .iter()
+            .flat_map(|part| {
+                library::full_pieces(&original, part.source_start, part.source_end)
+                    .into_iter()
+                    .map(move |(start, end, from)| library::Segment { start: part.clip_start + start - part.source_start, end: part.clip_start + end - part.source_start, from })
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let game_start = if segments.is_empty() { original.game_start.map(|offset| offset - clip_start) } else { original.game_start.or_else(|| library::game_zero(&original)) };
     let meta = RecordingMeta {
         kind: "clip".into(),
         account: account.clone(),
         duration: if duration > 0.0 { duration } else { total },
-        game_start: original.game_start.map(|offset| offset - clip_start),
+        game_start,
+        segments,
         moments: original
             .moments
             .iter()
@@ -466,7 +594,7 @@ pub fn save_clip(root: &Path, relative: &str, parts: &[(f64, f64)], mode: ClipMo
         audio_tracks: Vec::new(),
         started_at: std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |time| time.as_millis() as u64),
         // Fast keeps the source's picture; Exact and Discord write H.264.
-        codec: if mode == ClipMode::Fast { original.codec.clone() } else { "h264".into() },
+        codec: if mode == ClipMode::Fast && crop.is_none() { original.codec.clone() } else { "h264".into() },
         champ_select: 0.0,
         post_game: 0.0,
         locked: false,

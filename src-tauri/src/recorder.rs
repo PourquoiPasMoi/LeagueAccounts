@@ -57,6 +57,13 @@ pub struct RecorderPrefs {
     pub post_game: bool,
     /// Make a highlight reel clip after every recorded game.
     pub auto_highlights: bool,
+    /// What a game recording keeps: "full" (the whole game) or "moments"
+    /// (only the parts around the player's key moments, cut when the game ends).
+    pub keep: String,
+    /// Key moments only: seconds kept before a moment, after it, and before a multikill.
+    pub moment_lead: u32,
+    pub moment_tail: u32,
+    pub moment_multi_lead: u32,
     /// Team view: teammates' recordings of the same game side by side.
     pub team_view: bool,
     /// Kept replays can be opened in League (Watch replay buttons).
@@ -137,6 +144,10 @@ impl Default for RecorderPrefs {
             cursor: true,
             post_game: true,
             auto_highlights: false,
+            keep: "full".into(),
+            moment_lead: 8,
+            moment_tail: 4,
+            moment_multi_lead: 12,
             team_view: false,
             replay_watch: true,
             codec: "h264".into(),
@@ -211,6 +222,12 @@ impl RecorderPrefs {
         if self.rate != "constant" {
             self.rate = "variable".into();
         }
+        if self.keep != "moments" {
+            self.keep = "full".into();
+        }
+        self.moment_lead = self.moment_lead.clamp(1, 120);
+        self.moment_tail = self.moment_tail.clamp(1, 120);
+        self.moment_multi_lead = self.moment_multi_lead.clamp(1, 120);
         self.modes = complete_modes(std::mem::take(&mut self.modes));
         self.height = self.height.min(4320);
         self.fps = self.fps.clamp(10, 120);
@@ -466,16 +483,28 @@ fn finish(app: &AppHandle, active: Active) -> bool {
         let root = prefs.root();
         let app = app.clone();
         let highlights = prefs.auto_highlights;
+        let moments = (prefs.keep == "moments").then(|| leagueaccounts::recorder::MomentCut {
+            lead: f64::from(prefs.moment_lead),
+            tail: f64::from(prefs.moment_tail),
+            multi_lead: f64::from(prefs.moment_multi_lead),
+        });
         thread::spawn(move || {
-            let _ = leagueaccounts::recorder::sound_tracks(&root, &path);
-            let _ = leagueaccounts::recorder::waves(&root, &path);
-            if highlights {
+            // The highlight reel comes from the full game, before "key moments
+            // only" cuts the rest away.
+            if highlights || moments.is_some() {
                 let _ = leagueaccounts::recorder::startup();
-                if leagueaccounts::recorder::save_highlights(&root, &path).is_ok() {
+                if highlights && leagueaccounts::recorder::save_highlights(&root, &path).is_ok() {
                     let _ = app.emit("recordings-changed", ());
+                }
+                if let (Some(cut), Some(file)) = (moments, library::resolve(&root, &path)) {
+                    if leagueaccounts::recorder::keep_moments(&file, cut).is_ok() {
+                        let _ = app.emit("recordings-changed", ());
+                    }
                 }
                 leagueaccounts::recorder::shutdown();
             }
+            let _ = leagueaccounts::recorder::sound_tracks(&root, &path);
+            let _ = leagueaccounts::recorder::waves(&root, &path);
             let Some(file) = library::resolve(&root, &path) else { return };
             let meta = library::read_meta(&file).unwrap_or_default();
             if meta.kind != "game" {
@@ -1796,6 +1825,8 @@ pub async fn open_recordings_folder(path: Option<String>, folder: Option<String>
 /// `mode`: "fast" (stream copy), "exact" (re-encoded) or "discord" (re-encoded under 9.5 MB).
 /// `sounds`: the audio sources to keep ("game", "pc", "mic", "discord"); absent = all.
 /// `gains`: level per source (1.0 = as recorded, up to 3.0); absent = as recorded.
+/// `crop`: [x, y, width, height] of the picture to keep, as fractions; absent = all.
+#[allow(clippy::too_many_arguments)]
 pub async fn save_clip(
     app: AppHandle,
     path: String,
@@ -1804,8 +1835,12 @@ pub async fn save_clip(
     name: Option<String>,
     sounds: Option<Vec<String>>,
     gains: Option<std::collections::HashMap<String, f32>>,
+    crop: Option<[f64; 4]>,
 ) -> CommandResult<Entry> {
     use leagueaccounts::recorder::ClipMode;
+    let crop = crop
+        .filter(|crop| crop.iter().all(|value| value.is_finite()))
+        .map(|[x, y, width, height]| leagueaccounts::recorder::clip::Crop { x, y, width, height });
     let mode = match mode.as_str() {
         "exact" => ClipMode::Exact,
         "discord" => ClipMode::Discord,
@@ -1814,7 +1849,7 @@ pub async fn save_clip(
     let parts: Vec<(f64, f64)> = parts.iter().map(|part| (part[0], part[1])).collect();
     let root = prefs().root();
     let gains = gains.unwrap_or_default();
-    let result = tauri::async_runtime::spawn_blocking(move || leagueaccounts::recorder::save_clip(&root, &path, &parts, mode, name.as_deref(), sounds.as_deref(), &gains))
+    let result = tauri::async_runtime::spawn_blocking(move || leagueaccounts::recorder::save_clip(&root, &path, &parts, mode, name.as_deref(), sounds.as_deref(), &gains, crop))
         .await
         .map_err(|_| fail("operation_failed"))?;
     match result {

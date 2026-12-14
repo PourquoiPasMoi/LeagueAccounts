@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::{mpsc, Arc, OnceLock};
 use std::time::{Duration, Instant};
-use windows::core::{Result, GUID, HSTRING};
+use windows::core::{Interface, Result, GUID, HSTRING};
 use windows::Win32::Foundation::E_FAIL;
 use windows::Win32::Media::MediaFoundation::*;
 use windows::Win32::System::Com::StructuredStorage::{PROPVARIANT, PROPVARIANT_0, PROPVARIANT_0_0, PROPVARIANT_0_0_0};
@@ -61,6 +61,8 @@ pub enum AudioPlan {
     Track(usize),
     /// These tracks mixed into one, each at its own level (1.0 = as recorded).
     Mix(Vec<(usize, f32)>),
+    /// Every track kept as its own track, in the same order.
+    All,
 }
 
 /// Where a part landed, in seconds: start and end in the source, start in the clip.
@@ -82,10 +84,50 @@ struct Shrink {
     fps: u32,
 }
 
+/// The part of the picture kept, as fractions of the width and height (0..1).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Crop {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+impl Crop {
+    /// The whole picture: nothing to cut away.
+    pub fn is_whole(self) -> bool {
+        self.x <= 0.001 && self.y <= 0.001 && self.width >= 0.999 && self.height >= 0.999
+    }
+
+    /// An even pixel rectangle inside a `width`×`height` picture.
+    fn pixels(self, width: u32, height: u32) -> Rect {
+        let even = |value: f64| ((value.max(0.0).round() as u32) / 2) * 2;
+        let (full_width, full_height) = (width & !1, height & !1);
+        // Multiples of 16: the encoder pads other sizes with rows of its own.
+        let w = (even(self.width.clamp(0.02, 1.0) * f64::from(width)).min(full_width) & !15).max(16);
+        let h = (even(self.height.clamp(0.02, 1.0) * f64::from(height)).min(full_height) & !15).max(16);
+        let left = even(self.x.clamp(0.0, 1.0) * f64::from(width)).min(full_width - w);
+        let top = even(self.y.clamp(0.0, 1.0) * f64::from(height)).min(full_height - h);
+        Rect { left, top, width: w, height: h, source_width: width, plane: height }
+    }
+}
+
+/// A crop in pixels of the decoded picture. `plane`: rows of the luma plane in
+/// a decoded frame (1088 for 1080p from some decoders).
+#[derive(Clone, Copy, Debug)]
+struct Rect {
+    left: u32,
+    top: u32,
+    width: u32,
+    height: u32,
+    source_width: u32,
+    plane: u32,
+}
+
 #[derive(Clone, Copy, Debug)]
 enum Video {
     Copy,
-    Encode { hardware: bool, shrink: Option<Shrink> },
+    Encode { hardware: bool, shrink: Option<Shrink>, crop: Option<Crop> },
 }
 
 /// AAC 160 kbps normally, 96 kbps for shared clips.
@@ -184,11 +226,22 @@ fn guarded(source: &Path, target: &Path, parts: &[(f64, f64)], video: Video, aud
 /// fast cut starts on the keyframe at or before the chosen start).
 pub fn cut(source: &Path, target: &Path, parts: &[(f64, f64)], exact: bool, audio: &AudioPlan) -> Result<Vec<Part>> {
     let result = if exact {
-        guarded(source, target, parts, Video::Encode { hardware: true, shrink: None }, audio)
-            .or_else(|_| guarded(source, target, parts, Video::Encode { hardware: false, shrink: None }, audio))
+        guarded(source, target, parts, Video::Encode { hardware: true, shrink: None, crop: None }, audio)
+            .or_else(|_| guarded(source, target, parts, Video::Encode { hardware: false, shrink: None, crop: None }, audio))
     } else {
         guarded(source, target, parts, Video::Copy, audio)
     };
+    if result.is_err() {
+        let _ = std::fs::remove_file(target);
+    }
+    result
+}
+
+/// An exact cut showing only the `crop` part of the picture (re-encoded).
+pub fn cut_cropped(source: &Path, target: &Path, parts: &[(f64, f64)], crop: Crop, audio: &AudioPlan) -> Result<Vec<Part>> {
+    let crop = Some(crop);
+    let result = guarded(source, target, parts, Video::Encode { hardware: true, shrink: None, crop }, audio)
+        .or_else(|_| guarded(source, target, parts, Video::Encode { hardware: false, shrink: None, crop }, audio));
     if result.is_err() {
         let _ = std::fs::remove_file(target);
     }
@@ -212,14 +265,19 @@ fn shrink_for(bits_per_second: f64) -> Shrink {
 /// from the clip's length; if the result is still too big it is tried again
 /// with less.
 pub fn cut_for_size(source: &Path, target: &Path, parts: &[(f64, f64)], max_bytes: u64, audio: &AudioPlan) -> Result<Vec<Part>> {
+    cut_for_size_cropped(source, target, parts, max_bytes, None, audio)
+}
+
+/// `cut_for_size` showing only the `crop` part of the picture.
+pub fn cut_for_size_cropped(source: &Path, target: &Path, parts: &[(f64, f64)], max_bytes: u64, crop: Option<Crop>, audio: &AudioPlan) -> Result<Vec<Part>> {
     let length: f64 = parts.iter().map(|(start, end)| (end - start).max(0.0)).sum::<f64>().max(1.0);
     // Room for the MP4 index and the encoder overshooting its target.
     let mut budget = max_bytes as f64 * 8.0 * 0.9 / length;
     let mut last = Err(fail());
     for _ in 0..3 {
         let shrink = Some(shrink_for(budget));
-        last = guarded(source, target, parts, Video::Encode { hardware: true, shrink }, audio)
-            .or_else(|_| guarded(source, target, parts, Video::Encode { hardware: false, shrink }, audio));
+        last = guarded(source, target, parts, Video::Encode { hardware: true, shrink, crop }, audio)
+            .or_else(|_| guarded(source, target, parts, Video::Encode { hardware: false, shrink, crop }, audio));
         match &last {
             Ok(_) if std::fs::metadata(target).is_ok_and(|metadata| metadata.len() <= max_bytes) => return last,
             Ok(_) => {
@@ -472,13 +530,13 @@ unsafe fn pump(reader: &IMFSourceReader, tracks: &mut [Track], mut handle: impl 
 
 /// Set up the video stream: copied as it is, or decoded and encoded again
 /// (smaller for sharing).
-unsafe fn add_video(reader: &IMFSourceReader, writer: &IMFSinkWriter, index: u32, native: &IMFMediaType, video: Video) -> Result<u32> {
+unsafe fn add_video(reader: &IMFSourceReader, writer: &IMFSinkWriter, index: u32, native: &IMFMediaType, video: Video) -> Result<(u32, Option<Rect>)> {
     unsafe {
-        let Video::Encode { shrink, .. } = video else {
+        let Video::Encode { shrink, crop, .. } = video else {
             reader.SetCurrentMediaType(index, None, native)?;
             let stream = writer.AddStream(native)?;
             writer.SetInputMediaType(stream, native, None::<&IMFAttributes>)?;
-            return Ok(stream);
+            return Ok((stream, None));
         };
         let mut size = native.GetUINT64(&MF_MT_FRAME_SIZE)?;
         let mut rate = native.GetUINT64(&MF_MT_FRAME_RATE).unwrap_or(pack(30, 1));
@@ -510,6 +568,23 @@ unsafe fn add_video(reader: &IMFSourceReader, writer: &IMFSinkWriter, index: u32
         } else {
             reader.SetCurrentMediaType(index, None, &decoded)?;
         }
+        // Cropped: the encoder gets frames of the kept part only.
+        let rect = crop.filter(|crop| !crop.is_whole()).map(|crop| {
+            let (width, height) = ((size >> 32) as u32, size as u32);
+            let mut rect = crop.pixels(width, height);
+            let decoded_size = reader.GetCurrentMediaType(index).and_then(|current| current.GetUINT64(&MF_MT_FRAME_SIZE)).unwrap_or(size);
+            rect.source_width = ((decoded_size >> 32) as u32).max(width);
+            rect.plane = (decoded_size as u32).max(height);
+            rect
+        });
+        if let Some(rect) = rect {
+            let (width, height) = ((size >> 32) as u32, size as u32);
+            size = pack(rect.width, rect.height);
+            if shrink.is_none() {
+                let share = f64::from(rect.width * rect.height) / f64::from((width * height).max(1));
+                bitrate = ((f64::from(bitrate) * share * 1.3) as u32).max(2_000_000);
+            }
+        }
         let output = MFCreateMediaType()?;
         output.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video)?;
         output.SetGUID(&MF_MT_SUBTYPE, &MFVideoFormat_H264)?;
@@ -520,7 +595,21 @@ unsafe fn add_video(reader: &IMFSourceReader, writer: &IMFSinkWriter, index: u32
         output.SetUINT64(&MF_MT_PIXEL_ASPECT_RATIO, pack(1, 1))?;
         output.SetUINT32(&MF_MT_MPEG2_PROFILE, eAVEncH264VProfile_High.0 as u32)?;
         let stream = writer.AddStream(&output)?;
-        let input = reader.GetCurrentMediaType(index)?;
+        let input = match rect {
+            Some(rect) => {
+                let input = MFCreateMediaType()?;
+                input.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video)?;
+                input.SetGUID(&MF_MT_SUBTYPE, &MFVideoFormat_NV12)?;
+                input.SetUINT64(&MF_MT_FRAME_SIZE, size)?;
+                input.SetUINT64(&MF_MT_FRAME_RATE, rate)?;
+                input.SetUINT64(&MF_MT_PIXEL_ASPECT_RATIO, pack(1, 1))?;
+                input.SetUINT32(&MF_MT_INTERLACE_MODE, MFVideoInterlace_Progressive.0 as u32)?;
+                input.SetUINT32(&MF_MT_DEFAULT_STRIDE, rect.width)?;
+                input.SetUINT32(&MF_MT_ALL_SAMPLES_INDEPENDENT, 1)?;
+                input
+            }
+            None => reader.GetCurrentMediaType(index)?,
+        };
         if shrink.is_some() {
             // Constant bitrate keeps the size predictable.
             let parameters = attributes(1)?;
@@ -531,7 +620,75 @@ unsafe fn add_video(reader: &IMFSourceReader, writer: &IMFSinkWriter, index: u32
         } else {
             writer.SetInputMediaType(stream, &input, None::<&IMFAttributes>)?;
         }
-        Ok(stream)
+        Ok((stream, rect))
+    }
+}
+
+/// A new frame holding only `rect` of the decoded NV12 `sample` (copied on the CPU).
+unsafe fn crop_sample(sample: &IMFSample, rect: Rect) -> Result<IMFSample> {
+    unsafe {
+        let buffer = if sample.GetBufferCount()? == 1 { sample.GetBufferByIndex(0)? } else { sample.ConvertToContiguousBuffer()? };
+        // A frame on the GPU: its rows are the texture's.
+        let plane = buffer
+            .cast::<IMFDXGIBuffer>()
+            .ok()
+            .and_then(|dxgi| {
+                use windows::Win32::Graphics::Direct3D11::ID3D11Texture2D;
+                let mut raw = std::ptr::null_mut();
+                dxgi.GetResource(&ID3D11Texture2D::IID, &mut raw).ok()?;
+                (!raw.is_null()).then(|| ID3D11Texture2D::from_raw(raw))
+            })
+            .map(|texture| {
+                let mut desc = Default::default();
+                texture.GetDesc(&mut desc);
+                desc.Height
+            })
+            .unwrap_or(rect.plane)
+            .max(rect.top + rect.height);
+        let two_d = buffer.cast::<IMF2DBuffer>().ok();
+        let mut data = std::ptr::null_mut();
+        let pitch: isize = match &two_d {
+            Some(two_d) => {
+                let mut pitch = 0i32;
+                two_d.Lock2D(&mut data, &mut pitch)?;
+                pitch as isize
+            }
+            None => {
+                buffer.Lock(&mut data, None, None)?;
+                rect.source_width as isize
+            }
+        };
+        let length = rect.width * rect.height * 3 / 2;
+        let copied = (|| -> Result<IMFMediaBuffer> {
+            let out = MFCreateMemoryBuffer(length)?;
+            let mut target = std::ptr::null_mut();
+            out.Lock(&mut target, None, None)?;
+            let width = rect.width as usize;
+            for row in 0..rect.height as usize {
+                let from = data.offset((rect.top as usize + row) as isize * pitch + rect.left as isize);
+                std::ptr::copy_nonoverlapping(from, target.add(row * width), width);
+            }
+            let chroma = data.offset(pitch * plane as isize);
+            let chroma_target = target.add(width * rect.height as usize);
+            for row in 0..(rect.height / 2) as usize {
+                let from = chroma.offset((rect.top as usize / 2 + row) as isize * pitch + rect.left as isize);
+                std::ptr::copy_nonoverlapping(from, chroma_target.add(row * width), width);
+            }
+            out.Unlock()?;
+            out.SetCurrentLength(length)?;
+            Ok(out)
+        })();
+        match &two_d {
+            Some(two_d) => two_d.Unlock2D()?,
+            None => buffer.Unlock()?,
+        }
+        let next = MFCreateSample()?;
+        next.AddBuffer(&copied?)?;
+        next.SetSampleTime(sample.GetSampleTime()?)?;
+        if let Ok(duration) = sample.GetSampleDuration() {
+            next.SetSampleDuration(duration)?;
+        }
+        Ok(next)
     }
 }
 
@@ -575,7 +732,7 @@ fn transcode(source: &Path, target: &Path, parts: &[(f64, f64)], video: Video, a
         let (video_index, video_native) = video_stream.ok_or_else(fail)?;
         let mut tracks = Vec::new();
         reader.SetStreamSelection(video_index, true)?;
-        let stream = add_video(&reader, &writer, video_index, &video_native, video)?;
+        let (stream, rect) = add_video(&reader, &writer, video_index, &video_native, video)?;
         tracks.push(Track { reader: video_index, writer: Some(stream), role: Role::Video, done: false });
 
         let mut mix_stream = None;
@@ -584,6 +741,23 @@ fn transcode(source: &Path, target: &Path, parts: &[(f64, f64)], video: Video, a
             AudioPlan::None => {}
             AudioPlan::Track(number) => {
                 if let Some((index, native)) = audio_streams.get(*number) {
+                    reader.SetStreamSelection(*index, true)?;
+                    let stream = if matches!(video, Video::Copy) {
+                        reader.SetCurrentMediaType(*index, None, native)?;
+                        let stream = writer.AddStream(native)?;
+                        writer.SetInputMediaType(stream, native, None::<&IMFAttributes>)?;
+                        stream
+                    } else {
+                        reader.SetCurrentMediaType(*index, None, &pcm_type()?)?;
+                        let stream = writer.AddStream(&aac_type(audio_bytes)?)?;
+                        writer.SetInputMediaType(stream, &reader.GetCurrentMediaType(*index)?, None::<&IMFAttributes>)?;
+                        stream
+                    };
+                    tracks.push(Track { reader: *index, writer: Some(stream), role: Role::Audio, done: false });
+                }
+            }
+            AudioPlan::All => {
+                for (index, native) in &audio_streams {
                     reader.SetStreamSelection(*index, true)?;
                     let stream = if matches!(video, Video::Copy) {
                         reader.SetCurrentMediaType(*index, None, native)?;
@@ -646,6 +820,14 @@ fn transcode(source: &Path, target: &Path, parts: &[(f64, f64)], video: Video, a
                 length = length.max(relative + sample.GetSampleDuration().unwrap_or(0));
                 match track.role {
                     Role::Video | Role::Audio => {
+                        let cropped;
+                        let sample = match rect {
+                            Some(rect) if matches!(track.role, Role::Video) => {
+                                cropped = crop_sample(sample, rect)?;
+                                &cropped
+                            }
+                            _ => sample,
+                        };
                         sample.SetSampleTime(offset + relative)?;
                         writer.WriteSample(track.writer.ok_or_else(fail)?, sample)?;
                     }

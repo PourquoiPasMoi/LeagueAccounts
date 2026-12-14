@@ -1136,6 +1136,18 @@ async function openSettings(): Promise<void> {
             ${toggle("recBookmarkSound", recorder.bookmarkSound, t("settings.recBookmarkSound"), t("settings.recBookmarkSoundHint"))}
           </div>
           <div class="settings-group">
+            <h4 class="settings-group-title">${esc(t("settings.groupKeep"))}</h4>
+            <div class="rec-option">
+              <span class="toggle-text"><strong>${esc(t("settings.recKeep"))}</strong><span>${esc(t("settings.recKeepHint"))}</span></span>
+              ${segmented("keep", recorder.keep, [["full", t("settings.recKeepFull")], ["moments", t("settings.recKeepMoments")]])}
+            </div>
+            <div class="rec-custom rec-bookmark-times" data-rec-moments ${recorder.keep === "moments" ? "" : "hidden"}>
+              <label class="field inline"><span>${esc(t("settings.recMomentLead"))}</span><span class="interval-input"><input name="recMomentLead" type="number" min="1" max="120" step="1" value="${recorder.momentLead}"/><span>s</span></span></label>
+              <label class="field inline"><span>${esc(t("settings.recMomentTail"))}</span><span class="interval-input"><input name="recMomentTail" type="number" min="1" max="120" step="1" value="${recorder.momentTail}"/><span>s</span></span></label>
+              <label class="field inline"><span>${esc(t("settings.recMomentMulti"))}</span><span class="interval-input"><input name="recMomentMulti" type="number" min="1" max="120" step="1" value="${recorder.momentMultiLead}"/><span>s</span></span></label>
+            </div>
+          </div>
+          <div class="settings-group">
             <h4 class="settings-group-title">${esc(t("settings.groupStorage"))}</h4>
             <div class="rec-folder">
               <span class="toggle-text"><strong>${esc(t("settings.recFolder"))}</strong><span data-rec-folder>${esc(recorder.root)}</span></span>
@@ -1450,6 +1462,8 @@ async function openSettings(): Promise<void> {
         if (option) {
           option.parentElement?.querySelectorAll<HTMLElement>("[data-rec-option]").forEach((button) => button.setAttribute("aria-pressed", String(button === option)));
           root.querySelector<HTMLElement>("[data-rec-custom]")!.hidden = recorderChoice(root, "preset") !== "custom";
+          const moments = root.querySelector<HTMLElement>("[data-rec-moments]");
+          if (moments) moments.hidden = recorderChoice(root, "keep") !== "moments";
         }
         if ((event.target as HTMLElement).closest("[data-rec-browse]")) {
           void (async () => {
@@ -1531,6 +1545,10 @@ async function openSettings(): Promise<void> {
         bookmarkBefore: Math.min(600, Math.max(1, Math.round(Number($<HTMLInputElement>('[name="recBookmarkBefore"]', root).value) || 60))),
         bookmarkAfter: Math.min(300, Math.max(0, Math.round(Number($<HTMLInputElement>('[name="recBookmarkAfter"]', root).value) || 0))),
         bookmarkSound: checked("recBookmarkSound"),
+        keep: recorderChoice(root, "keep") === "moments" ? "moments" : "full",
+        momentLead: Math.min(120, Math.max(1, Math.round(Number($<HTMLInputElement>('[name="recMomentLead"]', root).value) || 8))),
+        momentTail: Math.min(120, Math.max(1, Math.round(Number($<HTMLInputElement>('[name="recMomentTail"]', root).value) || 4))),
+        momentMultiLead: Math.min(120, Math.max(1, Math.round(Number($<HTMLInputElement>('[name="recMomentMulti"]', root).value) || 12))),
         modes: $<HTMLInputElement>('[name="recModeOrder"]', root)
           .value.split(",")
           .filter(Boolean)

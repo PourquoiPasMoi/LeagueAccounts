@@ -822,3 +822,36 @@
 /* Locked recordings: a lock instead of the delete button. */
 .rec-row-lock { position: absolute; right: 8px; bottom: 8px; display: grid; place-items: center; width: 24px; height: 24px; color: var(--text-3); border-radius: var(--r-sm); background: var(--fill-1); }
 [data-rec="lock"].is-locked { color: var(--text); }
+
+/* Clip save dialog: crop picker (versions of the picture, one file each). */
+.modal.rec-clip-modal { width: min(980px, calc(100vw - 48px)); }
+.rec-crop { display: grid; grid-template-columns: minmax(0, 1fr) 176px; gap: 16px; margin-bottom: 14px; }
+.rec-crop-stage { position: relative; overflow: hidden; border-radius: var(--r); background: var(--s1); border: 1px solid var(--line); max-height: 52vh; margin: 0 auto; width: 100%; }
+.rec-crop-stage canvas { display: block; width: 100%; height: 100%; }
+.rec-crop-frame { position: absolute; border: 2px solid var(--accent); border-radius: var(--r-sm); box-shadow: 0 0 0 9999px rgb(0 0 0 / .58); cursor: grab; touch-action: none; transition: left .22s var(--ease), top .22s var(--ease), width .22s var(--ease), height .22s var(--ease); }
+.rec-crop-frame.is-dragging { cursor: grabbing; transition: none; }
+.rec-crop-grid { position: absolute; inset: 0; pointer-events: none; background:
+  linear-gradient(to right, transparent calc(33.33% - .5px), rgb(255 255 255 / .22) calc(33.33% - .5px), rgb(255 255 255 / .22) calc(33.33% + .5px), transparent calc(33.33% + .5px), transparent calc(66.66% - .5px), rgb(255 255 255 / .22) calc(66.66% - .5px), rgb(255 255 255 / .22) calc(66.66% + .5px), transparent calc(66.66% + .5px)),
+  linear-gradient(to bottom, transparent calc(33.33% - .5px), rgb(255 255 255 / .22) calc(33.33% - .5px), rgb(255 255 255 / .22) calc(33.33% + .5px), transparent calc(33.33% + .5px), transparent calc(66.66% - .5px), rgb(255 255 255 / .22) calc(66.66% - .5px), rgb(255 255 255 / .22) calc(66.66% + .5px), transparent calc(66.66% + .5px)); opacity: 0; transition: opacity .2s var(--ease); }
+.rec-crop-frame:hover .rec-crop-grid, .rec-crop-frame.is-dragging .rec-crop-grid { opacity: 1; }
+.rec-crop-handle { position: absolute; right: -6px; bottom: -6px; width: 12px; height: 12px; border-radius: var(--r-sm); background: var(--accent); cursor: nwse-resize; }
+.rec-crop-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.rec-crop-title { font-size: 12px; color: var(--text-2); }
+.rec-crop-presets { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.rec-crop-preset { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 78px; padding: 10px 6px; border-radius: var(--r); border: 1px solid var(--line); background: var(--fill-1); color: var(--text-2); font: inherit; font-size: 12px; cursor: pointer; transition: border-color .18s var(--ease), background .18s var(--ease), color .18s var(--ease), transform .18s var(--spring); }
+.rec-crop-preset:hover { background: var(--fill-2); color: var(--text); }
+.rec-crop-preset:active { transform: scale(.96); }
+.rec-crop-preset[aria-pressed="true"] { color: var(--text); border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.rec-crop-preset.is-active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--fill-1)); }
+.rec-crop-shape { display: block; height: 26px; aspect-ratio: var(--shape, 1.78); max-width: 46px; border: 1.5px solid currentColor; border-radius: var(--r-sm); }
+.rec-crop-side .hint { margin: 0; font-size: 12px; }
+@media (max-width: 760px) { .rec-crop { grid-template-columns: 1fr; } .rec-crop-presets { grid-template-columns: repeat(5, 1fr); } }
+
+/* "Key moments only" games: kept parts on the timeline + previous/next part. */
+.rec-segments-layer { position: absolute; inset: 0; pointer-events: none; }
+.rec-segment { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--line-3); background: color-mix(in srgb, var(--fill-2) 60%, transparent); transition: background .2s var(--ease); }
+.rec-segment:first-child { border-left: 0; }
+.rec-segment.is-current { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.rec-segnav { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.rec-segnav span { min-width: 44px; text-align: center; }
+.rec-library-tag-moments { color: var(--accent); }

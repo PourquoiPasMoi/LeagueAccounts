@@ -13,7 +13,7 @@ const CAM = 0.62; // camera height above the ground
 const NEAR = 0.35;
 const FAR = 3.4;
 const SPEED = 0.35; // time scale against the original (slower sea)
-const OPACITY = 0.1; // whole layer: faint behind the see-through cards
+const OPACITY = 0.18; // whole layer: behind the see-through cards (was 0.1)
 const FRAME_MS = 33;
 
 type Instance = {

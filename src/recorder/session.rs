@@ -179,6 +179,7 @@ impl Details<'_> {
             posts: Vec::new(),
             notes: Vec::new(),
             locked: false,
+            segments: Vec::new(),
         }
     }
 }

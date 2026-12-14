@@ -857,8 +857,9 @@ export const api = {
   /** `mode`: "fast" (stream copy), "exact" (re-encoded), "discord" (re-encoded under 9.5 MB). */
   /** `sounds`: the sources to keep ("game", "pc", "mic", "discord"); undefined = all. */
   /** `gains`: level per source (1 = as recorded, up to 3). */
-  saveClip: (path: string, parts: [number, number][], mode: "fast" | "exact" | "discord", name: string, sounds?: string[], gains?: Record<string, number>) =>
-    call<Recording>("save_clip", { path, parts, mode, name, sounds: sounds ?? null, gains: gains ?? null }),
+  /** `crop`: [x, y, width, height] of the picture to keep, as fractions; undefined = all. */
+  saveClip: (path: string, parts: [number, number][], mode: "fast" | "exact" | "discord", name: string, sounds?: string[], gains?: Record<string, number>, crop?: [number, number, number, number]) =>
+    call<Recording>("save_clip", { path, parts, mode, name, sounds: sounds ?? null, gains: gains ?? null, crop: crop ?? null }),
   /** Each sound source of a recording as its own file (split the first time). */
   /** End-of-game details saved with a game recording; read from the League client first when `fetch`. */
   matchDetails: (gameId: number, championId: number, kills: number, deaths: number, assists: number) =>
@@ -1133,6 +1134,12 @@ export interface RecorderPrefs {
   bookmarkAfter: number;
   /** The Windows sound when a bookmark is taken. */
   bookmarkSound: boolean;
+  /** "moments": after a game only the key moments are kept (one entry, several parts). */
+  keep: "full" | "moments";
+  /** Seconds kept before and after each moment, and before a multikill. */
+  momentLead: number;
+  momentTail: number;
+  momentMultiLead: number;
   /** Noise gate of each microphone by Windows endpoint id (saved at once by the microphone window). */
   micGates: Record<string, GateSettings>;
 }
@@ -1303,6 +1310,14 @@ export interface RecordingMeta {
   notes?: RecordingNote[];
   /** Locked: cannot be deleted. */
   locked?: boolean;
+  /** "Key moments only" games: the kept parts (file seconds, `from` = seconds in the full recording). */
+  segments?: RecordingSegment[];
+}
+
+export interface RecordingSegment {
+  start: number;
+  end: number;
+  from: number;
 }
 
 /** A note written at a moment of a recording. */

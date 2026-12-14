@@ -1,7 +1,8 @@
 // Recordings page: full games and clips per account, a player whose timeline
 // shows the key moments (click one to jump there), and a start/end range that
 // is saved as a clip in the account's Clips folder.
-import { ApiError, api, events, gameImage, type ConvertStatus, type Waves, type Moment, type RecorderStatus, type Recording, type RecordingsView } from "./api";
+import { cropMarkup, wireCrop, type CropChoice } from "./cropframe";
+import { ApiError, api, events, gameImage, type ConvertStatus, type Waves, type Moment, type RecorderStatus, type Recording, type RecordingMeta, type RecordingsView } from "./api";
 import { errorText, localeTag, t, type MessageKey } from "./i18n";
 import { $, esc, fragment, leave, modal, toast } from "./dom";
 import { icon } from "./icons";
@@ -286,10 +287,44 @@ const MOMENT_KEYS: Record<string, MessageKey> = {
   note: "moment.note",
 };
 
+/** A time of this file in the full recording's time ("Key moments only" games keep parts of it). */
+function fullTime(meta: RecordingMeta | null | undefined, time: number): number {
+  const segments = meta?.segments ?? [];
+  if (!segments.length) return time;
+  const segment = segments.find((part) => time >= part.start - 0.01 && time <= part.end + 0.01) ?? [...segments].reverse().find((part) => part.start <= time) ?? segments[0];
+  return segment.from + (time - segment.start);
+}
+
+/** The file time of a time of the full recording; a cut-out time goes to the next kept part. */
+function fileTime(meta: RecordingMeta | null | undefined, time: number): number {
+  const segments = meta?.segments ?? [];
+  if (!segments.length) return time;
+  for (const part of segments) {
+    const length = part.end - part.start;
+    if (time < part.from) return part.start;
+    if (time <= part.from + length) return part.start + (time - part.from);
+  }
+  return segments[segments.length - 1].end;
+}
+
+/** Full-recording seconds at game time 0 (measured while recording, else from a moment). */
+function gameZero(meta: RecordingMeta | null | undefined): number | null {
+  if (!meta) return null;
+  if (meta.gameStart != null) return meta.gameStart;
+  const moment = meta.moments.find((entry) => Number.isFinite(entry.gameTime));
+  return moment ? fullTime(meta, moment.time) - moment.gameTime : null;
+}
+
+/** The game clock at a time of this file. */
+function gameClock(meta: RecordingMeta | null | undefined, time: number): number | null {
+  const zero = gameZero(meta);
+  return zero == null ? null : fullTime(meta, time) - zero;
+}
+
 /** The recording's moments with the player's notes among them, by time. */
 function marksOf(entry: Recording | null): Mark[] {
-  const offset = entry?.meta?.gameStart ?? 0;
-  const notes: Mark[] = (entry?.meta?.notes ?? []).map((note, index) => ({ kind: "note", time: note.time, gameTime: Math.max(0, note.time - offset), detail: note.text, ally: null, mine: true, note: index }));
+  const meta = entry?.meta;
+  const notes: Mark[] = (meta?.notes ?? []).map((note, index) => ({ kind: "note", time: note.time, gameTime: Math.max(0, gameClock(meta, note.time) ?? note.time), detail: note.text, ally: null, mine: true, note: index }));
   return [...cleanMoments(entry?.meta?.moments ?? []), ...notes].sort((a, b) => a.time - b.time);
 }
 
@@ -593,7 +628,7 @@ export async function openRecordings(focus?: string): Promise<void> {
     const tag =
       entry.kind === "clip"
         ? `<span class="rec-clip-tag">${icon("scissors", 11)}${esc(t("rec.clip"))}</span>${meta?.highlights ? `<span class="rec-discord-tag">${esc(t("rec.highlights"))}</span>` : ""}${isDiscord(entry) ? `<span class="rec-discord-tag">${esc(t("rec.discord"))}</span>` : ""}${meta?.queue ? `<span class="rec-mode-tag">${esc(meta.queue)}</span>` : ""}${postedTag(entry)}`
-        : `<span class="rec-mode-tag">${esc(modeOf(entry))}</span>${meta?.notes?.length ? `<span class="rec-discord-tag">${esc(t("rec.noteCount", { count: meta.notes.length }))}</span>` : ""}${bookmarksOf(entry).length ? `<span class="rec-discord-tag">${esc(t("rec.bookmarkCount", { count: bookmarksOf(entry).length }))}</span>` : ""}`;
+        : `<span class="rec-mode-tag">${esc(modeOf(entry))}</span>${meta?.segments?.length ? `<span class="rec-discord-tag">${esc(t("rec.momentsOnly"))} · ${meta.segments.length}</span>` : ""}${meta?.notes?.length ? `<span class="rec-discord-tag">${esc(t("rec.noteCount", { count: meta.notes.length }))}</span>` : ""}${bookmarksOf(entry).length ? `<span class="rec-discord-tag">${esc(t("rec.bookmarkCount", { count: bookmarksOf(entry).length }))}</span>` : ""}`;
     const outcome = meta?.result === "Win" ? " is-win" : meta?.result === "Loss" ? " is-loss" : "";
     return `
       <div class="rec-row is-${entry.kind}${outcome}${selected?.path === entry.path ? " is-selected" : ""}${picked.has(entry.path) ? " is-picked" : ""}" role="button" tabindex="0" data-rec-path="${esc(entry.path)}"${selecting ? ` aria-pressed="${picked.has(entry.path)}"` : ""}>
@@ -829,6 +864,7 @@ export async function openRecordings(focus?: string): Promise<void> {
       </div>
       <div class="rec-timeline">
         <div class="rec-track" data-rec-track>
+          <div class="rec-segments-layer">${(meta?.segments ?? []).map((_, index) => `<div class="rec-segment" data-rec-segment="${index}"></div>`).join("")}</div>
           <div class="rec-parts-layer"></div>
           <div class="rec-range" hidden></div>
           <div class="rec-progress"></div>
@@ -843,6 +879,7 @@ export async function openRecordings(focus?: string): Promise<void> {
       <div class="rec-controls">
         <button class="icon-btn rec-play" data-rec="play" aria-label="${esc(t("rec.play"))}"><span class="rec-play-glyph"></span></button>
         <span class="rec-time"><b data-rec-now>0:00</b> / <span data-rec-total>${clock(meta?.duration ?? 0)}</span></span>
+        ${meta?.segments?.length ? `<div class="rec-segnav"><button class="icon-btn" data-rec="seg-prev" aria-label="${esc(t("rec.segPrev"))}" data-tooltip="${esc(t("rec.segPrev"))}">${icon("skip-back", 14)}</button><span data-rec-seg>1 / ${meta.segments.length}</span><button class="icon-btn" data-rec="seg-next" aria-label="${esc(t("rec.segNext"))}" data-tooltip="${esc(t("rec.segNext"))}">${icon("skip-forward", 14)}</button></div>` : ""}
         <button class="btn btn-ghost rec-speed" data-rec="speed" data-tooltip="${esc(t("rec.speedHint"))}">${esc(speedLabel())}</button>
         <span class="rec-spacer"></span>
         <button class="icon-btn" data-rec="keys" aria-pressed="${keysShown}" data-tooltip="${esc(t("rec.shortcuts"))}" aria-label="${esc(t("rec.shortcuts"))}">${icon("keyboard", 15)}</button>
@@ -915,12 +952,8 @@ export async function openRecordings(focus?: string): Promise<void> {
 
   // ------------------------------------------------------------ Tab scoreboard
 
-  /** Video seconds at game time 0 (measured while recording, else from a moment). */
-  const gameOffset = () => {
-    const meta = selected?.meta;
-    const moment = meta?.moments.find((entry) => Number.isFinite(entry.gameTime));
-    return meta?.gameStart ?? (moment ? moment.time - moment.gameTime : 0);
-  };
+  /** The game clock at the playhead (0 when the game start is not known). */
+  const gameNow = () => gameClock(selected?.meta, video?.currentTime ?? 0) ?? video?.currentTime ?? 0;
 
   /**
    * Draw (or remove) the broadcast overlay on the picture itself (not the black
@@ -931,7 +964,7 @@ export async function openRecordings(focus?: string): Promise<void> {
     const screen = player.querySelector<HTMLElement>(".rec-screen");
     let layer = screen?.querySelector<HTMLElement>(".hud-layer") ?? null;
     const wanted = (tabShown || hudPinned) && screen && video && selected?.kind === "game";
-    const hud = wanted ? broadcastHud(gameDetails, liveLog, video!.currentTime - gameOffset(), selected!.meta?.riotId ?? "") : null;
+    const hud = wanted ? broadcastHud(gameDetails, liveLog, gameNow(), selected!.meta?.riotId ?? "") : null;
     if (!wanted || !screen || !video) {
       layer?.remove();
       hudShown = { banner: "", timers: "", panel: "" };
@@ -992,10 +1025,9 @@ export async function openRecordings(focus?: string): Promise<void> {
   gamePanel.addEventListener("gi-seek", (event) => {
     const gameSeconds = Number((event as CustomEvent<number>).detail);
     const meta = selected?.meta;
-    const moment = meta?.moments.find((entry) => Number.isFinite(entry.gameTime));
-    const offset = meta?.gameStart ?? (moment ? moment.time - moment.gameTime : null);
-    if (!video || offset == null || !Number.isFinite(gameSeconds)) return;
-    seek(gameSeconds + offset - LEAD);
+    const zero = gameZero(meta);
+    if (!video || zero == null || !Number.isFinite(gameSeconds)) return;
+    seek(fileTime(meta, gameSeconds + zero - LEAD));
     scroller.scrollTo({ top: 0, behavior: "smooth" });
     if (video.paused) void video.play().catch(() => undefined);
   });
@@ -1277,6 +1309,20 @@ export async function openRecordings(focus?: string): Promise<void> {
       if (moment.time <= video!.currentTime + 0.5) current = index;
     });
     side.querySelectorAll<HTMLElement>(".rec-side-row").forEach((row) => row.classList.toggle("is-current", Number(row.dataset.recMoment) === current));
+    // "Key moments only": each kept part as a band, the current one lit.
+    const segments = selected?.meta?.segments ?? [];
+    if (segments.length) {
+      const at = currentSegment();
+      track.querySelectorAll<HTMLElement>("[data-rec-segment]").forEach((band) => {
+        const part = segments[Number(band.dataset.recSegment)];
+        if (!part) return;
+        band.style.left = percent(part.start);
+        band.style.width = `calc(${percent(part.end)} - ${percent(part.start)})`;
+        band.classList.toggle("is-current", Number(band.dataset.recSegment) === at);
+      });
+      const label = player.querySelector<HTMLElement>("[data-rec-seg]");
+      if (label) label.textContent = `${at + 1} / ${segments.length}`;
+    }
     const layer = $(".rec-parts-layer", track);
     layer.innerHTML = parts.map((part) => `<div class="rec-part" style="left:${percent(part.start)};width:calc(${percent(part.end)} - ${percent(part.start)})"></div>`).join("");
     const list = $("[data-rec-parts]", player);
@@ -1592,6 +1638,28 @@ export async function openRecordings(focus?: string): Promise<void> {
     updateTimeline();
   };
 
+  /** The kept part ("Key moments only") under the playhead. */
+  const currentSegment = () => {
+    const segments = selected?.meta?.segments ?? [];
+    const now = video?.currentTime ?? 0;
+    let index = 0;
+    segments.forEach((part, at) => {
+      if (part.start <= now + 0.05) index = at;
+    });
+    return index;
+  };
+  const stepSegment = (step: number) => {
+    const segments = selected?.meta?.segments ?? [];
+    if (!segments.length || !video) return;
+    const now = video.currentTime;
+    const at = currentSegment();
+    // Back from inside a part (after 1.5 s) goes to its start first.
+    const target = step < 0 && now - segments[at].start > 1.5 ? at : Math.min(segments.length - 1, Math.max(0, at + step));
+    seek(segments[target].start + 0.01);
+    flash(`${target + 1} / ${segments.length}`);
+    if (video.paused) void video.play().catch(() => undefined);
+  };
+
   const render = () => {
     renderHead();
     renderNav();
@@ -1786,13 +1854,11 @@ export async function openRecordings(focus?: string): Promise<void> {
     box.querySelector('[data-rec-hover="time"]')!.textContent = clock(time);
     // The game's own clock at that moment, when the recording knows where the game starts.
     const meta = selected?.meta;
-    const known = meta?.moments.find((entry) => Number.isFinite(entry.gameTime));
-    const start = meta?.gameStart ?? (known ? known.time - known.gameTime : null);
+    const game = gameClock(meta, time);
     const end = meta?.moments.find((entry) => entry.kind === "gameEnd")?.time;
     const row = box.querySelector<HTMLElement>('[data-rec-hover="game-row"]')!;
-    row.hidden = start == null;
-    if (start != null) {
-      const game = time - start;
+    row.hidden = game == null;
+    if (game != null) {
       box.querySelector('[data-rec-hover="game"]')!.textContent = game < 0 ? t("rec.hoverBefore") : end != null && time > end + 1 ? t("rec.hoverAfter") : clock(game);
     }
     box.hidden = false;
@@ -1941,16 +2007,22 @@ export async function openRecordings(focus?: string): Promise<void> {
     const soundLabel = (sound: string) => (sound === "all" ? t("rec.sound") : `${t(`rec.audio.${sound}` as MessageKey)} ${level(sound)}%`);
     // The player's volume per source goes into the clip.
     const gains = sources.length ? Object.fromEntries(sources.map((sound) => [sound, level(sound) / 100])) : undefined;
+    let versions: () => CropChoice[] = () => [{ suffix: "" }];
     const answer = await modal({
       title: t("rec.saveClip"),
-      body: `<label class="field"><span>${esc(t("rec.clipName"))}</span>
+      wide: true,
+      className: "rec-clip-modal",
+      body: `${cropMarkup()}<label class="field"><span>${esc(t("rec.clipName"))}</span>
         <input name="clipName" maxlength="120" autocomplete="off" spellcheck="false" value="${esc(suggested)}"/></label>
         ${choices.length ? `<div class="rec-sounds"><span>${esc(t("rec.sound"))}${sources.length ? ` <em>${esc(t("rec.clipLevels"))}</em>` : ""}</span>${choices
           .map((sound) => `<label class="rec-sound"><input type="checkbox" name="clipSound" value="${esc(sound)}"${sound === "all" || level(sound) > 0 ? " checked" : ""}/><span>${esc(soundLabel(sound))}</span></label>`)
           .join("")}</div>` : ""}
         <p class="hint">${esc(t(MODE_HINTS[mode]))}</p>`,
       actions: [{ label: t("common.cancel"), value: "cancel" }, { label: t("rec.saveClip"), value: "save", kind: "primary" }],
-      onOpen: (root) => $<HTMLInputElement>('[name="clipName"]', root).select(),
+      onOpen: (root) => {
+        versions = wireCrop(root, video);
+        $<HTMLInputElement>('[name="clipName"]', root).select();
+      },
       onSubmit: (_value, root) => {
         name = $<HTMLInputElement>('[name="clipName"]', root).value.trim();
         const checked = [...root.querySelectorAll<HTMLInputElement>('[name="clipSound"]:checked')].map((input) => input.value);
@@ -1963,13 +2035,21 @@ export async function openRecordings(focus?: string): Promise<void> {
     saving = true;
     updateTimeline();
     toast("info", t("rec.saving"));
-    try {
-      const clip = await api.saveClip(source.path, chosen.map((part) => [part.start, part.end] as [number, number]), mode, name, sounds, gains);
+    // One file per chosen version (whole picture, 9:16…), one after the other.
+    const made: string[] = [];
+    for (const version of versions()) {
+      try {
+        const base = name || suggested;
+        const clip = await api.saveClip(source.path, chosen.map((part) => [part.start, part.end] as [number, number]), mode, `${base}${version.suffix}`, sounds, gains, version.crop);
+        made.push(clip.name);
+      } catch (error) {
+        toast("error", t("rec.clipFailed"), describe(error), 6000);
+      }
+    }
+    if (made.length) {
       parts = [];
       range = null;
-      toast("success", t("rec.clipSaved"), clip.name);
-    } catch (error) {
-      toast("error", t("rec.clipFailed"), describe(error), 6000);
+      toast("success", made.length > 1 ? t("rec.clipsSaved", { count: made.length }) : t("rec.clipSaved"), made.join("\n"));
     }
     saving = false;
     await reload();
@@ -2082,6 +2162,7 @@ export async function openRecordings(focus?: string): Promise<void> {
       return renderList();
     }
     if (action === "play") return togglePlay();
+    if (action === "seg-prev" || action === "seg-next") return stepSegment(action === "seg-next" ? 1 : -1);
     if (action === "game-info") {
       setGameShown(true);
       renderGame();
@@ -2096,7 +2177,7 @@ export async function openRecordings(focus?: string): Promise<void> {
     if (action === "game-load" && selected) return void loadGame(selected, true);
     if (action === "team" && selected && video) {
       video.pause();
-      const at = Math.max(0, video.currentTime - gameOffset());
+      const at = Math.max(0, gameNow());
       return void import("./teamview").then(({ openTeamView }) => openTeamView(selected!.path, at));
     }
     if (action === "replay" && selected && view.replays[selected.path]) return void watchReplay(view.replays[selected.path], target);

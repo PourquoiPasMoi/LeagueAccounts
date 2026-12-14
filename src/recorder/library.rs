@@ -68,6 +68,47 @@ pub struct RecordingMeta {
     pub notes: Vec<Note>,
     /// Locked by the player: never deleted (by hand, by the disk limit or by "keep for").
     pub locked: bool,
+    /// Only parts of the game were kept ("key moments only", or a clip of several
+    /// parts): where each part is in this file and where it was in the full
+    /// recording. With segments, `game_start` is in the full recording's time.
+    pub segments: Vec<Segment>,
+}
+
+/// One kept part of a recording.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Segment {
+    /// Seconds in this file.
+    pub start: f64,
+    pub end: f64,
+    /// Seconds in the full recording where `start` was.
+    pub from: f64,
+}
+
+/// A time of this file in the full recording's time (the same without segments).
+pub fn full_time(meta: &RecordingMeta, time: f64) -> f64 {
+    meta.segments
+        .iter()
+        .find(|segment| time >= segment.start - 0.01 && time <= segment.end + 0.01)
+        .or_else(|| meta.segments.iter().rev().find(|segment| segment.start <= time))
+        .or(meta.segments.first())
+        .map_or(time, |segment| segment.from + time - segment.start)
+}
+
+/// The part `start..end` of this file as pieces of the full recording:
+/// (start here, end here, start in the full recording).
+pub fn full_pieces(meta: &RecordingMeta, start: f64, end: f64) -> Vec<(f64, f64, f64)> {
+    if meta.segments.is_empty() {
+        return vec![(start, end, start)];
+    }
+    meta.segments
+        .iter()
+        .filter(|segment| segment.end > start && segment.start < end)
+        .map(|segment| {
+            let (from, to) = (start.max(segment.start), end.min(segment.end));
+            (from, to, segment.from + from - segment.start)
+        })
+        .collect()
 }
 
 /// A note the player wrote at a moment of the video.
@@ -196,6 +237,10 @@ pub fn list_team(root: &Path) -> Vec<Entry> {
 /// Video seconds at game time 0: saved by the recorder, else worked out from
 /// the moments (video time minus game time).
 pub fn game_zero(meta: &RecordingMeta) -> Option<f64> {
+    if !meta.segments.is_empty() {
+        // Only parts of the game: no single video time for the game's start.
+        return None;
+    }
     if let Some(start) = meta.game_start.filter(|start| start.is_finite() && *start >= 0.0) {
         return Some(start);
     }

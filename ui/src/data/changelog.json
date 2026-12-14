@@ -1,5 +1,51 @@
 [
  {
+  "version": "5.22.0",
+  "date": "2026-12-14",
+  "items": {
+   "en": [
+    "Save a clip in several cropped versions at once: a frame over the picture you can move and resize, and versions Original, 9:16, 1:1, 4:5 and 16:9, one file each. Works with Discord clips too.",
+    "New in Settings › Recorder: keep only the key moments of a game. After the game, only the parts you took part in are kept (kills, deaths, assists, objectives, bookmarks) as one recording you can step through, using far less disk space. How much is kept before and after a moment can be changed.",
+    "The animated background is a little more visible."
+   ],
+   "tr": [
+    "Bir klibi aynı anda birkaç kırpılmış sürümde kaydet: resmin üzerinde taşınıp boyutlandırılabilen bir çerçeve ve Orijinal, 9:16, 1:1, 4:5, 16:9 sürümleri, her biri ayrı dosya. Discord klipleriyle de çalışır.",
+    "Ayarlar › Kayıt'ta yeni: bir oyunun yalnızca önemli anlarını sakla. Oyundan sonra yalnızca katıldığın bölümler (öldürmeler, ölümler, asistler, hedefler, yer imleri) arasında gezinebileceğin tek bir kayıt olarak saklanır ve çok daha az disk alanı kullanır. Bir anın öncesi ve sonrası ne kadar saklanacağı değiştirilebilir.",
+    "Hareketli arka plan biraz daha görünür."
+   ],
+   "de": [
+    "Einen Clip in mehreren zugeschnittenen Versionen auf einmal speichern: ein Rahmen über dem Bild zum Verschieben und Ändern der Größe, Versionen Original, 9:16, 1:1, 4:5 und 16:9, je eine Datei. Funktioniert auch mit Discord-Clips.",
+    "Neu unter Einstellungen › Aufnahme: nur die Schlüsselmomente eines Spiels behalten. Nach dem Spiel bleiben nur die Teile, an denen du beteiligt warst (Kills, Tode, Assists, Ziele, Lesezeichen), als eine Aufnahme zum Durchspringen, mit viel weniger Speicherplatz. Wie viel vor und nach einem Moment bleibt, lässt sich ändern.",
+    "Der animierte Hintergrund ist etwas besser sichtbar."
+   ],
+   "es": [
+    "Guarda un clip en varias versiones recortadas a la vez: un marco sobre la imagen que puedes mover y redimensionar, y versiones Original, 9:16, 1:1, 4:5 y 16:9, un archivo cada una. También funciona con clips de Discord.",
+    "Nuevo en Ajustes › Grabación: conservar solo los momentos clave de una partida. Tras la partida solo se guardan las partes en las que participaste (asesinatos, muertes, asistencias, objetivos, marcadores) como una sola grabación que puedes recorrer, ocupando mucho menos disco. Se puede cambiar cuánto se guarda antes y después de un momento.",
+    "El fondo animado es un poco más visible."
+   ],
+   "fr": [
+    "Enregistre un clip en plusieurs versions recadrées d'un coup : un cadre sur l'image à déplacer et redimensionner, et les versions Original, 9:16, 1:1, 4:5 et 16:9, un fichier chacune. Marche aussi avec les clips Discord.",
+    "Nouveau dans Paramètres › Enregistrement : ne garder que les moments clés d'une partie. Après la partie, seules les parties où tu as participé (éliminations, morts, assistances, objectifs, signets) sont gardées en un seul enregistrement que tu parcours, avec beaucoup moins d'espace disque. La durée gardée avant et après un moment est réglable.",
+    "Le fond animé est un peu plus visible."
+   ],
+   "pt": [
+    "Salve um clipe em várias versões recortadas de uma vez: uma moldura sobre a imagem que pode ser movida e redimensionada, e versões Original, 9:16, 1:1, 4:5 e 16:9, um arquivo cada. Funciona também com clipes do Discord.",
+    "Novo em Configurações › Gravação: manter só os momentos-chave de uma partida. Depois da partida, ficam só as partes em que você participou (abates, mortes, assistências, objetivos, marcadores) como uma única gravação navegável, usando muito menos disco. Dá para mudar quanto fica antes e depois de um momento.",
+    "O fundo animado está um pouco mais visível."
+   ],
+   "zh": [
+    "一次将剪辑保存为多个裁剪版本：画面上可移动、可调整大小的框，以及原始、9:16、1:1、4:5 和 16:9 版本，每个一个文件。也适用于 Discord 剪辑。",
+    "设置 › 录制 新增：只保留一局游戏的关键时刻。游戏结束后只保留你参与的部分（击杀、阵亡、助攻、目标、书签），合成一个可逐段浏览的录像，占用的磁盘空间少得多。时刻前后保留多久可以调整。",
+    "动态背景更明显了一些。"
+   ],
+   "zhTw": [
+    "一次將剪輯儲存為多個裁切版本：畫面上可移動、可調整大小的框，以及原始、9:16、1:1、4:5 和 16:9 版本，每個一個檔案。也適用於 Discord 剪輯。",
+    "設定 › 錄製 新增：只保留一局遊戲的關鍵時刻。遊戲結束後只保留你參與的部分（擊殺、陣亡、助攻、目標、書籤），合成一個可逐段瀏覽的錄影，佔用的磁碟空間少得多。時刻前後保留多久可以調整。",
+    "動態背景更明顯了一些。"
+   ]
+  }
+ },
+ {
   "version": "5.21.1",
   "date": "2026-12-09",
   "items": {
