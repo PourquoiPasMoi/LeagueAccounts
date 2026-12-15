@@ -51,7 +51,7 @@ export function cropMarkup(): string {
  * Wires the picker inside `root`. Returns a reader of the chosen versions
  * (at least one). `video` gives the still and the picture's shape.
  */
-export function wireCrop(root: HTMLElement, video: HTMLVideoElement | null): () => CropChoice[] {
+export function wireCrop(root: HTMLElement, video: HTMLVideoElement | null, initial = "original"): () => CropChoice[] {
   const stage = root.querySelector<HTMLElement>("[data-crop-stage]")!;
   const frame = root.querySelector<HTMLElement>("[data-crop-frame]")!;
   const canvas = root.querySelector<HTMLCanvasElement>("[data-crop-still]")!;
@@ -68,9 +68,9 @@ export function wireCrop(root: HTMLElement, video: HTMLVideoElement | null): () 
   }
 
   root.querySelectorAll<HTMLElement>("[data-shape]").forEach((shape) => shape.style.setProperty("--shape", String(Number(shape.dataset.shape) || aspect)));
-  const picked = new Set<string>(["original"]);
+  const picked = new Set<string>([initial]);
   const boxes = new Map<string, CropBox>();
-  let active = "original";
+  let active = initial;
   /** The biggest box of this shape, centred. */
   const fullBox = (ratio: number): CropBox => {
     const w = Math.min(1, ratio / aspect);

@@ -817,6 +817,7 @@ export async function openRecordings(focus?: string): Promise<void> {
       ${entry.kind === "game" && highlightCount(entry) ? `<button class="btn btn-ghost" data-rec="highlights" data-tooltip="${esc(t("rec.highlightsHint"))}">${icon("film", 14)}<span>${esc(t("rec.highlights"))}</span></button>` : ""}
       ${entry.kind === "clip" ? `<button class="btn btn-ghost" data-rec="discord-post">${icon("upload", 14)}<span>${esc(t("rec.discordPost"))}</span></button>` : ""}
       ${entry.kind === "clip" && !isDiscord(entry) ? `<button class="btn btn-ghost" data-rec="discord-version" data-tooltip="${esc(t("rec.discordVersionHint"))}">${icon("upload", 14)}<span>${esc(t("rec.discordVersion"))}</span></button>` : ""}
+      <button class="btn btn-ghost" data-rec="crop" data-tooltip="${esc(t("rec.cropHint2"))}">${icon("crop", 14)}<span>${esc(t("rec.cropOpen"))}</span></button>
       <button class="btn btn-ghost" data-rec="reveal">${icon("folder-open", 14)}<span>${esc(t("rec.showFile"))}</span></button>
       <button class="btn btn-ghost${entry.meta?.locked ? " is-locked" : ""}" data-rec="lock" aria-pressed="${entry.meta?.locked ? "true" : "false"}" data-tooltip="${esc(t(entry.meta?.locked ? "rec.lockedHint" : "rec.lockHint"))}">${icon(entry.meta?.locked ? "lock" : "lock-open", 14)}<span>${esc(t(entry.meta?.locked ? "rec.unlock" : "rec.lock"))}</span></button>
       <button class="btn btn-ghost" data-rec="delete-current" ${entry.meta?.locked ? `disabled data-tooltip="${esc(t("rec.lockedHint"))}"` : ""}>${icon("trash", 14)}<span>${esc(t("menu.delete"))}</span></button>`;
@@ -1992,12 +1993,19 @@ export async function openRecordings(focus?: string): Promise<void> {
     await reload();
   };
 
-  const saveClip = async () => {
+  /** `whole`: no range set; the whole recording, opened on the 9:16 version. */
+  const saveClip = async (whole = false) => {
     if (!selected || saving) return;
     const source = selected;
-    const chosen = clipParts();
+    let chosen = clipParts();
+    if (!chosen.length && whole) {
+      const length = source.meta?.duration || duration();
+      if (!length) return;
+      chosen = [{ start: 0, end: length + 1 }];
+    }
     if (!chosen.length) return;
-    const suggested = `${title(source).replace(/ · /g, " ")} ${clock(chosen[0].start).replace(/:/g, "-")}`;
+    const wholeClip = whole && !clipParts().length;
+    const suggested = wholeClip ? title(source).replace(/ · /g, " ") : `${title(source).replace(/ · /g, " ")} ${clock(chosen[0].start).replace(/:/g, "-")}`;
     let name = "";
     // Sources recorded on their own tracks can be left out of the clip.
     const meta = source.meta;
@@ -2020,7 +2028,7 @@ export async function openRecordings(focus?: string): Promise<void> {
         <p class="hint">${esc(t(MODE_HINTS[mode]))}</p>`,
       actions: [{ label: t("common.cancel"), value: "cancel" }, { label: t("rec.saveClip"), value: "save", kind: "primary" }],
       onOpen: (root) => {
-        versions = wireCrop(root, video);
+        versions = wireCrop(root, video, wholeClip ? "9-16" : "original");
         $<HTMLInputElement>('[name="clipName"]', root).select();
       },
       onSubmit: (_value, root) => {
@@ -2139,6 +2147,7 @@ export async function openRecordings(focus?: string): Promise<void> {
       return void api.openRecordingsFolder(null, folder).catch((error) => toast("error", t("toast.openFailed"), describe(error)));
     }
     if (action === "discord-version" && selected) return void makeDiscordVersion(selected);
+    if (action === "crop" && selected) return void saveClip(true);
     if (action === "highlights" && selected) return void makeHighlights(selected);
     if (action === "bookmarks" && selected) return void keepBookmarks(selected);
     if (action === "reveal" && selected) return void api.openRecordingsFolder(selected.path).catch((error) => toast("error", t("toast.openFailed"), describe(error)));

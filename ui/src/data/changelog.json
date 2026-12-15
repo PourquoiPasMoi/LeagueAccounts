@@ -1,5 +1,35 @@
 [
  {
+  "version": "5.22.1",
+  "date": "2026-12-15",
+  "items": {
+   "en": [
+    "New Crop button at the top of every recording: crop the part you set, or the whole video when nothing is set, in one or several versions (9:16, 1:1, 4:5, 16:9)."
+   ],
+   "tr": [
+    "Her kaydın üstünde yeni Kırp düğmesi: ayarladığın kısmı, hiçbir şey ayarlı değilse tüm videoyu bir veya birkaç sürümde (9:16, 1:1, 4:5, 16:9) kırp."
+   ],
+   "de": [
+    "Neue Schaltfläche Zuschneiden oben in jeder Aufnahme: schneidet den gewählten Teil zu, ohne Auswahl das ganze Video, in einer oder mehreren Versionen (9:16, 1:1, 4:5, 16:9)."
+   ],
+   "es": [
+    "Nuevo botón Recortar arriba de cada grabación: recorta la parte marcada, o el vídeo entero si no hay nada marcado, en una o varias versiones (9:16, 1:1, 4:5, 16:9)."
+   ],
+   "fr": [
+    "Nouveau bouton Recadrer en haut de chaque enregistrement : recadre la partie choisie, ou toute la vidéo si rien n'est choisi, en une ou plusieurs versions (9:16, 1:1, 4:5, 16:9)."
+   ],
+   "pt": [
+    "Novo botão Recortar no topo de cada gravação: recorta o trecho marcado, ou o vídeo inteiro se nada estiver marcado, em uma ou várias versões (9:16, 1:1, 4:5, 16:9)."
+   ],
+   "zh": [
+    "每个录像顶部新增“裁剪”按钮：裁剪所选部分，未选择时裁剪整个视频，可一次保存一个或多个版本（9:16、1:1、4:5、16:9）。"
+   ],
+   "zhTw": [
+    "每個錄影頂部新增「裁切」按鈕：裁切所選部分，未選擇時裁切整個影片，可一次儲存一個或多個版本（9:16、1:1、4:5、16:9）。"
+   ]
+  }
+ },
+ {
   "version": "5.22.0",
   "date": "2026-12-14",
   "items": {
