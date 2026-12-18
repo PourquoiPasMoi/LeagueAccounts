@@ -1,5 +1,35 @@
 [
  {
+  "version": "5.26.2",
+  "date": "2026-12-19",
+  "items": {
+   "en": [
+    "Music overlay: the opacity slider is redesigned: a bold framed bar that fills up, a thin handle and a rolling percentage."
+   ],
+   "tr": [
+    "Müzik katmanı: opaklık kaydırıcısı yeniden tasarlandı: dolan kalın çerçeveli bir çubuk, ince bir tutamaç ve kayan yüzde."
+   ],
+   "de": [
+    "Musik-Overlay: neuer Deckkraft-Regler: ein kräftiger, gerahmter Balken, der sich füllt, ein schmaler Griff und eine rollende Prozentzahl."
+   ],
+   "es": [
+    "Superposición de música: nuevo diseño del control de opacidad: una barra gruesa con marco que se llena, un tirador fino y un porcentaje que rueda."
+   ],
+   "fr": [
+    "Superposition musique : nouveau curseur d'opacité : une barre épaisse encadrée qui se remplit, une poignée fine et un pourcentage qui défile."
+   ],
+   "pt": [
+    "Sobreposição de música: novo controle de opacidade: uma barra grossa com moldura que se enche, uma alça fina e uma porcentagem que rola."
+   ],
+   "zh": [
+    "音乐浮窗：重新设计的不透明度滑块：带边框的粗条逐渐填满，细手柄，百分比滚动显示。"
+   ],
+   "zhTw": [
+    "音樂浮窗：重新設計的不透明度滑桿：帶邊框的粗條逐漸填滿，細把手，百分比滾動顯示。"
+   ]
+  }
+ },
+ {
   "version": "5.26.1",
   "date": "2026-12-19",
   "items": {

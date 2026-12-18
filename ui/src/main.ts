@@ -1275,7 +1275,7 @@ async function openSettings(): Promise<void> {
                 .map((design) => `<option value="${design}" ${musicOverlay().design === design ? "selected" : ""}>${esc(t(`overlay.design.${design}`))}</option>`)
                 .join("")}</select></div></label>
             <label class="field inline ov-opacity"><span>${esc(t("settings.overlayOpacity"))}</span>
-              <span class="ov-opacity-input"><input type="range" class="lc-slider" name="overlayOpacity" min="20" max="100" step="5" value="${musicOverlay().opacity}" style="--p:${(musicOverlay().opacity - 20) / 80}"/><output>${musicOverlay().opacity} %</output></span></label>
+              <span class="ov-opacity-input"><span class="lc-volume"><input type="range" class="lc-slider" name="overlayOpacity" min="20" max="100" step="5" value="${musicOverlay().opacity}" style="--p:${(musicOverlay().opacity - 20) / 80}"/></span><output></output></span></label>
             <div class="ov-settings-actions">
               <button type="button" class="btn" data-ov-move>${esc(t("settings.overlayMove"))}</button>
               <button type="button" class="btn btn-ghost" data-ov-reset>${esc(t("settings.overlayReset"))}</button>
@@ -1479,7 +1479,7 @@ async function openSettings(): Promise<void> {
         overlayBox.querySelectorAll<HTMLButtonElement>("[data-ov-move], [data-ov-reset]").forEach((button) => (button.disabled = !saved.enabled || !musicOn()));
         const output = overlayBox.querySelector("output");
         const range = overlayBox.querySelector<HTMLInputElement>('[name="overlayOpacity"]');
-        if (output && range) output.textContent = `${range.value} %`;
+        if (output && range) rollTo(output, `${range.value} %`);
         if (range) range.style.setProperty("--p", String((Number(range.value) - Number(range.min)) / (Number(range.max) - Number(range.min))));
       };
       const saveOverlay = async (change: Partial<ReturnType<typeof musicOverlay>>) => {
