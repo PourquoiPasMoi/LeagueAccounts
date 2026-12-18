@@ -465,7 +465,7 @@ let lastWave = 0;
 let frameLoop = 0;
 
 function wantWave(): boolean {
-  return pageOpen && windowVisible && document.visibilityState === "visible" && playing;
+  return pageOpen && windowVisible && document.visibilityState === "visible" && playing && !!document.querySelector(".music-wave");
 }
 
 function syncWave(): void {
@@ -651,40 +651,96 @@ function renderMain(): void {
   main.scrollTop = scroll;
 }
 
+/** Songs coming after the current one: the rest of the list, or what shuffle has not played yet. */
+const QUEUE_SHOWN = 60;
+function upNext(): number[] {
+  if (index < 0) return [];
+  if (shuffle) return [...bag].filter((position) => position !== index).sort((left, right) => left - right);
+  const after = queue.map((_, position) => position).slice(index + 1);
+  return repeat === "all" ? [...after, ...queue.map((_, position) => position).slice(0, index)] : after;
+}
+
+let nowShown = "";
+
 function renderNow(): void {
   const now = overlay?.querySelector<HTMLElement>(".music-now");
   if (!now) return;
   const track = current();
+  now.classList.toggle("is-idle", !track);
   if (!track) {
+    nowShown = "";
     now.innerHTML = `
-      <div class="music-art-box is-empty">${icon("music", 40)}</div>
-      <div class="music-meta"><strong>${esc(t("music.nothing"))}</strong><span>${esc(t("music.nothingHint"))}</span></div>`;
+      <div class="music-idle">
+        <span class="music-cover">${icon("music", 26)}</span>
+        <div class="music-meta"><strong>${esc(t("music.nothing"))}</strong><span>${esc(t("music.nothingHint"))}</span></div>
+      </div>`;
+    requestAnimationFrame(placeFrame);
     return;
   }
+  const fresh = nowShown !== track.id;
+  nowShown = track.id;
+  const scroll = now.querySelector<HTMLElement>(".music-queue-list")?.scrollTop ?? 0;
+  const bars = peaksFor(track.id)
+    .map((peak, bar) => `<i style="height:${Math.round(peak * 100)}%;--n:${bar}"></i>`)
+    .join("");
+  const source = playlistById(queueSource)?.name ?? "";
+  const coming = upNext();
   now.innerHTML = `
-    <div class="music-glow" style="background-image:url('${esc(musicCover(track.id, "hi"))}')" aria-hidden="true"></div>
-    <div class="music-art-box">
-      <img class="music-art" src="${esc(musicCover(track.id, "hi"))}" alt=""${"__TAURI_INTERNALS__" in window ? ' crossorigin="anonymous"' : ""} decoding="async"/>
+    <div class="music-player${fresh ? " is-fresh" : ""}">
+      ${videoShown ? `<div class="music-art-box"></div>` : ""}
+      <div class="music-now-top">
+        <span class="music-cover"><img class="music-art" src="${esc(musicCover(track.id, "hi"))}" alt=""${"__TAURI_INTERNALS__" in window ? ' crossorigin="anonymous"' : ""} decoding="async"/></span>
+        <div class="music-meta">
+          <strong>${esc(track.title)}</strong>
+          <span>${esc(track.artist)}</span>
+          ${source ? `<span class="music-source">${icon("list-music", 12)}<span>${esc(source)}</span></span>` : ""}
+        </div>
+      </div>
+      <div class="music-scrub" role="slider" tabindex="0" aria-label="${esc(t("music.seek"))}" aria-valuemin="0" aria-valuemax="${Math.round(duration)}" aria-valuenow="0">
+        <div class="fab-bars">${bars}</div>
+        <div class="fab-bars is-played">${bars}</div>
+        <span class="fab-head"></span>
+      </div>
+      <div class="music-times"><span data-time>0:00</span><span data-length>0:00</span></div>
+      <div class="music-controls">
+        <button type="button" class="icon-btn music-ctl" data-music="shuffle" aria-pressed="${shuffle}" data-tooltip="${esc(t("music.shuffle"))}" aria-label="${esc(t("music.shuffle"))}">${icon("shuffle", 17)}</button>
+        <button type="button" class="icon-btn music-ctl" data-music="previous" data-tooltip="${esc(t("music.previous"))}" aria-label="${esc(t("music.previous"))}">${icon("skip-back", 19)}</button>
+        <button type="button" class="music-play" data-music="toggle" aria-label="${esc(playing ? t("music.pause") : t("music.play"))}">${icon(playing ? "pause" : "play", 20)}</button>
+        <button type="button" class="icon-btn music-ctl" data-music="next" data-tooltip="${esc(t("music.next"))}" aria-label="${esc(t("music.next"))}">${icon("skip-forward", 19)}</button>
+        <button type="button" class="icon-btn music-ctl" data-music="repeat" aria-pressed="${repeat !== "off"}" data-tooltip="${esc(repeatLabel())}" aria-label="${esc(repeatLabel())}">${icon(repeat === "one" ? "repeat-1" : "repeat", 17)}</button>
+      </div>
+      <div class="music-extra">
+        <button type="button" class="icon-btn music-ctl" data-music="mute" data-tooltip="${esc(muted ? t("music.unmute") : t("music.mute"))}" aria-label="${esc(t("music.mute"))}">${icon(muted || volume === 0 ? "volume-x" : "volume", 16)}</button>
+        <input type="range" class="music-volume" min="0" max="100" step="1" value="${muted ? 0 : volume}" style="--fill:${muted ? 0 : volume}%" aria-label="${esc(t("music.volume"))}"/>
+        <button type="button" class="icon-btn music-ctl music-video-btn" data-music="video" aria-pressed="${videoShown}" data-tooltip="${esc(videoShown ? t("music.hideVideo") : t("music.showVideo"))}" aria-label="${esc(videoShown ? t("music.hideVideo") : t("music.showVideo"))}">${icon("monitor-play", 16)}</button>
+      </div>
     </div>
-    <div class="music-meta"><strong title="${esc(track.title)}">${esc(track.title)}</strong><span>${esc(track.artist)}</span></div>
-    <canvas class="music-wave" aria-hidden="true"></canvas>
-    <div class="music-progress">
-      <span class="music-time" data-time>0:00</span>
-      <input type="range" class="music-seek" min="0" max="1000" step="1" value="0" aria-label="${esc(t("music.seek"))}"/>
-      <span class="music-time" data-length>${clockText(duration)}</span>
-    </div>
-    <div class="music-controls">
-      <button type="button" class="icon-btn music-ctl" data-music="shuffle" aria-pressed="${shuffle}" data-tooltip="${esc(t("music.shuffle"))}" aria-label="${esc(t("music.shuffle"))}">${icon("shuffle", 17)}</button>
-      <button type="button" class="icon-btn music-ctl" data-music="previous" data-tooltip="${esc(t("music.previous"))}" aria-label="${esc(t("music.previous"))}">${icon("skip-back", 19)}</button>
-      <button type="button" class="music-play" data-music="toggle" aria-label="${esc(playing ? t("music.pause") : t("music.play"))}">${icon(playing ? "pause" : "play", 22)}</button>
-      <button type="button" class="icon-btn music-ctl" data-music="next" data-tooltip="${esc(t("music.next"))}" aria-label="${esc(t("music.next"))}">${icon("skip-forward", 19)}</button>
-      <button type="button" class="icon-btn music-ctl" data-music="repeat" aria-pressed="${repeat !== "off"}" data-tooltip="${esc(repeatLabel())}" aria-label="${esc(repeatLabel())}">${icon(repeat === "one" ? "repeat-1" : "repeat", 17)}</button>
-    </div>
-    <div class="music-extra">
-      <button type="button" class="icon-btn" data-music="mute" data-tooltip="${esc(muted ? t("music.unmute") : t("music.mute"))}" aria-label="${esc(muted ? t("music.unmute") : t("music.mute"))}">${icon(muted || volume === 0 ? "volume-x" : "volume", 16)}</button>
-      <input type="range" class="music-volume" min="0" max="100" step="1" value="${muted ? 0 : volume}" style="--fill:${muted ? 0 : volume}%" aria-label="${esc(t("music.volume"))}"/>
-      <button type="button" class="btn btn-ghost music-video-btn" data-music="video" aria-pressed="${videoShown}">${icon("monitor-play", 14)}<span>${esc(videoShown ? t("music.hideVideo") : t("music.showVideo"))}</span></button>
-    </div>`;
+    ${
+      coming.length
+        ? `<section class="music-queue">
+             <header class="music-queue-head">
+               <span>${esc(t("music.upNext"))}</span>
+               ${shuffle ? icon("shuffle", 12) : ""}
+               <span class="music-queue-count">${coming.length}</span>
+             </header>
+             <div class="music-queue-list">
+               ${coming
+                 .slice(0, QUEUE_SHOWN)
+                 .map((position) => {
+                   const next = queue[position];
+                   return `<button type="button" class="music-queue-row" data-queue="${position}">
+                     <img src="${esc(musicCover(next.id, "lo"))}" alt="" loading="lazy" decoding="async"/>
+                     <span class="music-queue-text"><strong>${esc(next.title)}</strong><span>${esc(next.artist)}</span></span>
+                     <span class="music-queue-length">${next.duration ? esc(clockText(next.duration)) : ""}</span>
+                   </button>`;
+                 })
+                 .join("")}
+             </div>
+           </section>`
+        : ""
+    }`;
+  const list = now.querySelector<HTMLElement>(".music-queue-list");
+  if (list && !fresh) list.scrollTop = scroll;
   const art = now.querySelector<HTMLImageElement>(".music-art");
   if (art) {
     const read = () => readTint(art, track.id);
@@ -701,10 +757,12 @@ const repeatLabel = (): string => (repeat === "one" ? t("music.repeatOne") : rep
 function paintProgress(): void {
   const value = nowTime();
   if (overlay) {
-    const seekBar = overlay.querySelector<HTMLInputElement>(".music-seek");
-    if (seekBar && !seekBar.matches(":active")) {
-      seekBar.value = String(duration ? Math.round((value / duration) * 1000) : 0);
-      seekBar.style.setProperty("--fill", `${duration ? (value / duration) * 100 : 0}%`);
+    const scrub = overlay.querySelector<HTMLElement>(".music-scrub");
+    if (scrub) {
+      scrub.style.setProperty("--progress", `${duration ? Math.min(100, (value / duration) * 100) : 0}%`);
+      scrub.setAttribute("aria-valuenow", String(Math.round(value)));
+      scrub.setAttribute("aria-valuemax", String(Math.round(duration)));
+      scrub.setAttribute("aria-valuetext", clockText(value));
     }
     const timeLabel = overlay.querySelector<HTMLElement>("[data-time]");
     if (timeLabel) timeLabel.textContent = clockText(value);
@@ -719,7 +777,7 @@ function paintControls(): void {
   if (overlay) {
     const play = overlay.querySelector<HTMLElement>(".music-play");
     if (play) {
-      play.innerHTML = icon(playing ? "pause" : "play", 22);
+      play.innerHTML = icon(playing ? "pause" : "play", 20);
       play.setAttribute("aria-label", playing ? t("music.pause") : t("music.play"));
     }
     overlay.querySelectorAll(".music-eq").forEach((bars) => bars.classList.toggle("is-playing", playing));
@@ -1063,6 +1121,7 @@ export async function openMusic(): Promise<void> {
   const previousFocus = document.activeElement as HTMLElement | null;
   $("#modal-root").append(overlay);
   pageOpen = true;
+  mini?.classList.add("is-page");
   const tint = tints.get(current()?.id ?? "");
   if (tint) applyTint(tint);
   paintAll();
@@ -1070,6 +1129,7 @@ export async function openMusic(): Promise<void> {
 
   const close = () => {
     pageOpen = false;
+    mini?.classList.remove("is-page");
     window.removeEventListener("keydown", keys, true);
     window.removeEventListener("resize", placeFrame);
     dialogs.disconnect();
@@ -1114,6 +1174,11 @@ export async function openMusic(): Promise<void> {
       if (view === "search") page.querySelector<HTMLInputElement>('[name="musicSearch"]')?.focus();
       return;
     }
+    const queued = target.closest<HTMLElement>("[data-queue]");
+    if (queued) {
+      playAt(Number(queued.dataset.queue));
+      return;
+    }
     const playlist = playlistById(view);
     const rowAction = target.closest<HTMLElement>("[data-row-action]");
     const row = target.closest<HTMLElement>("[data-row]");
@@ -1155,8 +1220,8 @@ export async function openMusic(): Promise<void> {
     if (action === "shuffle") {
       shuffle = !shuffle;
       if (shuffle) refill(index);
-      button.setAttribute("aria-pressed", String(shuffle));
       saveState();
+      renderNow();
     }
     if (action === "repeat") {
       repeat = repeat === "off" ? "all" : repeat === "all" ? "one" : "off";
@@ -1191,11 +1256,6 @@ export async function openMusic(): Promise<void> {
   page.addEventListener("input", (event) => {
     const target = event.target as HTMLInputElement;
     if (target.name === "musicSearch") searchText = target.value;
-    if (target.classList.contains("music-seek")) {
-      target.style.setProperty("--fill", `${Number(target.value) / 10}%`);
-      const label = page.querySelector<HTMLElement>("[data-time]");
-      if (label) label.textContent = clockText((Number(target.value) / 1000) * duration);
-    }
     if (target.classList.contains("music-volume")) {
       target.style.setProperty("--fill", `${target.value}%`);
       setVolume(Number(target.value));
@@ -1203,9 +1263,33 @@ export async function openMusic(): Promise<void> {
       if (mute) mute.innerHTML = icon(volume === 0 ? "volume-x" : "volume", 16);
     }
   });
-  page.addEventListener("change", (event) => {
-    const target = event.target as HTMLInputElement;
-    if (target.classList.contains("music-seek") && duration) seek((Number(target.value) / 1000) * duration);
+  // The waveform is the seek bar: press or drag anywhere on it, arrows move 5 s.
+  const scrubTo = (event: PointerEvent): void => {
+    const scrub = (event.target as HTMLElement).closest<HTMLElement>(".music-scrub");
+    if (!scrub) return;
+    seekFromWave(scrub, event.clientX);
+    paintProgress();
+  };
+  page.addEventListener("pointerdown", (event) => {
+    const scrub = (event.target as HTMLElement).closest<HTMLElement>(".music-scrub");
+    if (!scrub || event.button !== 0) return;
+    scrub.setPointerCapture(event.pointerId);
+    scrub.classList.add("is-dragging");
+    scrubTo(event);
+  });
+  page.addEventListener("pointermove", (event) => {
+    if (event.buttons & 1 && (event.target as HTMLElement).closest(".music-scrub.is-dragging")) scrubTo(event);
+  });
+  const release = (event: PointerEvent): void => (event.target as HTMLElement).closest?.(".music-scrub")?.classList.remove("is-dragging");
+  page.addEventListener("pointerup", release);
+  page.addEventListener("pointercancel", release);
+  page.addEventListener("keydown", (event) => {
+    if (!(event.target as HTMLElement).matches?.(".music-scrub") || !duration) return;
+    const step = event.key === "ArrowRight" ? 5 : event.key === "ArrowLeft" ? -5 : 0;
+    if (!step) return;
+    event.preventDefault();
+    seek(Math.min(duration, Math.max(0, nowTime() + step)));
+    paintProgress();
   });
   if (view === "search") page.querySelector<HTMLInputElement>('[name="musicSearch"]')?.focus();
   else page.querySelector<HTMLElement>(".music-modal")?.focus();

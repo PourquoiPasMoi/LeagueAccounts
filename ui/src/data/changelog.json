@@ -1,5 +1,51 @@
 [
  {
+  "version": "5.24.0",
+  "date": "2026-12-18",
+  "items": {
+   "en": [
+    "Music page: the player on the right now looks like the small player. Cover beside the song's name, the song's waveform as the seek bar (click or drag it), square buttons.",
+    "Music page: new Up next list under the player. Click a song to jump to it; it follows shuffle and repeat.",
+    "The small player hides while the music page is open and comes back when you close it."
+   ],
+   "tr": [
+    "Müzik sayfası: sağdaki oynatıcı artık küçük oynatıcıya benziyor. Kapak şarkı adının yanında, şarkının dalga biçimi ilerleme çubuğu oldu (tıkla ya da sürükle), kare düğmeler.",
+    "Müzik sayfası: oynatıcının altında yeni Sıradaki listesi. Bir şarkıya tıklayarak ona geç; karıştırma ve tekrarı izler.",
+    "Müzik sayfası açıkken küçük oynatıcı gizlenir, kapatınca geri gelir."
+   ],
+   "de": [
+    "Musikseite: Der Player rechts sieht jetzt aus wie der kleine Player. Cover neben dem Songnamen, die Wellenform des Songs als Suchleiste (klicken oder ziehen), eckige Tasten.",
+    "Musikseite: neue Liste „Als Nächstes“ unter dem Player. Klicke auf einen Song, um zu ihm zu springen; sie folgt Zufall und Wiederholung.",
+    "Der kleine Player wird ausgeblendet, solange die Musikseite offen ist, und kommt beim Schließen zurück."
+   ],
+   "es": [
+    "Página de música: el reproductor de la derecha ahora se parece al reproductor pequeño. Carátula junto al nombre de la canción, la forma de onda de la canción como barra de avance (haz clic o arrástrala), botones cuadrados.",
+    "Página de música: nueva lista A continuación bajo el reproductor. Haz clic en una canción para saltar a ella; sigue el modo aleatorio y la repetición.",
+    "El reproductor pequeño se oculta mientras la página de música está abierta y vuelve al cerrarla."
+   ],
+   "fr": [
+    "Page musique : le lecteur à droite ressemble maintenant au petit lecteur. Pochette à côté du titre, la forme d'onde du morceau sert de barre de lecture (cliquez ou faites glisser), boutons carrés.",
+    "Page musique : nouvelle liste À suivre sous le lecteur. Cliquez sur un morceau pour y passer ; elle suit la lecture aléatoire et la répétition.",
+    "Le petit lecteur se cache tant que la page musique est ouverte et revient à la fermeture."
+   ],
+   "pt": [
+    "Página de música: o leitor à direita agora parece o leitor pequeno. Capa ao lado do nome da música, a forma de onda da música como barra de progresso (clique ou arraste), botões quadrados.",
+    "Página de música: nova lista A seguir sob o leitor. Clique numa música para saltar para ela; segue o modo aleatório e a repetição.",
+    "O leitor pequeno esconde-se enquanto a página de música está aberta e volta ao fechá-la."
+   ],
+   "zh": [
+    "音乐页面：右侧的播放器现在与小播放器外观一致。封面在歌名旁边，歌曲波形就是进度条（点击或拖动），方形按钮。",
+    "音乐页面：播放器下方新增“接下来播放”列表。点击歌曲即可跳转；它会跟随随机播放和循环设置。",
+    "打开音乐页面时小播放器会隐藏，关闭后重新出现。"
+   ],
+   "zhTw": [
+    "音樂頁面：右側的播放器現在與小播放器外觀一致。封面在歌名旁邊，歌曲波形就是進度條（點擊或拖曳），方形按鈕。",
+    "音樂頁面：播放器下方新增「即將播放」清單。點擊歌曲即可跳轉；它會跟隨隨機播放和循環設定。",
+    "開啟音樂頁面時小播放器會隱藏，關閉後重新出現。"
+   ]
+  }
+ },
+ {
   "version": "5.23.0",
   "date": "2026-12-18",
   "items": {
