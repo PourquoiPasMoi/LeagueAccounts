@@ -649,10 +649,36 @@ export interface MusicNow {
   at?: number;
 }
 
+/** The now playing box kept above other programs (Settings › Music). */
+export interface MusicOverlay {
+  enabled: boolean;
+  /** 20-100 %. */
+  opacity: number;
+  design: "bar" | "card" | "strip" | "cover";
+  /** Keys such as "Shift+F9", empty = none. */
+  keyInteract: string;
+  keyShow: string;
+  keyToggle: string;
+  keyNext: string;
+  keyPrevious: string;
+  keyVolumeUp: string;
+  keyVolumeDown: string;
+  x?: number | null;
+  y?: number | null;
+}
+
 export interface MusicPrefs {
   enabled: boolean;
   /** Download speed cap in kbit/s, 0 = none. */
   speed: number;
+  overlay: MusicOverlay;
+}
+
+export interface OverlayState {
+  design: string;
+  opacity: number;
+  /** Unlocked: it can be dragged and its buttons work. */
+  unlocked: boolean;
 }
 
 /** Cover picture of a YouTube song: "hi" = largest, "lo" = 320×180. */
@@ -771,6 +797,10 @@ export const api = {
   liveStats: () => call<LiveStats | null>("live_stats"),
   musicPrefs: () => call<MusicPrefs>("music_prefs"),
   setMusicPrefs: (prefs: MusicPrefs) => call<MusicPrefs>("set_music_prefs", { prefs }),
+  overlayState: () => call<OverlayState>("overlay_state"),
+  overlayDrag: (phase: "start" | "move" | "end", dx: number, dy: number) => call<void>("overlay_drag", { phase, dx, dy }),
+  overlayUnlock: (unlocked: boolean) => call<void>("overlay_unlock", { unlocked }),
+  overlayReset: () => call<void>("overlay_reset"),
   musicLibrary: () => call<MusicLibrary>("music_library"),
   musicCreatePlaylist: (name: string) => call<MusicLibrary>("music_create_playlist", { name }),
   musicRenamePlaylist: (id: string, name: string) => call<MusicLibrary>("music_rename_playlist", { id, name }),
@@ -1522,5 +1552,6 @@ export const events = {
   /** The window went to the tray (false) or came back (true). */
   /** Tray player: the song or its state changed. */
   onMusicNow: (handler: (now: MusicNow | null) => void): Promise<UnlistenFn> => listen<MusicNow | null>("music-now", (event) => handler(event.payload)),
+  onOverlayState: (handler: (state: OverlayState) => void): Promise<UnlistenFn> => listen<OverlayState>("overlay-state", (event) => handler(event.payload)),
   onWindowVisible: (handler: (visible: boolean) => void): Promise<UnlistenFn> => listen<boolean>("window-visible", (event) => handler(event.payload)),
 };

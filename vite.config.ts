@@ -14,6 +14,7 @@ export default defineConfig({
         // Relative to the project folder, where every npm script runs.
         main: "ui/index.html",
         tray: "ui/tray.html",
+        overlay: "ui/overlay.html",
       },
     },
   },

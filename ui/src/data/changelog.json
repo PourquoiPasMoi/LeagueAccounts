@@ -1,5 +1,51 @@
 [
  {
+  "version": "5.25.0",
+  "date": "2026-12-18",
+  "items": {
+   "en": [
+    "New music overlay (Settings › Music, off by default): a small box with the song that plays, kept above your other apps and games in Borderless or Windowed mode. Four designs and an opacity setting.",
+    "Overlay shortcuts that work in game: Move and click (Shift+F9) to drag it and use its buttons, Show or hide (Shift+F10), and optional keys for play or pause, next and previous song.",
+    "Volume in the overlay: a slider and a mute button while it is unlocked, the mouse wheel over it, and optional keys for volume up and down."
+   ],
+   "tr": [
+    "Yeni müzik katmanı (Ayarlar › Müzik, varsayılan olarak kapalı): çalan şarkıyı gösteren, Çerçevesiz ya da Pencereli moddaki oyunların ve diğer uygulamaların üstünde duran küçük bir kutu. Dört tasarım ve opaklık ayarı.",
+    "Oyunda çalışan katman kısayolları: sürüklemek ve düğmelerini kullanmak için Taşı ve tıkla (Shift+F9), Göster ya da gizle (Shift+F10) ve oynat ya da duraklat, sonraki ve önceki şarkı için isteğe bağlı tuşlar.",
+    "Katmanda ses: kilidi açıkken bir kaydırıcı ve sessize alma düğmesi, üzerinde fare tekerleği ve sesi artırmak ya da azaltmak için isteğe bağlı tuşlar."
+   ],
+   "de": [
+    "Neues Musik-Overlay (Einstellungen › Musik, standardmäßig aus): ein kleines Feld mit dem laufenden Song, das über deinen anderen Apps und Spielen im randlosen oder Fenstermodus bleibt. Vier Designs und eine Deckkraft-Einstellung.",
+    "Overlay-Tastenkürzel, die im Spiel funktionieren: Verschieben und klicken (Shift+F9), um es zu ziehen und seine Tasten zu benutzen, Ein- oder ausblenden (Shift+F10) sowie optionale Tasten für Abspielen oder Pause, nächsten und vorherigen Song.",
+    "Lautstärke im Overlay: ein Regler und eine Stummtaste, solange es entsperrt ist, das Mausrad darüber und optionale Tasten für lauter und leiser."
+   ],
+   "es": [
+    "Nueva superposición de música (Ajustes › Música, desactivada por defecto): un cuadro pequeño con la canción que suena, siempre encima de tus otras aplicaciones y juegos en modo Sin bordes o Ventana. Cuatro diseños y un ajuste de opacidad.",
+    "Atajos de la superposición que funcionan en partida: Mover y hacer clic (Shift+F9) para arrastrarla y usar sus botones, Mostrar u ocultar (Shift+F10) y teclas opcionales para reproducir o pausar, canción siguiente y anterior.",
+    "Volumen en la superposición: un control deslizante y un botón de silencio mientras está desbloqueada, la rueda del ratón sobre ella y teclas opcionales para subir y bajar el volumen."
+   ],
+   "fr": [
+    "Nouvel overlay musique (Paramètres › Musique, désactivé par défaut) : un petit cadre avec la chanson en cours, gardé au-dessus de vos autres applications et jeux en mode Sans bordure ou Fenêtré. Quatre designs et un réglage d'opacité.",
+    "Raccourcis de l'overlay qui fonctionnent en jeu : Déplacer et cliquer (Shift+F9) pour le faire glisser et utiliser ses boutons, Afficher ou masquer (Shift+F10), et des touches facultatives pour lecture ou pause, chanson suivante et précédente.",
+    "Volume dans l'overlay : un curseur et un bouton pour couper le son tant qu'il est déverrouillé, la molette de la souris dessus, et des touches facultatives pour monter et baisser le volume."
+   ],
+   "pt": [
+    "Nova sobreposição de música (Definições › Música, desligada por predefinição): uma pequena caixa com a música que está a tocar, mantida por cima das outras aplicações e jogos em modo Sem bordas ou Janela. Quatro designs e uma definição de opacidade.",
+    "Atalhos da sobreposição que funcionam em jogo: Mover e clicar (Shift+F9) para a arrastar e usar os botões, Mostrar ou ocultar (Shift+F10) e teclas opcionais para reproduzir ou pausar, música seguinte e anterior.",
+    "Volume na sobreposição: um controlo deslizante e um botão de silenciar enquanto está desbloqueada, a roda do rato sobre ela e teclas opcionais para aumentar e diminuir o volume."
+   ],
+   "zh": [
+    "新的音乐悬浮窗（设置 › 音乐，默认关闭）：一个显示当前歌曲的小框，始终位于其他应用以及无边框或窗口模式的游戏之上。四种样式和不透明度设置。",
+    "游戏中也有效的悬浮窗快捷键：“移动和点击”（Shift+F9）用于拖动并使用它的按钮，“显示或隐藏”（Shift+F10），以及可选的播放或暂停、下一首和上一首按键。",
+    "悬浮窗中的音量：解锁时可用滑块和静音按钮，也可在其上滚动鼠标滚轮，还有可选的提高和降低音量按键。"
+   ],
+   "zhTw": [
+    "新的音樂懸浮窗（設定 › 音樂，預設關閉）：一個顯示目前歌曲的小框，始終位於其他應用程式以及無邊框或視窗模式的遊戲之上。四種樣式和不透明度設定。",
+    "遊戲中也有效的懸浮窗快速鍵：「移動和點擊」（Shift+F9）用於拖曳並使用它的按鈕，「顯示或隱藏」（Shift+F10），以及可選的播放或暫停、下一首和上一首按鍵。",
+    "懸浮窗中的音量：解鎖時可用滑桿和靜音按鈕，也可在其上滾動滑鼠滾輪，還有可選的提高和降低音量按鍵。"
+   ]
+  }
+ },
+ {
   "version": "5.24.0",
   "date": "2026-12-18",
   "items": {

@@ -12,6 +12,7 @@ mod login_control;
 mod live;
 mod music;
 mod notify;
+mod overlay;
 mod patchnotes;
 mod recorder;
 mod refresh;
@@ -1710,6 +1711,10 @@ fn main() {
             music::music_now_playing,
             music::music_now,
             music::music_tray,
+            overlay::overlay_state,
+            overlay::overlay_drag,
+            overlay::overlay_unlock,
+            overlay::overlay_reset,
             companion::accounts_overview,
             replays::replays_list,
             replays::replay_set_keep,

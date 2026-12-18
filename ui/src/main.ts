@@ -29,7 +29,7 @@ import "./anim.css";
 import { openRecordings } from "./recordings";
 import { openPatchNotes } from "./patchnotes";
 import { askBackupPassphrase, autoAcceptSection, remotePage, sendRemoteTexts, watchRemoteNote, companionNav, companionPages, guideDue, openGuide, openOverview, sendNotifyTexts, wireCompanionSettings } from "./companion";
-import { initMusic, musicOn, musicSpeed, openMusic, setMusicEnabled } from "./music";
+import { initMusic, musicOn, musicOverlay, musicSpeed, openMusic, setMusicEnabled, setMusicOverlay } from "./music";
 import type { DecayInfo, DiscordWebhook, ModeRule, RecorderPrefs, RecorderStatus } from "./api";
 import { experimentalOn, initBuilds, openCurrentBuild, resumeChampSelect, setExperimental, trackGames } from "./builds";
 import type { SessionStatus, SkinOwner } from "./api";
@@ -1253,6 +1253,57 @@ async function openSettings(): Promise<void> {
             })
             .join("")}</select></div></label>
         <p class="settings-note">${esc(t("settings.musicSpeedHint"))}</p>
+          <div class="settings-group ov-settings" data-settings-ignore>
+            <h4 class="settings-group-title">${esc(t("settings.overlay"))}</h4>
+            ${toggle("overlayEnabled", musicOverlay().enabled, t("settings.overlayEnabled"), t("settings.overlayHint"))}
+            <label class="field inline"><span>${esc(t("settings.overlayDesign"))}</span>
+              <div class="select-wrap"><select name="overlayDesign">${(["bar", "card", "strip", "cover"] as const)
+                .map((design) => `<option value="${design}" ${musicOverlay().design === design ? "selected" : ""}>${esc(t(`overlay.design.${design}`))}</option>`)
+                .join("")}</select></div></label>
+            <label class="field inline ov-opacity"><span>${esc(t("settings.overlayOpacity"))}</span>
+              <span class="ov-opacity-input"><input type="range" name="overlayOpacity" min="20" max="100" step="5" value="${musicOverlay().opacity}"/><output>${musicOverlay().opacity} %</output></span></label>
+            <div class="ov-settings-actions">
+              <button type="button" class="btn" data-ov-move>${esc(t("settings.overlayMove"))}</button>
+              <button type="button" class="btn btn-ghost" data-ov-reset>${esc(t("settings.overlayReset"))}</button>
+            </div>
+            <h4 class="settings-group-title ov-keys-title">${esc(t("settings.overlayKeys"))}</h4>
+            <p class="settings-note">${esc(t("settings.overlayKeysHint"))}</p>
+            <div class="rec-folder">
+              <span class="toggle-text"><strong>${esc(t("settings.overlayKeyInteract"))}</strong></span>
+              <button type="button" class="btn btn-ghost rec-key" data-ov-key="keyInteract">${esc(musicOverlay().keyInteract || t("settings.recBookmarkOff"))}</button>
+              <button type="button" class="btn btn-ghost" data-ov-key-clear="keyInteract" ${musicOverlay().keyInteract ? "" : "hidden"}>${esc(t("settings.recBookmarkClear"))}</button>
+            </div>
+            <div class="rec-folder">
+              <span class="toggle-text"><strong>${esc(t("settings.overlayKeyShow"))}</strong></span>
+              <button type="button" class="btn btn-ghost rec-key" data-ov-key="keyShow">${esc(musicOverlay().keyShow || t("settings.recBookmarkOff"))}</button>
+              <button type="button" class="btn btn-ghost" data-ov-key-clear="keyShow" ${musicOverlay().keyShow ? "" : "hidden"}>${esc(t("settings.recBookmarkClear"))}</button>
+            </div>
+            <div class="rec-folder">
+              <span class="toggle-text"><strong>${esc(t("settings.overlayKeyToggle"))}</strong></span>
+              <button type="button" class="btn btn-ghost rec-key" data-ov-key="keyToggle">${esc(musicOverlay().keyToggle || t("settings.recBookmarkOff"))}</button>
+              <button type="button" class="btn btn-ghost" data-ov-key-clear="keyToggle" ${musicOverlay().keyToggle ? "" : "hidden"}>${esc(t("settings.recBookmarkClear"))}</button>
+            </div>
+            <div class="rec-folder">
+              <span class="toggle-text"><strong>${esc(t("settings.overlayKeyNext"))}</strong></span>
+              <button type="button" class="btn btn-ghost rec-key" data-ov-key="keyNext">${esc(musicOverlay().keyNext || t("settings.recBookmarkOff"))}</button>
+              <button type="button" class="btn btn-ghost" data-ov-key-clear="keyNext" ${musicOverlay().keyNext ? "" : "hidden"}>${esc(t("settings.recBookmarkClear"))}</button>
+            </div>
+            <div class="rec-folder">
+              <span class="toggle-text"><strong>${esc(t("settings.overlayKeyPrevious"))}</strong></span>
+              <button type="button" class="btn btn-ghost rec-key" data-ov-key="keyPrevious">${esc(musicOverlay().keyPrevious || t("settings.recBookmarkOff"))}</button>
+              <button type="button" class="btn btn-ghost" data-ov-key-clear="keyPrevious" ${musicOverlay().keyPrevious ? "" : "hidden"}>${esc(t("settings.recBookmarkClear"))}</button>
+            </div>
+            <div class="rec-folder">
+              <span class="toggle-text"><strong>${esc(t("settings.overlayKeyVolumeUp"))}</strong></span>
+              <button type="button" class="btn btn-ghost rec-key" data-ov-key="keyVolumeUp">${esc(musicOverlay().keyVolumeUp || t("settings.recBookmarkOff"))}</button>
+              <button type="button" class="btn btn-ghost" data-ov-key-clear="keyVolumeUp" ${musicOverlay().keyVolumeUp ? "" : "hidden"}>${esc(t("settings.recBookmarkClear"))}</button>
+            </div>
+            <div class="rec-folder">
+              <span class="toggle-text"><strong>${esc(t("settings.overlayKeyVolumeDown"))}</strong></span>
+              <button type="button" class="btn btn-ghost rec-key" data-ov-key="keyVolumeDown">${esc(musicOverlay().keyVolumeDown || t("settings.recBookmarkOff"))}</button>
+              <button type="button" class="btn btn-ghost" data-ov-key-clear="keyVolumeDown" ${musicOverlay().keyVolumeDown ? "" : "hidden"}>${esc(t("settings.recBookmarkClear"))}</button>
+            </div>
+          </div>
           <div class="music-cache-row" data-settings-ignore>
             <span data-music-cache>${esc(t("settings.musicCovers", { size: "…" }))}</span>
             <button type="button" class="btn btn-ghost" data-music-clear>${esc(t("settings.musicClear"))}</button>
@@ -1375,6 +1426,74 @@ async function openSettings(): Promise<void> {
         }
       };
       window.addEventListener("keydown", renameKeys, true);
+      // Music overlay: saved at once; a key is set by clicking its keycap, then pressing the key.
+      const overlayBox = root.querySelector<HTMLElement>(".ov-settings");
+      let overlayKey = "";
+      type OverlayKey = "keyInteract" | "keyShow" | "keyToggle" | "keyNext" | "keyPrevious" | "keyVolumeUp" | "keyVolumeDown";
+      const showOverlay = () => {
+        if (!overlayBox) return;
+        const saved = musicOverlay();
+        overlayBox.querySelectorAll<HTMLButtonElement>("[data-ov-key]").forEach((button) => {
+          const field = button.dataset.ovKey as OverlayKey;
+          const capturing = overlayKey === field;
+          button.textContent = capturing ? t("gs.pressKey") : saved[field] || t("settings.recBookmarkOff");
+          button.classList.toggle("is-capturing", capturing);
+        });
+        overlayBox.querySelectorAll<HTMLButtonElement>("[data-ov-key-clear]").forEach((button) => (button.hidden = !saved[button.dataset.ovKeyClear as OverlayKey]));
+        overlayBox.querySelectorAll<HTMLButtonElement>("[data-ov-move], [data-ov-reset]").forEach((button) => (button.disabled = !saved.enabled || !musicOn()));
+        const output = overlayBox.querySelector("output");
+        const range = overlayBox.querySelector<HTMLInputElement>('[name="overlayOpacity"]');
+        if (output && range) output.textContent = `${range.value} %`;
+      };
+      const saveOverlay = async (change: Partial<ReturnType<typeof musicOverlay>>) => {
+        try {
+          await setMusicOverlay({ ...musicOverlay(), ...change });
+        } catch (error) {
+          toast("error", describeError(error));
+        }
+        showOverlay();
+      };
+      const overlayKeys = (event: KeyboardEvent) => {
+        if (!root.isConnected) return window.removeEventListener("keydown", overlayKeys, true);
+        if (!overlayKey) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (event.key === "Escape") {
+          overlayKey = "";
+          return showOverlay();
+        }
+        const name = bookmarkKeyName(event);
+        if (!name) return;
+        const field = overlayKey as OverlayKey;
+        overlayKey = "";
+        void saveOverlay({ [field]: name });
+      };
+      if (overlayBox) {
+        window.addEventListener("keydown", overlayKeys, true);
+        overlayBox.addEventListener("click", (event) => {
+          const target = event.target as HTMLElement;
+          const key = target.closest<HTMLElement>("[data-ov-key]");
+          const clear = target.closest<HTMLElement>("[data-ov-key-clear]");
+          if (key) {
+            overlayKey = overlayKey === key.dataset.ovKey ? "" : (key.dataset.ovKey ?? "");
+            showOverlay();
+          } else if (clear) {
+            overlayKey = "";
+            void saveOverlay({ [clear.dataset.ovKeyClear as OverlayKey]: "" });
+          } else if (target.closest("[data-ov-move]")) void api.overlayUnlock(true);
+          else if (target.closest("[data-ov-reset]")) void api.overlayReset();
+        });
+        overlayBox.addEventListener("input", (event) => {
+          if ((event.target as HTMLElement).matches('[name="overlayOpacity"]')) showOverlay();
+        });
+        overlayBox.addEventListener("change", (event) => {
+          const field = event.target as HTMLInputElement | HTMLSelectElement;
+          if (field.name === "overlayEnabled") void saveOverlay({ enabled: (field as HTMLInputElement).checked });
+          if (field.name === "overlayDesign") void saveOverlay({ design: field.value as ReturnType<typeof musicOverlay>["design"] });
+          if (field.name === "overlayOpacity") void saveOverlay({ opacity: Number(field.value) });
+        });
+        showOverlay();
+      }
       // Bookmark key: click the keycap, then press the key (Esc cancels).
       const keyButton = root.querySelector<HTMLButtonElement>("[data-rec-key]");
       const keyInput = root.querySelector<HTMLInputElement>('[name="recBookmarkKey"]');

@@ -754,17 +754,32 @@ fn bookmark(app: &AppHandle) {
     }
 }
 
+/// The bookmark key's number in the global key watcher (the overlay has 1-7).
+const BOOKMARK_KEY: u32 = 0;
+
 pub fn spawn(app: AppHandle) {
     {
         let app = app.clone();
-        // The key is only taken while a game is being recorded.
+        // Every global key of the app goes through this one watcher. The
+        // bookmark key is only taken while a game is being recorded, the
+        // overlay's keys only while the overlay is on.
         leagueaccounts::recorder::hotkey::watch(
             || {
                 let prefs = prefs();
                 let recording = ACTIVE.lock().is_ok_and(|active| active.is_some());
-                (prefs.enabled && recording && !prefs.bookmark_key.is_empty()).then_some(prefs.bookmark_key)
+                let mut keys = crate::overlay::keys();
+                if prefs.enabled && recording && !prefs.bookmark_key.is_empty() {
+                    keys.push((BOOKMARK_KEY, prefs.bookmark_key));
+                }
+                keys
             },
-            move || bookmark(&app),
+            move |id| {
+                if id == BOOKMARK_KEY {
+                    bookmark(&app);
+                } else {
+                    crate::overlay::key(&app, id);
+                }
+            },
         );
     }
     {

@@ -1,0 +1,112 @@
+/* Music overlay: a see-through window with the song that plays, no box
+   behind it: only the cover and the text. Four designs on the same markup
+   (data-design): strip, bar, card, cover. Sizes match overlay.rs `size()`. */
+
+html, body { height: 100%; background: transparent !important; }
+.ov-body {
+  --music-tint: var(--accent-rgb);
+  --progress: 0%;
+  --ov-opacity: .85;
+  margin: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-family: var(--font-text);
+  user-select: none;
+  cursor: default;
+}
+button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; padding: 0; }
+.native-icon { display: inline-block; flex-shrink: 0; background: currentColor; mask: var(--icon) center / contain no-repeat; }
+.ov-btn .icon, .ov-lock .icon { fill: currentColor; }
+
+/* Nothing behind it while locked; a plate only while it can be dragged. */
+.ov {
+  position: absolute;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+  padding: 5px;
+  overflow: hidden;
+  border-radius: var(--r-lg);
+  opacity: var(--ov-opacity);
+  transition: opacity .25s var(--ease), background .25s var(--ease), box-shadow .25s var(--ease);
+  animation: ov-in .4s var(--spring) both;
+}
+@keyframes ov-in { from { opacity: 0; transform: translateY(-4px); } }
+.is-unlocked .ov { opacity: 1; background: var(--s1); box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / .9); cursor: grab; }
+.is-dragging .ov { cursor: grabbing; }
+
+.ov-cover { flex: none; object-fit: cover; border-radius: var(--r-sm); background: var(--fill-1); box-shadow: 0 1px 4px rgb(0 0 0 / .55); }
+.ov-cover:not([src]) { visibility: hidden; }
+.ov-text { min-width: 0; display: flex; flex-direction: column; gap: 1px; text-shadow: 0 1px 2px rgb(0 0 0 / .95), 0 0 6px rgb(0 0 0 / .7); }
+.ov-text strong, .ov-text span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ov-text strong { font: 600 12px/1.2 var(--font-text); }
+.ov-text span { font-size: 11px; line-height: 1.2; color: var(--text-2); }
+.ov-text span:empty { display: none; }
+
+.ov-progress { display: none; }
+.ov-time { display: none; }
+.ov-line { display: block; height: 2px; border-radius: 1px; background: var(--fill-3); overflow: hidden; box-shadow: 0 0 3px rgb(0 0 0 / .6); }
+.ov-line i { display: block; height: 100%; width: var(--progress); background: rgb(var(--music-tint)); transition: width 1s linear; }
+.ov-body:not(.is-playing) .ov-line i { background: var(--text-2); transition: none; }
+
+.ov-wave { position: relative; display: none; }
+.ov-bars { position: absolute; inset: 0; display: flex; align-items: center; gap: 2px; }
+.ov-bars i { flex: 1 1 0; min-height: 2px; border-radius: 1px; background: var(--fill-3); }
+.ov-bars.is-played { clip-path: inset(0 calc(100% - var(--progress)) 0 0); transition: clip-path 1s linear; }
+.ov-bars.is-played i { background: rgb(var(--music-tint)); }
+.ov-body:not(.is-playing) .ov-bars.is-played i { background: var(--text-2); }
+.is-empty .ov-progress, .is-empty .ov-wave { visibility: hidden; }
+
+/* The buttons, only while unlocked: they take the place of the text, on the
+   box itself (the cover stays). Previous, play, next, volume, lock. */
+.ov-tools {
+  position: absolute; top: 0; bottom: 0; right: 0; box-sizing: border-box;
+  display: none; align-items: center; gap: 6px; padding: 0 6px 0 0;
+}
+.is-unlocked .ov-tools { display: flex; animation: ov-in .3s var(--spring) both; }
+.is-unlocked:not(.is-empty) .ov-text, .is-unlocked .ov-wave, .is-unlocked .ov-progress { visibility: hidden; }
+.is-empty .ov-controls, .is-empty .ov-volume { display: none; }
+.ov-lock { margin-left: auto; }
+.ov-controls { flex: none; display: flex; align-items: center; gap: 1px; }
+.ov-volume { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 3px; }
+.ov-volume-bar { --fill: 0%; -webkit-appearance: none; appearance: none; flex: 1 1 auto; min-width: 0; width: 40px; height: 16px; margin: 0; background: none; cursor: pointer; }
+.ov-volume-bar::-webkit-slider-runnable-track { height: 4px; border-radius: var(--r-sm); background: linear-gradient(90deg, rgb(var(--music-tint)) var(--fill), var(--fill-2) var(--fill)); }
+.ov-volume-bar::-webkit-slider-thumb { -webkit-appearance: none; width: 10px; height: 10px; margin-top: -3px; border-radius: 50%; background: var(--text); box-shadow: 0 1px 4px rgb(0 0 0 / .4); transform: scale(0); transition: transform .2s var(--spring); }
+.ov-volume-bar:is(:hover, :focus-visible, :active)::-webkit-slider-thumb { transform: scale(1); }
+.ov-volume-bar:focus { outline: none; }
+.ov-btn, .ov-lock { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: var(--r-sm); color: var(--text-2); transition: background .2s, color .2s, transform .2s var(--ease); }
+.ov-btn:hover, .ov-lock:hover { background: var(--fill-2); color: var(--text); }
+.ov-btn:active { transform: scale(.92); }
+.ov-play, .ov-play:hover { background: var(--text); color: var(--bg); }
+
+/* Strip (260 x 38): cover, title, artist. */
+.ov[data-design="strip"] { width: 260px; height: 38px; display: flex; align-items: center; gap: 8px; }
+.ov[data-design="strip"] .ov-cover { width: 28px; height: 28px; }
+.ov[data-design="strip"] .ov-tools { left: 41px; }
+
+/* Bar (280 x 46): the same with a thin progress line under the text. */
+.ov[data-design="bar"] { width: 280px; height: 46px; display: grid; grid-template-columns: 36px minmax(0, 1fr); grid-template-rows: 1fr 2px; column-gap: 8px; row-gap: 4px; align-items: center; }
+.ov[data-design="bar"] .ov-cover { grid-row: 1 / 3; width: 36px; height: 36px; }
+.ov[data-design="bar"] .ov-progress { display: block; grid-column: 2; }
+.ov[data-design="bar"] .ov-tools { left: 49px; }
+
+/* Card (260 x 64): cover and text, the song's waveform under them. */
+.ov[data-design="card"] { width: 260px; height: 64px; display: grid; grid-template-columns: 34px minmax(0, 1fr); grid-template-rows: 34px 1fr; column-gap: 8px; row-gap: 5px; align-items: center; }
+.ov[data-design="card"] .ov-cover { width: 34px; height: 34px; }
+.ov[data-design="card"] .ov-wave { display: block; grid-column: 1 / 3; height: 100%; }
+.ov[data-design="card"] .ov-tools { left: 47px; }
+
+/* Cover (64 x 64): the picture alone, progress along its foot. */
+.ov[data-design="cover"] { width: 64px; height: 64px; }
+.ov[data-design="cover"] .ov-cover { display: block; width: 54px; height: 54px; }
+.ov[data-design="cover"] .ov-text { display: none; }
+.ov[data-design="cover"] .ov-progress { display: block; position: absolute; left: 5px; right: 5px; bottom: 5px; }
+.ov[data-design="cover"] .ov-line { height: 3px; border-radius: 0 0 var(--r-sm) var(--r-sm); }
+/* Unlocked, the cover's box grows to the window's width to hold the buttons. */
+.is-unlocked .ov[data-design="cover"] { width: 260px; }
+.ov[data-design="cover"] .ov-tools { left: 67px; }
+.is-empty .ov[data-design="cover"] { background: var(--s1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .ov, .is-unlocked .ov-tools { animation: none; }
+}

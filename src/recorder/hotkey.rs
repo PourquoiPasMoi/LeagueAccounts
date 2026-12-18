@@ -1,6 +1,7 @@
-//! The bookmark hotkey (Settings › Recorder), listened to only while a game is
-//! being recorded, so the key works as usual the rest of the time. Nothing
-//! touches the game process.
+//! The app's global keys: the bookmark key (Settings › Recorder, listened to
+//! only while a game is being recorded) and the music overlay's keys (Settings
+//! › Music, only while the overlay is on). A key works as usual the rest of
+//! the time. Nothing touches the game process.
 //!
 //! Two ways at once, a press is counted once:
 //! - Raw keyboard input sent to a hidden window of ours even when another
@@ -16,7 +17,7 @@ use std::time::{Duration, Instant};
 
 use windows_sys::Win32::Foundation::HWND;
 use windows_sys::Win32::System::Diagnostics::Debug::MessageBeep;
-use windows_sys::Win32::UI::Input::KeyboardAndMouse::{RegisterHotKey, UnregisterHotKey, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT};
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, RegisterHotKey, UnregisterHotKey, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT};
 use windows_sys::Win32::UI::Input::{
     GetRawInputData, RegisterRawInputDevices, HRAWINPUT, RAWINPUT, RAWINPUTDEVICE, RAWINPUTHEADER, RIDEV_INPUTSINK, RIDEV_REMOVE, RID_INPUT,
     RIM_TYPEKEYBOARD,
@@ -128,9 +129,15 @@ fn raw_key(message: &MSG) -> Option<(u32, bool)> {
     (keyboard.VKey != 0xFF).then_some((u32::from(keyboard.VKey), keyboard.Flags & 1 == 0))
 }
 
-/// Which modifiers are held, from the keys seen going down.
+/// Is the key down right now, as Windows itself sees it.
+fn is_down(key: u32) -> bool {
+    unsafe { GetAsyncKeyState(key as i32) < 0 }
+}
+
+/// Which modifiers are held: from the keys seen going down, and from Windows
+/// (a key-down that was missed must not make the shortcut dead).
 fn held(down: &HashSet<u32>) -> u32 {
-    let any = |keys: &[u32]| keys.iter().any(|key| down.contains(key));
+    let any = |keys: &[u32]| keys.iter().any(|key| down.contains(key) || is_down(*key));
     let mut modifiers = 0;
     if any(&[0x11, 0xA2, 0xA3]) {
         modifiers |= MOD_CONTROL;
@@ -144,79 +151,104 @@ fn held(down: &HashSet<u32>) -> u32 {
     modifiers
 }
 
-/// Run forever on a new thread: `wanted` says which key should be active right
-/// now (None = none: no recording), `pressed` runs on each press.
-pub fn watch(wanted: impl Fn() -> Option<String> + Send + 'static, pressed: impl Fn() + Send + 'static) {
+/// One key being listened to.
+struct Key {
+    id: u32,
+    combo: (u32, u32),
+    hotkey: bool,
+    last: Option<Instant>,
+}
+
+impl Key {
+    /// The same press can come by both ways: count it once.
+    fn fresh(&mut self) -> bool {
+        if self.last.is_none_or(|at| at.elapsed() > Duration::from_millis(400)) {
+            self.last = Some(Instant::now());
+            return true;
+        }
+        false
+    }
+}
+
+/// Run forever on a new thread: `wanted` says which keys should be active right
+/// now, each with a number of the caller's choice (below 256; empty = none),
+/// `pressed` runs on each press with that number. Raw input goes to one window
+/// per program, so every global key of the app goes through this one watcher.
+pub fn watch(wanted: impl Fn() -> Vec<(u32, String)> + Send + 'static, pressed: impl Fn(u32) + Send + 'static) {
     thread::Builder::new()
-        .name("bookmark-key".into())
+        .name("global-keys".into())
         .spawn(move || {
             let window = sink_window();
-            let mut active: Option<String> = None;
-            let mut combo: Option<(u32, u32)> = None;
-            let mut hotkey = false;
+            let mut active: Vec<(u32, String)> = Vec::new();
+            let mut keys: Vec<Key> = Vec::new();
             let mut raw = false;
             let mut down: HashSet<u32> = HashSet::new();
-            let mut last_press: Option<Instant> = None;
-            let fire = |last_press: &mut Option<Instant>| {
-                // The same press can come by both ways: count it once.
-                if last_press.is_none_or(|at| at.elapsed() > Duration::from_millis(400)) {
-                    *last_press = Some(Instant::now());
-                    pressed();
-                }
-            };
             let mut turn = 0u32;
             loop {
                 // Settings are read from disk: about twice a second is enough.
-                if active.is_none() || turn.is_multiple_of(16) {
-                    let want = wanted().filter(|key| parse(key).is_some());
-                    if want != active || (active.is_some() && (!hotkey || !raw)) {
-                        if want != active {
-                            if hotkey {
-                                unsafe { UnregisterHotKey(std::ptr::null_mut(), ID) };
-                                hotkey = false;
-                            }
-                            if raw {
-                                listen(None);
-                                raw = false;
-                            }
-                            down.clear();
-                            active = want;
-                            combo = active.as_deref().and_then(parse);
+                if active.is_empty() || turn.is_multiple_of(16) {
+                    let mut want = wanted();
+                    want.retain(|(id, key)| *id < 256 && parse(key).is_some());
+                    if want != active {
+                        for key in keys.iter().filter(|key| key.hotkey) {
+                            unsafe { UnregisterHotKey(std::ptr::null_mut(), ID + key.id as i32) };
                         }
-                        if let Some((modifiers, key)) = combo {
-                            // Taken by another program: tried again on the next turn.
-                            if !hotkey {
-                                hotkey = unsafe { RegisterHotKey(std::ptr::null_mut(), ID, modifiers | MOD_NOREPEAT, key) } != 0;
-                            }
-                            if !raw && !window.is_null() {
-                                raw = listen(Some(window));
-                            }
+                        if raw && want.is_empty() {
+                            listen(None);
+                            raw = false;
                         }
+                        down.clear();
+                        keys = want
+                            .iter()
+                            .filter_map(|(id, key)| Some(Key { id: *id, combo: parse(key)?, hotkey: false, last: None }))
+                            .collect();
+                        active = want;
+                    }
+                    // Taken by another program: tried again on the next turn.
+                    for key in keys.iter_mut().filter(|key| !key.hotkey) {
+                        key.hotkey =
+                            unsafe { RegisterHotKey(std::ptr::null_mut(), ID + key.id as i32, key.combo.0 | MOD_NOREPEAT, key.combo.1) } != 0;
+                    }
+                    if !keys.is_empty() && !raw && !window.is_null() {
+                        raw = listen(Some(window));
                     }
                 }
                 turn = turn.wrapping_add(1);
+                // A key whose release was missed would stay "down" and never
+                // count again: forget the ones Windows says are up.
+                down.retain(|key| is_down(*key));
                 let mut message: MSG = unsafe { std::mem::zeroed() };
                 while unsafe { PeekMessageW(&mut message, std::ptr::null_mut(), 0, 0, PM_REMOVE) } != 0 {
-                    if message.message == WM_HOTKEY && message.wParam == ID as usize {
-                        fire(&mut last_press);
+                    if message.message == WM_HOTKEY {
+                        let id = (message.wParam as i64 - ID as i64) as u32;
+                        if let Some(key) = keys.iter_mut().find(|key| key.id == id) {
+                            if key.fresh() {
+                                pressed(id);
+                            }
+                        }
                         continue;
                     }
                     if message.message == WM_INPUT {
-                        if let (Some((key, is_down)), Some((modifiers, wanted_key))) = (raw_key(&message), combo) {
-                            if is_down {
+                        if let Some((code, pressed_now)) = raw_key(&message) {
+                            if pressed_now {
                                 // Held keys repeat: only the first time down counts.
-                                if down.insert(key) && key == wanted_key && held(&down) == modifiers {
-                                    fire(&mut last_press);
+                                if down.insert(code) {
+                                    let modifiers = held(&down);
+                                    if let Some(key) = keys.iter_mut().find(|key| key.combo == (modifiers, code)) {
+                                        if key.fresh() {
+                                            pressed(key.id);
+                                        }
+                                    }
                                 }
                             } else {
-                                down.remove(&key);
+                                down.remove(&code);
                             }
                         }
                     }
                     // WM_INPUT must reach DefWindowProc so Windows frees the input.
                     unsafe { DispatchMessageW(&message) };
                 }
-                thread::sleep(Duration::from_millis(if active.is_some() { 30 } else { 500 }));
+                thread::sleep(Duration::from_millis(if active.is_empty() { 500 } else { 30 }));
             }
         })
         .ok();

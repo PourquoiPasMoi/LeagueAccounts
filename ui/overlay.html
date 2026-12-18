@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>League Companion</title>
+  </head>
+  <body class="ov-body">
+    <main class="ov" data-design="strip">
+      <img class="ov-cover" alt="" />
+      <div class="ov-text"><strong></strong><span></span></div>
+      <div class="ov-wave" aria-hidden="true">
+        <div class="ov-bars"></div>
+        <div class="ov-bars is-played"></div>
+      </div>
+      <div class="ov-progress">
+        <span class="ov-time" data-time>0:00</span>
+        <span class="ov-line" aria-hidden="true"><i></i></span>
+        <span class="ov-time" data-length>0:00</span>
+      </div>
+      <div class="ov-tools">
+        <div class="ov-controls">
+          <button type="button" class="ov-btn" data-overlay="previous"></button>
+          <button type="button" class="ov-btn ov-play" data-overlay="toggle"></button>
+          <button type="button" class="ov-btn" data-overlay="next"></button>
+        </div>
+        <div class="ov-volume">
+          <button type="button" class="ov-btn" data-overlay="mute"></button>
+          <input type="range" class="ov-volume-bar" min="0" max="100" step="1" value="70" />
+        </div>
+        <button type="button" class="ov-lock" data-overlay="lock"></button>
+      </div>
+    </main>
+    <script type="module" src="/src/overlay.ts"></script>
+  </body>
+</html>

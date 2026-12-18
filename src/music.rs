@@ -68,11 +68,83 @@ pub struct Prefs {
     /// Cap on how fast songs download, kbit/s (0 = no cap). YouTube's player
     /// otherwise loads in bursts that flood slow lines (ping spikes in game).
     pub speed: u32,
+    /// The small now playing box kept above other programs.
+    pub overlay: Overlay,
 }
 
 impl Default for Prefs {
     fn default() -> Self {
-        Self { enabled: false, speed: 256 }
+        Self { enabled: false, speed: 256, overlay: Overlay::default() }
+    }
+}
+
+pub const OVERLAY_DESIGNS: [&str; 4] = ["bar", "card", "strip", "cover"];
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Overlay {
+    pub enabled: bool,
+    /// 20-100 %.
+    pub opacity: u8,
+    /// One of `OVERLAY_DESIGNS`.
+    pub design: String,
+    /// Keys ("Shift+F9", empty = none): unlock to move and click, show or
+    /// hide, play or pause, next, previous, volume up and down.
+    pub key_interact: String,
+    pub key_show: String,
+    pub key_toggle: String,
+    pub key_next: String,
+    pub key_previous: String,
+    pub key_volume_up: String,
+    pub key_volume_down: String,
+    /// Top-left corner on the screen, in pixels (None = the default corner).
+    pub x: Option<i32>,
+    pub y: Option<i32>,
+}
+
+impl Default for Overlay {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            opacity: 85,
+            design: "strip".into(),
+            key_interact: "Shift+F9".into(),
+            key_show: "Shift+F10".into(),
+            key_toggle: String::new(),
+            key_next: String::new(),
+            key_previous: String::new(),
+            key_volume_up: String::new(),
+            key_volume_down: String::new(),
+            x: None,
+            y: None,
+        }
+    }
+}
+
+impl Overlay {
+    fn tidy(&mut self) {
+        self.opacity = self.opacity.clamp(20, 100);
+        if !OVERLAY_DESIGNS.contains(&self.design.as_str()) {
+            self.design = "strip".into();
+        }
+        let mut seen: Vec<String> = Vec::new();
+        for key in [
+            &mut self.key_interact,
+            &mut self.key_show,
+            &mut self.key_toggle,
+            &mut self.key_next,
+            &mut self.key_previous,
+            &mut self.key_volume_up,
+            &mut self.key_volume_down,
+        ] {
+            // A key that cannot be used, or one already given to another action, is dropped.
+            if !key.is_empty() && (crate::recorder::hotkey::parse(key).is_none() || seen.contains(key)) {
+                key.clear();
+            }
+            if !key.is_empty() {
+                seen.push(key.clone());
+            }
+        }
     }
 }
 
@@ -112,7 +184,8 @@ pub fn prefs() -> Prefs {
     prefs
 }
 
-pub fn set_prefs(prefs: Prefs) -> Result<Prefs, &'static str> {
+pub fn set_prefs(mut prefs: Prefs) -> Result<Prefs, &'static str> {
+    prefs.overlay.tidy();
     let path = prefs_file().ok_or("file_write")?;
     let body = serde_json::to_vec_pretty(&prefs).map_err(|_| "file_write")?;
     std::fs::write(path, body).map_err(|_| "file_write")?;

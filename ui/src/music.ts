@@ -9,7 +9,7 @@
 // drawing (Rust hides it), so every animation here stops by itself.
 
 import { ApiError, api, events, musicCover,
-  playlistCover, type MusicLibrary, type MusicPlaylist, type MusicTrack } from "./api";
+  playlistCover, type MusicLibrary, type MusicOverlay, type MusicPlaylist, type MusicTrack } from "./api";
 import { $, contextMenu, esc, fragment, modal, toast } from "./dom";
 import { icon } from "./icons";
 import { errorText, t } from "./i18n";
@@ -24,6 +24,15 @@ let enabled = false;
 let speed = 256;
 /** Download speed cap in kbit/s (Settings › Music), 0 = none. */
 export const musicSpeed = (): number => speed;
+let overlayPrefs: MusicOverlay = { enabled: false, opacity: 85, design: "strip", keyInteract: "Shift+F9", keyShow: "Shift+F10", keyToggle: "", keyNext: "", keyPrevious: "", keyVolumeUp: "", keyVolumeDown: "" };
+/** The overlay's settings (Settings › Music). */
+export const musicOverlay = (): MusicOverlay => overlayPrefs;
+/** Saved at once; the answer is what was kept (unusable or doubled keys are cleared). */
+export async function setMusicOverlay(next: MusicOverlay): Promise<MusicOverlay> {
+  const saved = await api.setMusicPrefs({ enabled, speed, overlay: next });
+  overlayPrefs = saved.overlay;
+  return overlayPrefs;
+}
 let library: MusicLibrary = { playlists: [] };
 
 /** What plays: a copy of a playlist's songs (or one search result). */
@@ -1536,6 +1545,11 @@ export async function initMusic(): Promise<void> {
       paintControls();
     }
     if (action === "mute" || action.startsWith("volume:")) reportNow();
+    // The overlay's volume keys: steps of 5.
+    if (action === "volumeUp" || action === "volumeDown") {
+      setVolume(volume + (action === "volumeUp" ? 5 : -5));
+      paintControls();
+    }
   });
   // Saved progress every 10 s while playing (cheap, survives a crash).
   window.setInterval(() => playing && saveState(), 10_000);
@@ -1543,6 +1557,7 @@ export async function initMusic(): Promise<void> {
     const prefs = await api.musicPrefs();
     enabled = prefs.enabled;
     speed = prefs.speed ?? 256;
+    if (prefs.overlay) overlayPrefs = prefs.overlay;
   } catch {
     enabled = false;
   }
@@ -1561,8 +1576,9 @@ export async function initMusic(): Promise<void> {
 /** Settings › Music. Turning it off stops the music and hides everything. */
 export async function setMusicEnabled(on: boolean, nextSpeed = speed): Promise<void> {
   if (on === enabled && nextSpeed === speed) return;
-  const saved = await api.setMusicPrefs({ enabled: on, speed: nextSpeed });
+  const saved = await api.setMusicPrefs({ enabled: on, speed: nextSpeed, overlay: overlayPrefs });
   speed = saved.speed;
+  overlayPrefs = saved.overlay;
   if (saved.enabled === enabled) return;
   enabled = saved.enabled;
   showTile();

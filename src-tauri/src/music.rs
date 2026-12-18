@@ -31,11 +31,20 @@ pub async fn music_prefs() -> CommandResult<Prefs> {
 
 #[tauri::command]
 pub async fn set_music_prefs(app: AppHandle, prefs: Prefs) -> CommandResult<Prefs> {
-    let saved = run(move || music::set_prefs(prefs)).await?;
+    let saved = run(move || {
+        // The overlay's place is set by dragging it, never by the settings page.
+        let stored = music::prefs().overlay;
+        let mut prefs = prefs;
+        prefs.overlay.x = stored.x;
+        prefs.overlay.y = stored.y;
+        music::set_prefs(prefs)
+    })
+    .await?;
     if !saved.enabled {
         set_wave(&app, false);
     }
     crate::refresh_tray(&app);
+    crate::overlay::sync(&app);
     #[cfg(windows)]
     gentle::apply(&app);
     Ok(saved)
@@ -282,6 +291,10 @@ pub fn music_now_playing(app: AppHandle, now: Option<NowPlaying>) {
     *NOW.lock().unwrap_or_else(|poison| poison.into_inner()) = now.clone();
     if had != has_song() {
         crate::refresh_tray(&app);
+        crate::overlay::sync(&app);
+    }
+    if app.get_webview_window(crate::overlay::LABEL).is_some() {
+        let _ = app.emit_to(crate::overlay::LABEL, "music-now", now.clone());
     }
     if app.get_webview_window(TRAY_PLAYER).is_some() {
         let _ = app.emit_to(TRAY_PLAYER, "music-now", now);
