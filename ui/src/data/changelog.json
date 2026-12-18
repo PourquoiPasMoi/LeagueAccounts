@@ -1,5 +1,43 @@
 [
  {
+  "version": "5.23.0",
+  "date": "2026-12-18",
+  "items": {
+   "en": [
+    "Logging in no longer covers the app: a small bar at the top shows each step (and the game update's progress) while you keep using everything. Open it to see all steps, or cancel from it.",
+    "Fixed: in key-moments recordings and fast clips made of several parts, the sound ran ahead of the picture (up to a second, more after each part). Sound and picture now stay together."
+   ],
+   "tr": [
+    "Giriş artık uygulamayı kapatmıyor: üstteki küçük bir çubuk her adımı (ve oyun güncellemesinin ilerlemesini) gösterir, sen her şeyi kullanmaya devam edersin. Tüm adımları görmek için aç ya da oradan iptal et.",
+    "Düzeltildi: önemli anlar kayıtlarında ve birden çok parçadan oluşan hızlı kliplerde ses görüntünün önünde gidiyordu (bir saniyeye kadar, her parçadan sonra daha fazla). Ses ve görüntü artık birlikte."
+   ],
+   "de": [
+    "Die Anmeldung verdeckt die App nicht mehr: Eine kleine Leiste oben zeigt jeden Schritt (und den Fortschritt des Spiel-Updates), während du alles weiter benutzt. Öffne sie für alle Schritte oder brich dort ab.",
+    "Behoben: In Aufnahmen mit nur wichtigen Momenten und schnellen Clips aus mehreren Teilen lief der Ton dem Bild voraus (bis zu einer Sekunde, nach jedem Teil mehr). Ton und Bild bleiben jetzt zusammen."
+   ],
+   "es": [
+    "Iniciar sesión ya no tapa la app: una pequeña barra arriba muestra cada paso (y el progreso de la actualización del juego) mientras sigues usándolo todo. Ábrela para ver todos los pasos o cancela desde ella.",
+    "Corregido: en las grabaciones de momentos clave y los clips rápidos de varias partes, el sonido iba por delante de la imagen (hasta un segundo, más tras cada parte). Ahora sonido e imagen van juntos."
+   ],
+   "fr": [
+    "La connexion ne couvre plus l'application : une petite barre en haut montre chaque étape (et la progression de la mise à jour du jeu) pendant que vous continuez à tout utiliser. Ouvrez-la pour voir toutes les étapes ou annulez depuis elle.",
+    "Corrigé : dans les enregistrements des moments clés et les clips rapides en plusieurs parties, le son était en avance sur l'image (jusqu'à une seconde, davantage après chaque partie). Le son et l'image restent maintenant ensemble."
+   ],
+   "pt": [
+    "O login já não cobre o app: uma pequena barra no topo mostra cada etapa (e o progresso da atualização do jogo) enquanto você continua usando tudo. Abra-a para ver todas as etapas ou cancele por ela.",
+    "Corrigido: nas gravações de momentos importantes e nos clipes rápidos de várias partes, o som ia à frente da imagem (até um segundo, mais após cada parte). Agora som e imagem ficam juntos."
+   ],
+   "zh": [
+    "登录时不再遮住整个应用：顶部的小条会显示每一步（以及游戏更新进度），你可以继续使用其他功能。展开可查看全部步骤，也可在此取消。",
+    "修复：在仅保留关键时刻的录像和由多个片段组成的快速剪辑中，声音比画面提前（最多一秒，每段之后更多）。现在声音与画面保持同步。"
+   ],
+   "zhTw": [
+    "登入時不再遮住整個應用程式：頂部的小條會顯示每一步（以及遊戲更新進度），你可以繼續使用其他功能。展開可查看全部步驟，也可在此取消。",
+    "修正：在僅保留關鍵時刻的錄影和由多個片段組成的快速剪輯中，聲音比畫面提前（最多一秒，每段之後更多）。現在聲音與畫面保持同步。"
+   ]
+  }
+ },
+ {
   "version": "5.22.1",
   "date": "2026-12-15",
   "items": {

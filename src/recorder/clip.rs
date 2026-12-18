@@ -8,7 +8,7 @@
 use super::capture::Gpu;
 use super::encoder::{rate_parameters, video_output_type, Codec, Rate, AUDIO_CHANNELS, AUDIO_RATE};
 use std::cell::RefCell;
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::mem::ManuallyDrop;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
@@ -31,6 +31,11 @@ fn attributes(size: u32) -> Result<IMFAttributes> {
 }
 
 fn position(seconds: f64) -> PROPVARIANT {
+    position_units((seconds.max(0.0) * 10_000_000.0) as i64)
+}
+
+/// A seek position in 100 ns units (exact: no rounding through seconds).
+fn position_units(units: i64) -> PROPVARIANT {
     PROPVARIANT {
         Anonymous: PROPVARIANT_0 {
             Anonymous: ManuallyDrop::new(PROPVARIANT_0_0 {
@@ -38,7 +43,7 @@ fn position(seconds: f64) -> PROPVARIANT {
                 wReserved1: 0,
                 wReserved2: 0,
                 wReserved3: 0,
-                Anonymous: PROPVARIANT_0_0_0 { hVal: (seconds.max(0.0) * 10_000_000.0) as i64 },
+                Anonymous: PROPVARIANT_0_0_0 { hVal: units.max(0) },
             }),
         },
     }
@@ -500,6 +505,34 @@ unsafe fn select_all(reader: &IMFSourceReader, tracks: &mut [Track]) -> Result<(
     Ok(())
 }
 
+/// The time of the keyframe at or before `start` (100 ns units), read from the
+/// video stream alone. None when the file has no video or no keyframe after it.
+unsafe fn keyframe_at(reader: &IMFSourceReader, tracks: &[Track], start: f64) -> Result<Option<i64>> {
+    let Some(video) = tracks.iter().find(|track| track.role == Role::Video).map(|track| track.reader) else { return Ok(None) };
+    unsafe {
+        for track in tracks {
+            reader.SetStreamSelection(track.reader, track.reader == video)?;
+        }
+        reader.SetCurrentPosition(&GUID::zeroed(), &position(start))?;
+        for _ in 0..600 {
+            beat();
+            let mut flags = 0u32;
+            let mut time = 0i64;
+            let mut sample = None;
+            reader.ReadSample(video, 0, None, Some(&mut flags), Some(&mut time), Some(&mut sample))?;
+            if flags & MF_SOURCE_READERF_ENDOFSTREAM.0 as u32 != 0 {
+                break;
+            }
+            if let Some(sample) = sample {
+                if sample.GetUINT32(&MFSampleExtension_CleanPoint).unwrap_or(0) != 0 {
+                    return Ok(Some(time));
+                }
+            }
+        }
+    }
+    Ok(None)
+}
+
 /// Read samples until every track is past the end. `handle` marks a track
 /// done when it is past the end.
 unsafe fn pump(reader: &IMFSourceReader, tracks: &mut [Track], mut handle: impl FnMut(&mut Track, &IMFSample, i64) -> Result<()>) -> Result<()> {
@@ -794,16 +827,29 @@ fn transcode(source: &Path, target: &Path, parts: &[(f64, f64)], video: Video, a
         let mut offset = 0i64;
         let mut landed = Vec::new();
         for &(start, end) in parts {
+            // A fast cut starts on the keyframe at or before `start`. Find it
+            // first and seek there, so the sound starts at the same moment as
+            // the picture: seeking to `start` gives sound from `start` but the
+            // picture from the earlier keyframe, and players close that gap,
+            // which put the sound up to a second ahead at every part.
+            let keyframe = if copy { keyframe_at(&reader, &tracks, start)? } else { None };
             select_all(&reader, &mut tracks)?;
-            reader.SetCurrentPosition(&GUID::zeroed(), &position(start))?;
+            let seek_to = keyframe.map_or_else(|| position(start), position_units);
+            reader.SetCurrentPosition(&GUID::zeroed(), &seek_to)?;
             let start = (start * UNITS) as i64;
             let end = (end * UNITS) as i64;
             if let Some(mixer) = mixer.as_mut() {
                 mixer.restart(offset * i64::from(AUDIO_RATE) / 10_000_000);
             }
             // A fast cut starts on the first keyframe; an exact one on `start`.
-            let mut base: Option<i64> = if copy { None } else { Some(start) };
+            let mut base: Option<i64> = if copy { keyframe } else { Some(start) };
             let mut length = 0i64;
+            // Sound is written back to back from the part's start: players play
+            // sound samples one after another and ignore small holes in their
+            // times, so every hole between parts would move the sound ahead.
+            let mut sound_at: HashMap<u32, i64> = HashMap::new();
+            let mut sound_length = 0i64;
+            let mut last_picture = 0i64;
             pump(&reader, &mut tracks, |track, sample, time| {
                 if track.role == Role::Video && base.is_none() {
                     if sample.GetUINT32(&MFSampleExtension_CleanPoint).unwrap_or(0) == 0 {
@@ -817,12 +863,23 @@ fn transcode(source: &Path, target: &Path, parts: &[(f64, f64)], video: Video, a
                     return Ok(());
                 }
                 let relative = time - base;
-                length = length.max(relative + sample.GetSampleDuration().unwrap_or(0));
+                let span = sample.GetSampleDuration().unwrap_or(0);
+                length = length.max(relative + span);
                 match track.role {
-                    Role::Video | Role::Audio => {
+                    Role::Audio => {
+                        let stream = track.writer.ok_or_else(fail)?;
+                        let at = sound_at.entry(stream).or_insert(offset);
+                        let span = if span > 0 { span } else { 1024 * 10_000_000 / i64::from(AUDIO_RATE) };
+                        sample.SetSampleTime(*at)?;
+                        writer.WriteSample(stream, sample)?;
+                        *at += span;
+                        sound_length = sound_length.max(*at - offset);
+                    }
+                    Role::Video => {
+                        last_picture = last_picture.max(relative);
                         let cropped;
                         let sample = match rect {
-                            Some(rect) if matches!(track.role, Role::Video) => {
+                            Some(rect) => {
                                 cropped = crop_sample(sample, rect)?;
                                 &cropped
                             }
@@ -846,6 +903,14 @@ fn transcode(source: &Path, target: &Path, parts: &[(f64, f64)], video: Video, a
                 if let Some((samples, frame)) = mixer.take(true) {
                     write_pcm(&writer, stream, &samples, frame)?;
                 }
+            }
+            // The next part starts where this part's sound ends (never on or
+            // before this part's last picture).
+            if let Some(mixer) = mixer.as_ref().filter(|_| sound_length == 0) {
+                sound_length = (mixer.emitted * 10_000_000 / i64::from(AUDIO_RATE) - offset).max(0);
+            }
+            if sound_length > 0 {
+                length = sound_length.max(last_picture + 1);
             }
             if let Some(base) = base.filter(|_| length > 0) {
                 landed.push(Part { source_start: base as f64 / UNITS, source_end: (base + length) as f64 / UNITS, clip_start: offset as f64 / UNITS });

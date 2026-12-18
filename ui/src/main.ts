@@ -363,6 +363,7 @@ function updateCard(element: HTMLElement, account: AccountView): void {
   element.classList.toggle("selected", state.selected === id);
   element.classList.toggle("banned", activeBan(account) !== null);
   element.classList.toggle("connected", connection(account) !== "none");
+  element.classList.toggle("logging-in", loggingKey !== null && loggingKey === id);
   element.classList.toggle("apex", APEX.has(normalizeTier(rankOf(account, state.mode).tier)));
   if (element.dataset.signature === signature) return;
   const wasPending = element.dataset.pending === "1";
@@ -537,6 +538,20 @@ async function copyPassword(account: AccountView): Promise<void> {
 
 let loginBusy = false;
 let activeLogin: LoginOverlay | null = null;
+let loggingKey: string | null = null;
+
+/** The account card being signed in carries a moving light on its edge. */
+function markLoggingIn(key: string | null): void {
+  loggingKey = key;
+  document.querySelectorAll<HTMLElement>("#accounts > .card").forEach((card) => card.classList.toggle("logging-in", key !== null && card.dataset.key === key));
+}
+
+/** Where the island's entrance starts: the focused button, else the account card's Login button. */
+function loginOrigin(id: string): HTMLElement | null {
+  const focused = document.activeElement;
+  if (focused instanceof HTMLButtonElement && focused.offsetParent) return focused;
+  return document.querySelector<HTMLElement>(`#accounts > .card[data-key="${CSS.escape(id)}"] [data-act="login"]`);
+}
 
 /** Ask before closing an open League client/match that belongs to another account. */
 async function confirmCloseLeague(account: AccountView, inGame: boolean): Promise<boolean> {
@@ -570,22 +585,26 @@ async function confirmBannedLogin(account: AccountView, ban: Ban): Promise<boole
   return answer === "login";
 }
 
-async function login(account: AccountView): Promise<void> {
-  if (loginBusy) return;
+async function login(account: AccountView, origin?: HTMLElement | null): Promise<void> {
+  if (loginBusy) {
+    activeLogin?.nudge();
+    return;
+  }
   loginBusy = true;
   try {
     // A banned account can still sign in to the Riot Client; only the game disconnects.
     const launching = state.settings?.loginMethod !== "previous" && Boolean(state.settings?.launchGame);
     const ban = launching ? activeBan(account) : null;
     if (ban && !(await confirmBannedLogin(account, ban))) return;
-    await runLogin(account, false, ban !== null);
+    await runLogin(account, false, ban !== null, origin);
   } finally {
     loginBusy = false;
     activeLogin = null;
+    markLoggingIn(null);
   }
 }
 
-async function runLogin(account: AccountView, closeRunning = false, launchBanned = false): Promise<void> {
+async function runLogin(account: AccountView, closeRunning = false, launchBanned = false, origin?: HTMLElement | null): Promise<void> {
   const viaRiot = state.settings?.loginMethod !== "previous";
   const key = keyOf(account);
 
@@ -596,7 +615,7 @@ async function runLogin(account: AccountView, closeRunning = false, launchBanned
     const status = checked.value;
     if ((status.clientOpen || status.inGame) && !status.sameAccount) {
       if (!(await confirmCloseLeague(account, status.inGame))) return;
-      return runLogin(account, true, launchBanned);
+      return runLogin(account, true, launchBanned, origin);
     }
   }
 
@@ -608,8 +627,10 @@ async function runLogin(account: AccountView, closeRunning = false, launchBanned
     closeLeague: closeRunning,
     launchGame: launching,
     onCancel: () => void api.cancelLogin(),
+    origin: origin ?? loginOrigin(keyId(key)),
   });
   activeLogin = overlay;
+  markLoggingIn(keyId(key));
   try {
     const result = await api.login(key, state.mode === "tft", closeRunning, launchBanned);
     if (result === "signedIn" || result === "alreadySignedIn") {
@@ -618,8 +639,9 @@ async function runLogin(account: AccountView, closeRunning = false, launchBanned
       // Show the account's page once the success screen has been seen.
       window.setTimeout(() => {
         overlay.close();
-        if (!document.querySelector(".login-overlay:not(.login-out), #modal-root > .overlay")) showProfile(account);
-      }, 1600);
+        // Only when the user is not busy elsewhere (a dialog or another page open).
+        if (!document.querySelector("#modal-root > .overlay:not(.overlay-out), .profile-overlay:not(.profile-out), .drawer-overlay:not(.drawer-out)")) showProfile(account);
+      }, 2200);
     } else if (result === "typed") {
       if (viaRiot) overlay.finishInClient();
       else overlay.succeed(t("toast.loggedIn"), accountLabel(account));
@@ -638,7 +660,7 @@ async function runLogin(account: AccountView, closeRunning = false, launchBanned
       // The client was opened between the check and the login: ask again.
       overlay.close();
       activeLogin = null;
-      return runLogin(account, false, launchBanned);
+      return runLogin(account, false, launchBanned, origin);
     } else {
       overlay.fail(describe(error));
     }
@@ -2072,7 +2094,7 @@ function wire(): void {
     if (!account) return;
     select(card.dataset.key ?? null);
     const action = (event.target as HTMLElement).closest<HTMLElement>("[data-act]")?.dataset.act;
-    if (action === "login") void login(account);
+    if (action === "login") void login(account, (event.target as HTMLElement).closest<HTMLElement>("[data-act]"));
     if (action === "copy-riot-id") void copyRiotId(account);
     if (action === "menu") {
       const rect = (event.target as HTMLElement).closest("button")!.getBoundingClientRect();
@@ -2151,7 +2173,7 @@ function moveSelection(step: number, columns: boolean): void {
 function onKeyDown(event: KeyboardEvent): void {
   const target = event.target as HTMLElement;
   const typing = target.matches("input, textarea, select");
-  const overlayOpen = Boolean(document.querySelector(".overlay, .drawer-overlay, .login-overlay, .profile-overlay"));
+  const overlayOpen = Boolean(document.querySelector(".overlay, .drawer-overlay, .profile-overlay"));
   const ctrl = event.ctrlKey || event.metaKey;
   const key = event.key.toLowerCase();
 
@@ -2310,7 +2332,7 @@ const IN_TAURI = "__TAURI_INTERNALS__" in window;
 
 /** An update restart waits while the user is doing something. */
 const uiBusy = (): boolean =>
-  Boolean(activeLogin || state.refreshing || document.querySelector(".overlay, .drawer-overlay, .login-overlay, .profile-overlay, .menu, .is-open"));
+  Boolean(activeLogin || state.refreshing || document.querySelector(".overlay, .drawer-overlay, .profile-overlay, .menu, .is-open"));
 
 /** A key press as the recorder's bookmark key ("Ctrl+F8"), or "" for keys it
  *  cannot use (modifiers alone, Windows keys, Escape). Same names as hotkey.rs. */

@@ -1386,7 +1386,7 @@ function mountMini(): void {
   const watchCover = () => {
     const covered = Boolean(
       document.querySelector(
-        ".overlay:not(.overlay-out), .drawer-overlay:not(.drawer-out), .profile-overlay:not(.profile-out), .team-layer, .login-overlay",
+        ".overlay:not(.overlay-out), .drawer-overlay:not(.drawer-out), .profile-overlay:not(.profile-out), .team-layer",
       ),
     );
     shell.classList.toggle("is-covered", covered);

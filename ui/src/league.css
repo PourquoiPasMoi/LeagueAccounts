@@ -324,25 +324,7 @@ code { border-radius: 5px; }
 
 /* ------------------------------------------------------------------ login screen */
 
-.login-overlay { background: rgb(var(--bg-rgb) / .78); backdrop-filter: blur(34px) saturate(150%); overflow-y: auto; padding: 30px; }
-.login-stage { width: min(900px, 100%); display: grid; grid-template-columns: minmax(220px, .9fr) minmax(320px, 1.1fr); column-gap: 62px; align-items: center; }
-.login-identity { align-self: center; text-align: center; }
-.login-orbit { width: 280px; height: 220px; margin: 0 auto 22px; background: radial-gradient(ellipse, rgb(255 255 255 / .05), transparent 68%); }
-.login-emblem { animation: none; filter: none; }
-.login-emblem .emblem { --emblem-size: 240px !important; }
-.login-loader { position: absolute; top: 50%; left: 50%; translate: -50% -50%; display: grid; place-items: center; pointer-events: none; }
 .spinner-ring-large { width: 44px; height: 44px; border-width: 3px; }
-.login-title { font-family: var(--font-display); font-size: 28px; font-weight: 700; letter-spacing: -.025em; color: var(--text); }
-.login-account { color: var(--text-2); margin: 10px 0 0; font-size: 15px; }
-.login-details { border-left: 1px solid var(--line); padding-left: 35px; }
-.login-steps li { border-radius: var(--r); padding: 8px 10px; font-size: 13.5px; }
-.login-steps li.active { background: var(--fill-1); color: var(--text); }
-.login-steps li.active .step-icon { border: 2px solid rgb(255 255 255 / .15); border-top-color: var(--text); border-radius: 50%; background: none; animation: client-spin .8s linear infinite; }
-.login-steps li.done .step-icon { background: none; color: var(--success); }
-.login-overlay.is-success .login-title { color: var(--success); }
-.login-overlay:is(.is-success, .is-info, .is-error) .login-emblem { animation: crest-settle .5s var(--ease) both; }
-.login-message { text-align: left; font-size: 13.5px; }
-.login-actions { justify-content: flex-end; }
 @keyframes crest-settle { from { opacity: .5; transform: translateY(5px); } }
 
 /* ------------------------------------------------------------------ responsive */
@@ -360,8 +342,6 @@ code { border-radius: 5px; }
   .sidebar { gap: 14px; padding-top: 12px; }
   .dist-row { padding-top: 4px; padding-bottom: 4px; }
   .collection-header { padding-top: 22px; padding-bottom: 12px; }
-  .login-orbit { height: 185px; }
-  .login-steps li { padding-top: 5px; padding-bottom: 5px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .main { scroll-behavior: auto; }
@@ -382,10 +362,6 @@ code { border-radius: 5px; }
   .accounts.grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
   .accounts.list .card { grid-template-columns: minmax(125px, 1fr) minmax(165px, 1fr) auto; gap: 9px; padding: 9px; }
   .accounts.list .card-actions .btn-play .icon { display: none; }
-  .login-stage { grid-template-columns: minmax(0, 1fr); gap: 24px; width: 440px; max-width: 100%; }
-  .login-orbit { height: 110px; margin-bottom: 10px; }
-  .login-emblem .emblem { --emblem-size: 130px !important; }
-  .login-details { padding-left: 0; border: 0; }
 }
 
 /* Card: LP decay countdown under the LP bar (Diamond and above). */

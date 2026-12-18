@@ -1,13 +1,12 @@
-// Full-screen sign-in progress: shows each step reported by the backend
-// ("login-step" events) as it happens.
+// Sign-in progress as a small floating island at the top of the window: the
+// app stays usable while the backend reports each step ("login-step" events).
 
 import { accountLabel, type AccountView, type LoginStep, type LoginUpdate } from "./api";
-import { $, esc, fragment, leave } from "./dom";
+import { $, esc, fragment, leave, reducedMotion } from "./dom";
 import { drawnCheck } from "./anim";
 import { t, type MessageKey } from "./i18n";
 import { icon } from "./icons";
-import { hextechLoader, morphLoader } from "./loader";
-import { emblem } from "./ranks";
+import { morphLoader } from "./loader";
 
 type StepState = "pending" | "active" | "done" | "error";
 
@@ -30,6 +29,8 @@ export interface LoginOverlay {
   succeed(title: string, detail: string): void;
   finishInClient(): void;
   fail(message: string, title?: string): void;
+  /** A second login was asked for while this one runs: draw the eye to it. */
+  nudge(): void;
   close(): void;
 }
 
@@ -44,6 +45,43 @@ function formatRemaining(ms: number): string {
   return hours > 0 ? `${hours}:${mm}:${ss}` : `${minutes}:${ss}`;
 }
 
+/** A small square flies from the pressed button into the island's mark. */
+function flight(from: HTMLElement | null | undefined, to: HTMLElement): void {
+  if (!from || !from.isConnected || reducedMotion()) return;
+  const start = from.getBoundingClientRect();
+  const end = to.getBoundingClientRect();
+  if (!start.width || !end.width) return;
+  const spark = document.createElement("span");
+  spark.className = "login-spark";
+  document.body.append(spark);
+  const x0 = start.left + start.width / 2 - 5;
+  const y0 = start.top + start.height / 2 - 5;
+  const x1 = end.left + end.width / 2 - 5;
+  const y1 = end.top + end.height / 2 - 5;
+  // A soft arc: the midpoint is lifted toward the top of the window.
+  const mx = (x0 + x1) / 2;
+  const my = Math.min(y0, y1) - Math.min(120, Math.abs(x1 - x0) * 0.25 + 40);
+  spark
+    .animate(
+      [
+        { transform: `translate(${x0}px, ${y0}px) scale(.6) rotate(0deg)`, opacity: 0, borderRadius: "1px" },
+        { transform: `translate(${x0}px, ${y0}px) scale(1.2) rotate(0deg)`, opacity: 1, offset: 0.12 },
+        { transform: `translate(${mx}px, ${my}px) scale(1) rotate(180deg)`, opacity: 1, borderRadius: "50%", offset: 0.55 },
+        { transform: `translate(${x1}px, ${y1}px) scale(.5) rotate(360deg)`, opacity: 0.2, borderRadius: "2px" },
+      ],
+      { duration: 620, easing: "cubic-bezier(.45, 0, .2, 1)" },
+    )
+    .finished.then(
+      () => {
+        spark.remove();
+        to.classList.remove("is-caught");
+        void to.offsetWidth;
+        to.classList.add("is-caught");
+      },
+      () => spark.remove(),
+    );
+}
+
 export function openLoginOverlay(options: {
   account: AccountView;
   tier: string;
@@ -51,10 +89,11 @@ export function openLoginOverlay(options: {
   closeLeague: boolean;
   launchGame: boolean;
   onCancel: () => void;
+  /** The button that started the login (the island's entrance comes from it). */
+  origin?: HTMLElement | null;
 }): LoginOverlay {
   // Starting the client and waiting for its session are one action, and so
-  // are finding the form, typing and confirming: four separate rows only
-  // repeated what the title already said.
+  // are finding the form, typing and confirming.
   const steps: LoginStep[] = options.viaRiot
     ? [
         ...(options.closeLeague ? (["closeLeague"] as LoginStep[]) : []),
@@ -67,124 +106,149 @@ export function openLoginOverlay(options: {
   const states = new Map<LoginStep, StepState>(steps.map((step) => [step, "pending"]));
   // A patch replaces the launch label; it is not a separate row.
   let updating = false;
+  let updatePercent: number | null = null;
+  let finished = false;
   const label = (step: LoginStep) => {
     if (step === "launchGame" && updating) return t("login.step.updating");
     return step === "focus" && !options.viaRiot ? t("login.step.focusPrevious") : t(LABELS[step]);
   };
 
-  const overlay = fragment(`
-    <div class="login-overlay" role="dialog" aria-modal="true" aria-live="polite" tabindex="-1">
-      <div class="login-stage">
-        <div class="login-identity">
-        <div class="login-orbit">
-          <div class="login-loader" aria-hidden="true"></div>
-          <div class="login-emblem" hidden>${emblem(options.tier, 240, document.documentElement.dataset.mode === "tft" ? "tft" : "lol")}</div>
+  // Only one island at a time (a quick retry replaces the old one at once).
+  document.querySelectorAll(".login-island").forEach((old) => old.remove());
+
+  const island = fragment(`
+    <section class="login-island" role="status" aria-live="polite" aria-label="${esc(t("login.title"))}">
+      <div class="li-head">
+        <span class="li-mark" aria-hidden="true"></span>
+        <div class="li-text">
+          <div class="li-title"><strong class="li-state">${esc(t("login.title"))}</strong><span class="li-name">${esc(accountLabel(options.account))}</span></div>
+          <div class="li-line"><span class="li-label"></span></div>
         </div>
-        <h2 class="login-title">${esc(t("login.title"))}</h2>
-        <p class="login-account">${esc(accountLabel(options.account))}</p>
-        </div>
-        <div class="login-details">
-        <div class="login-progress" role="progressbar" aria-label="${esc(t("login.title"))}" aria-valuemin="0" aria-valuemax="${steps.length}" aria-valuenow="0"><span></span></div>
-        <ol class="login-steps">
-          ${steps
-            .map(
-              (step, index) => `<li data-step="${step}" class="pending" style="--i:${index}">
-                <span class="step-icon"></span><span class="step-label">${esc(label(step))}</span>
-              </li>`,
-            )
-            .join("")}
-        </ol>
-        <div class="login-update" hidden>
-          <span class="login-update-percent"></span>
-          <span class="login-update-eta" hidden></span>
-        </div>
-        <p class="login-message" hidden></p>
-        <div class="login-actions">
-          <button class="btn btn-ghost" data-login="cancel">${esc(t("common.cancel"))}</button>
-          <button class="btn btn-primary" data-login="close" hidden>${esc(t("common.close"))}</button>
-        </div>
+        <span class="li-count" aria-hidden="true"></span>
+        <button class="li-btn li-toggle" type="button" data-login="toggle" aria-expanded="false" aria-label="${esc(t("login.details"))}" data-tooltip="${esc(t("login.details"))}">${icon("chevron-down", 14)}</button>
+        <button class="li-btn li-close" type="button" data-login="cancel" aria-label="${esc(t("common.cancel"))}" data-tooltip="${esc(t("common.cancel"))}">${icon("x", 12)}</button>
+      </div>
+      <div class="li-track" role="progressbar" aria-label="${esc(t("login.title"))}" aria-valuemin="0" aria-valuemax="${steps.length}" aria-valuenow="0">
+        ${steps.map((step) => `<i data-step="${step}" class="pending" style="--n:${steps.indexOf(step)}"></i>`).join("")}
+      </div>
+      <div class="li-more">
+        <div class="li-more-inner">
+          <ol class="login-steps">
+            ${steps
+              .map(
+                (step, index) => `<li data-step="${step}" class="pending" style="--i:${index}">
+                  <span class="step-icon"></span><span class="step-label">${esc(label(step))}</span>
+                </li>`,
+              )
+              .join("")}
+          </ol>
+          <div class="login-update" hidden>
+            <span class="login-update-percent"></span>
+            <span class="login-update-eta" hidden></span>
+          </div>
         </div>
       </div>
-    </div>`);
-  $("#modal-root").append(overlay);
-  const progress = $(".login-progress", overlay);
-  // The client's loading animation plays while signing in; the crest replaces it with the result.
-  let stopLoader: (() => void) | null = hextechLoader($(".login-loader", overlay));
-  const showCrest = () => {
-    if (!stopLoader) return;
-    stopLoader();
-    stopLoader = null;
-    $(".login-loader", overlay).remove();
-    $(".login-emblem", overlay).hidden = false;
+    </section>`);
+  document.body.append(island);
+  const mark = $(".li-mark", island);
+  const track = $(".li-track", island);
+  const count = $(".li-count", island);
+  const closeButton = $<HTMLButtonElement>('[data-login="cancel"]', island);
+  mark.append(morphLoader("sm"));
+  flight(options.origin, mark);
+
+  /** The line under the name: the new text slides in, the old one slides out. */
+  const setLine = (text: string, tone: "" | "message" = "") => {
+    const line = $(".li-line", island);
+    const current = line.querySelector<HTMLElement>(".li-label:not(.is-out)");
+    if (current && current.textContent === text) {
+      current.classList.toggle("is-message", tone === "message");
+      return;
+    }
+    const next = document.createElement("span");
+    next.className = `li-label${tone === "message" ? " is-message" : ""}`;
+    next.textContent = text;
+    if (current && current.textContent && !reducedMotion()) {
+      current.classList.add("is-out");
+      window.setTimeout(() => current.remove(), 320);
+      next.classList.add("is-in");
+    } else {
+      current?.remove();
+    }
+    line.append(next);
   };
 
   const render = () => {
     let done = 0;
     steps.forEach((step) => {
       const state = states.get(step) ?? "pending";
-      const item = $(`[data-step="${step}"]`, overlay);
-      // The launch row is renamed while the game is patching.
+      if (state === "done") done++;
+      const segment = $(`.li-track [data-step="${step}"]`, island);
+      if (segment.className !== state) segment.className = state;
+      const item = $(`.login-steps [data-step="${step}"]`, island);
       const text = label(step);
       const caption = $(".step-label", item);
       if (caption.textContent !== text) caption.textContent = text;
       if (item.className === state) return;
       item.className = state;
-      const icons: Record<StepState, string> = {
-        pending: "",
-        active: "",
-        done: drawnCheck(20),
-        error: icon("x", 13),
-      };
+      const icons: Record<StepState, string> = { pending: "", active: "", done: drawnCheck(16), error: icon("x", 11) };
       const box = $(".step-icon", item);
       box.innerHTML = icons[state];
       if (state === "active") box.append(morphLoader("sm"));
     });
-    steps.forEach((step) => {
-      if (states.get(step) === "done") done++;
-    });
-    progress.style.setProperty("--login-progress", String(done / steps.length));
-    progress.setAttribute("aria-valuenow", String(done));
-    const current = steps.find(step => states.get(step) === "active");
-    progress.setAttribute("aria-valuetext", current ? label(current) : t(done === steps.length ? "login.step.done" : "login.title"));
+    const current = steps.find((step) => states.get(step) === "active");
+    // The game's patch fills the launch segment as it downloads.
+    const launch = track.querySelector<HTMLElement>('[data-step="launchGame"]');
+    launch?.style.setProperty("--p", updating && updatePercent !== null ? String(updatePercent / 100) : "");
+    if (!finished) {
+      count.textContent = updating && updatePercent !== null ? `${updatePercent}%` : `${Math.min(steps.length, done + (current ? 1 : 0))}/${steps.length}`;
+      if (current) setLine(label(current));
+    }
+    track.setAttribute("aria-valuenow", String(done));
+    track.setAttribute("aria-valuetext", current ? label(current) : t(done === steps.length ? "login.step.done" : "login.title"));
   };
 
-  // The result stays on screen until the user closes it.
   const hideUpdate = () => {
-    $(".login-update", overlay).hidden = true;
+    $(".login-update", island).hidden = true;
+    updatePercent = null;
   };
 
-  const finish = (kind: "success" | "info" | "error", message: string) => {
+  const finish = (kind: "success" | "info" | "error", title: string, message: string) => {
+    finished = true;
     hideUpdate();
-    showCrest();
-    overlay.classList.add(`is-${kind}`);
-    progress.setAttribute("aria-valuetext", $(".login-title", overlay).textContent ?? "");
-    const text = $(".login-message", overlay);
-    text.textContent = message;
-    text.hidden = !message;
-    $('[data-login="cancel"]', overlay).hidden = true;
-    const close = $<HTMLButtonElement>('[data-login="close"]', overlay);
-    close.hidden = false;
-    close.focus();
+    island.classList.add(`is-${kind}`, "is-finished");
+    $(".li-state", island).textContent = title;
+    mark.innerHTML = kind === "error" ? icon("x", 14) : kind === "info" ? icon("alert", 15) : drawnCheck(22);
+    mark.classList.remove("is-caught");
+    void mark.offsetWidth;
+    mark.classList.add("is-caught");
+    count.textContent = "";
+    if (message) setLine(message, "message");
+    track.setAttribute("aria-valuetext", title);
+    closeButton.disabled = false;
+    closeButton.dataset.login = "close";
+    closeButton.setAttribute("aria-label", t("common.close"));
+    closeButton.dataset.tooltip = t("common.close");
   };
 
+  let closing = false;
   const api: LoginOverlay = {
     step(step) {
-      const message = $(".login-message", overlay);
-      message.hidden = step !== "verification";
+      if (finished) return;
       if (step === "verification") {
-        message.textContent = t("login.step.verification");
-        progress.setAttribute("aria-valuetext", message.textContent);
+        island.classList.add("needs-you");
+        setLine(t("login.step.verification"), "message");
+        track.setAttribute("aria-valuetext", t("login.step.verification"));
         return;
       }
+      island.classList.remove("needs-you");
       if (step === "updating") {
-        // A patch belongs to the launch row: keep it active and say what is
-        // happening instead of adding a row that is usually skipped.
+        // A patch belongs to the launch row: keep it active and say what is happening.
         if (!states.has("launchGame")) return;
         updating = true;
         const index = steps.indexOf("launchGame");
         steps.forEach((candidate, position) => {
-          const state = states.get(candidate);
-          if (position < index && state !== "error") states.set(candidate, "done");
+          if (position < index && states.get(candidate) !== "error") states.set(candidate, "done");
         });
         states.set("launchGame", "active");
         render();
@@ -214,25 +278,26 @@ export function openLoginOverlay(options: {
       render();
     },
     update(progress) {
-      const line = $(".login-update", overlay);
+      const line = $(".login-update", island);
       if (!progress || progress.percent === null) {
         line.hidden = true;
+        updatePercent = null;
+        render();
         return;
       }
       const percent = Math.round(Math.min(100, Math.max(0, progress.percent)));
+      updatePercent = percent;
       $(".login-update-percent", line).textContent = t("login.update.percent", { percent });
       const eta = $(".login-update-eta", line);
       const remaining = progress.remainingMs ?? 0;
       eta.hidden = remaining <= 0;
-      if (remaining > 0) {
-        eta.textContent = t("login.update.remaining", { time: formatRemaining(remaining) });
-      }
+      if (remaining > 0) eta.textContent = t("login.update.remaining", { time: formatRemaining(remaining) });
       line.hidden = false;
+      render();
     },
     succeed(title, detail) {
       api.step("done");
-      $(".login-title", overlay).textContent = title;
-      finish("success", detail);
+      finish("success", title, detail);
     },
     finishInClient() {
       updating = false;
@@ -240,8 +305,7 @@ export function openLoginOverlay(options: {
         if (states.get(step) === "active" && step !== "signIn") states.set(step, "done");
       });
       render();
-      $(".login-title", overlay).textContent = t("login.finishTitle");
-      finish("info", t("toast.finishSignIn"));
+      finish("info", t("login.finishTitle"), t("toast.finishSignIn"));
     },
     fail(message, title = t("login.failed")) {
       updating = false;
@@ -249,36 +313,48 @@ export function openLoginOverlay(options: {
         if (states.get(step) === "active") states.set(step, "error");
       });
       render();
-      $(".login-title", overlay).textContent = title;
-      finish("error", message);
+      finish("error", title, message);
+    },
+    nudge() {
+      if (reducedMotion()) return;
+      island.classList.remove("is-nudged");
+      void island.offsetWidth;
+      island.classList.add("is-nudged");
     },
     close() {
-      showCrest();
-      document.removeEventListener("keydown", onKey, true);
-      if (overlay.isConnected) void leave(overlay, "login-out");
+      if (closing) return;
+      closing = true;
+      if (island.isConnected) void leave(island, "li-out");
     },
   };
 
-  const onKey = (event: KeyboardEvent) => {
-    if (event.key === "Tab") {
-      event.preventDefault();
-      event.stopPropagation();
-      const button = overlay.querySelector<HTMLButtonElement>("button:not([hidden]):not(:disabled)");
-      (button ?? overlay).focus();
+  island.addEventListener("click", (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-login]");
+    if (!button) {
+      // A click on the island itself opens or folds the steps.
+      if (!(event.target as HTMLElement).closest(".li-more")) $<HTMLButtonElement>('[data-login="toggle"]', island).click();
       return;
     }
+    const action = button.dataset.login;
+    if (action === "toggle") {
+      const open = !island.classList.contains("is-open");
+      island.classList.toggle("is-open", open);
+      button.setAttribute("aria-expanded", String(open));
+    } else if (action === "cancel") {
+      button.disabled = true;
+      island.classList.add("is-cancelling");
+      options.onCancel();
+    } else if (action === "close") {
+      api.close();
+    }
+  });
+  // Esc only matters while the keyboard is inside the island; the app keeps its own keys.
+  island.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
     event.stopPropagation();
-    if ($('[data-login="close"]', overlay).hidden) options.onCancel();
-    else api.close();
-  };
-  document.addEventListener("keydown", onKey, true);
-  $('[data-login="cancel"]', overlay).addEventListener("click", () => {
-    $('[data-login="cancel"]', overlay).setAttribute("disabled", "");
-    options.onCancel();
+    if (finished) api.close();
+    else closeButton.click();
   });
-  $('[data-login="close"]', overlay).addEventListener("click", () => api.close());
-  $('[data-login="cancel"]', overlay).focus();
   render();
   return api;
 }

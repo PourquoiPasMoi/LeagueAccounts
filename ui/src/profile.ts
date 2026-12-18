@@ -293,7 +293,7 @@ export function openProfile(context: ProfileContext): void {
 
   const onKey = (event: KeyboardEvent) => {
     // A dialog opened from the page (login confirm, edit) owns the keyboard.
-    if (document.querySelector("#modal-root > .overlay:not(.overlay-out), .login-overlay")) return;
+    if (document.querySelector("#modal-root > .overlay:not(.overlay-out)")) return;
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -1197,7 +1197,7 @@ export function openSkinFinder(options: {
     previousFocus?.focus?.();
   };
   const onKey = (event: KeyboardEvent) => {
-    if (document.querySelector("#modal-root > .overlay:not(.overlay-out), .login-overlay")) return;
+    if (document.querySelector("#modal-root > .overlay:not(.overlay-out)")) return;
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopImmediatePropagation();
