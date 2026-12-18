@@ -1,10 +1,9 @@
 //! Music player (off by default, Settings › Music): playlists of YouTube songs.
 //!
 //! Sound comes from YouTube's own embedded player in the page (kept tiny and
-//! hidden, so YouTube sends its smallest video with the sound). YouTube blocks
-//! audio-only downloads by other apps (stream answers 403 after the first
-//! piece, then "confirm you're not a bot"), and getting around that is not
-//! something this app does.
+//! hidden, so YouTube sends its smallest video with the sound). Songs can also
+//! be saved as MP3 files (`mp3`): there the player service is asked as a
+//! client that gets whole sound files, the way DownLite does it.
 //!
 //! This module keeps the playlists (`music-library.json`), reads song names
 //! and playlists (YouTube's app API with the Android VR client: small answers,
@@ -19,6 +18,8 @@ use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, SystemTime};
 
 mod deezer;
+pub mod mp3;
+mod mux;
 mod matcher;
 mod spotify;
 mod textlist;
@@ -70,11 +71,39 @@ pub struct Prefs {
     pub speed: u32,
     /// The small now playing box kept above other programs.
     pub overlay: Overlay,
+    /// Where and how songs are saved as MP3 files.
+    pub mp3: Mp3Prefs,
 }
 
 impl Default for Prefs {
     fn default() -> Self {
-        Self { enabled: false, speed: 256, overlay: Overlay::default() }
+        Self { enabled: false, speed: 256, overlay: Overlay::default(), mp3: Mp3Prefs::default() }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Mp3Prefs {
+    /// "" = `Music\League Companion` in the user's folder.
+    pub folder: String,
+    /// kbit/s, one of `mp3::QUALITIES`.
+    pub quality: u32,
+}
+
+impl Default for Mp3Prefs {
+    fn default() -> Self {
+        Self { folder: String::new(), quality: 192 }
+    }
+}
+
+impl Mp3Prefs {
+    /// The folder actually used.
+    pub fn root(&self) -> PathBuf {
+        if !self.folder.trim().is_empty() {
+            return PathBuf::from(self.folder.trim());
+        }
+        let home = std::env::var_os("USERPROFILE").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
+        home.join("Music").join("League Companion")
     }
 }
 
@@ -186,6 +215,9 @@ pub fn prefs() -> Prefs {
 
 pub fn set_prefs(mut prefs: Prefs) -> Result<Prefs, &'static str> {
     prefs.overlay.tidy();
+    if !mp3::QUALITIES.contains(&prefs.mp3.quality) {
+        prefs.mp3.quality = 192;
+    }
     let path = prefs_file().ok_or("file_write")?;
     let body = serde_json::to_vec_pretty(&prefs).map_err(|_| "file_write")?;
     std::fs::write(path, body).map_err(|_| "file_write")?;

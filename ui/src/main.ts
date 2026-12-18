@@ -29,7 +29,7 @@ import "./anim.css";
 import { openRecordings } from "./recordings";
 import { openPatchNotes } from "./patchnotes";
 import { askBackupPassphrase, autoAcceptSection, remotePage, sendRemoteTexts, watchRemoteNote, companionNav, companionPages, guideDue, openGuide, openOverview, sendNotifyTexts, wireCompanionSettings } from "./companion";
-import { initMusic, musicOn, musicOverlay, musicSpeed, openMusic, setMusicEnabled, setMusicOverlay } from "./music";
+import { initMusic, musicMp3, musicOn, musicOverlay, musicSpeed, openMusic, setMusicEnabled, setMusicMp3, setMusicOverlay } from "./music";
 import type { DecayInfo, DiscordWebhook, ModeRule, RecorderPrefs, RecorderStatus } from "./api";
 import { experimentalOn, initBuilds, openCurrentBuild, resumeChampSelect, setExperimental, trackGames } from "./builds";
 import type { SessionStatus, SkinOwner } from "./api";
@@ -1253,6 +1253,20 @@ async function openSettings(): Promise<void> {
             })
             .join("")}</select></div></label>
         <p class="settings-note">${esc(t("settings.musicSpeedHint"))}</p>
+          <div class="settings-group mp3-settings" data-settings-ignore>
+            <h4 class="settings-group-title">${esc(t("settings.mp3"))}</h4>
+            <div class="rec-folder">
+              <span class="toggle-text"><strong>${esc(t("settings.mp3Folder"))}</strong><span data-mp3-root>…</span></span>
+              <button type="button" class="btn btn-ghost" data-mp3-pick>${esc(t("settings.mp3Change"))}</button>
+              <button type="button" class="btn btn-ghost" data-mp3-open>${esc(t("settings.mp3Open"))}</button>
+            </div>
+            <p class="settings-note">${esc(t("settings.mp3Hint"))}</p>
+            <label class="field inline"><span>${esc(t("settings.mp3Quality"))}</span>
+              <div class="select-wrap"><select name="mp3Quality">${[128, 192, 320]
+                .map((value) => `<option value="${value}" ${musicMp3().quality === value ? "selected" : ""}>${value} kbit/s</option>`)
+                .join("")}</select></div></label>
+            <p class="settings-note">${esc(t("settings.mp3QualityHint"))}</p>
+          </div>
           <div class="settings-group ov-settings" data-settings-ignore>
             <h4 class="settings-group-title">${esc(t("settings.overlay"))}</h4>
             ${toggle("overlayEnabled", musicOverlay().enabled, t("settings.overlayEnabled"), t("settings.overlayHint"))}
@@ -1426,6 +1440,28 @@ async function openSettings(): Promise<void> {
         }
       };
       window.addEventListener("keydown", renameKeys, true);
+      // MP3 files: saved at once.
+      const mp3Box = root.querySelector<HTMLElement>(".mp3-settings");
+      if (mp3Box) {
+        const showRoot = () => void api.musicMp3Root().then((path) => ($("[data-mp3-root]", mp3Box).textContent = path)).catch(() => undefined);
+        showRoot();
+        mp3Box.addEventListener("click", (event) => {
+          const target = event.target as HTMLElement;
+          if (target.closest("[data-mp3-open]")) void api.openMusicFolder("").catch((error) => toast("error", describeError(error)));
+          if (target.closest("[data-mp3-pick]")) {
+            void (async () => {
+              const folder = await api.pickMusicFolder(t("settings.mp3Folder")).catch(() => null);
+              if (!folder) return;
+              await setMusicMp3(folder, musicMp3().quality).catch((error) => toast("error", describeError(error)));
+              showRoot();
+            })();
+          }
+        });
+        mp3Box.addEventListener("change", (event) => {
+          const field = event.target as HTMLSelectElement;
+          if (field.name === "mp3Quality") void setMusicMp3(musicMp3().folder, Number(field.value)).catch((error) => toast("error", describeError(error)));
+        });
+      }
       // Music overlay: saved at once; a key is set by clicking its keycap, then pressing the key.
       const overlayBox = root.querySelector<HTMLElement>(".ov-settings");
       let overlayKey = "";

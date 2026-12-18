@@ -1,5 +1,43 @@
 [
  {
+  "version": "5.26.0",
+  "date": "2026-12-18",
+  "items": {
+   "en": [
+    "Save your music as MP3: a download button beside every song and a Save as MP3 button on each playlist. The app downloads the sound and makes the MP3 by itself, with the song's name, artist and cover inside the file.",
+    "Every playlist gets its own folder. Pick the main folder and the quality (128, 192 or 320 kbit/s) in Settings › Music."
+   ],
+   "tr": [
+    "Müziğini MP3 olarak kaydet: her şarkının yanında bir indirme düğmesi ve her çalma listesinde MP3 olarak kaydet düğmesi. Uygulama sesi indirir ve MP3'ü kendisi hazırlar; dosyada şarkının adı, sanatçısı ve kapağı bulunur.",
+    "Her çalma listesi kendi klasörünü alır. Ana klasörü ve kaliteyi (128, 192 veya 320 kbit/s) Ayarlar › Müzik'ten seç."
+   ],
+   "de": [
+    "Speichere deine Musik als MP3: ein Download-Knopf neben jedem Song und ein Als-MP3-speichern-Knopf in jeder Playlist. Die App lädt den Ton herunter und erstellt die MP3 selbst, mit Titel, Künstler und Cover in der Datei.",
+    "Jede Playlist bekommt ihren eigenen Ordner. Hauptordner und Qualität (128, 192 oder 320 kbit/s) wählst du unter Einstellungen › Musik."
+   ],
+   "es": [
+    "Guarda tu música en MP3: un botón de descarga junto a cada canción y un botón Guardar como MP3 en cada lista. La aplicación descarga el sonido y crea el MP3 por sí misma, con el título, el artista y la carátula dentro del archivo.",
+    "Cada lista tiene su propia carpeta. Elige la carpeta principal y la calidad (128, 192 o 320 kbit/s) en Ajustes › Música."
+   ],
+   "fr": [
+    "Enregistrez votre musique en MP3 : un bouton de téléchargement à côté de chaque chanson et un bouton Enregistrer en MP3 sur chaque playlist. L'application télécharge le son et crée le MP3 elle-même, avec le titre, l'artiste et la pochette dans le fichier.",
+    "Chaque playlist a son propre dossier. Choisissez le dossier principal et la qualité (128, 192 ou 320 kbit/s) dans Paramètres › Musique."
+   ],
+   "pt": [
+    "Guarde a sua música em MP3: um botão de transferência ao lado de cada música e um botão Guardar como MP3 em cada lista. A aplicação transfere o som e cria o MP3 sozinha, com o nome, o artista e a capa dentro do ficheiro.",
+    "Cada lista tem a sua própria pasta. Escolha a pasta principal e a qualidade (128, 192 ou 320 kbit/s) em Definições › Música."
+   ],
+   "zh": [
+    "将音乐保存为 MP3：每首歌旁边都有下载按钮，每个播放列表都有“保存为 MP3”按钮。应用会自行下载声音并生成 MP3，文件中带有歌曲名称、艺人和封面。",
+    "每个播放列表都有自己的文件夹。在 设置 › 音乐 中选择主文件夹和质量（128、192 或 320 kbit/s）。"
+   ],
+   "zhTw": [
+    "將音樂儲存為 MP3：每首歌旁邊都有下載按鈕，每個播放清單都有「儲存為 MP3」按鈕。應用程式會自行下載聲音並產生 MP3，檔案中帶有歌曲名稱、藝人和封面。",
+    "每個播放清單都有自己的資料夾。在 設定 › 音樂 中選擇主資料夾和品質（128、192 或 320 kbit/s）。"
+   ]
+  }
+ },
+ {
   "version": "5.25.0",
   "date": "2026-12-18",
   "items": {

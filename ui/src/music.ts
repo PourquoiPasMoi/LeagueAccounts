@@ -9,7 +9,8 @@
 // drawing (Rust hides it), so every animation here stops by itself.
 
 import { ApiError, api, events, musicCover,
-  playlistCover, type MusicLibrary, type MusicOverlay, type MusicPlaylist, type MusicTrack } from "./api";
+  playlistCover, type MusicLibrary, type MusicMp3, type MusicOverlay, type MusicPlaylist, type MusicSaveStatus, type MusicTrack } from "./api";
+import { drawnCheck } from "./anim";
 import { $, contextMenu, esc, fragment, modal, toast } from "./dom";
 import { icon } from "./icons";
 import { errorText, t } from "./i18n";
@@ -27,6 +28,13 @@ export const musicSpeed = (): number => speed;
 let overlayPrefs: MusicOverlay = { enabled: false, opacity: 85, design: "strip", keyInteract: "Shift+F9", keyShow: "Shift+F10", keyToggle: "", keyNext: "", keyPrevious: "", keyVolumeUp: "", keyVolumeDown: "" };
 /** The overlay's settings (Settings › Music). */
 export const musicOverlay = (): MusicOverlay => overlayPrefs;
+let mp3Prefs: MusicMp3 = { folder: "", quality: 192 };
+/** Where and how songs are saved as MP3 (Settings › Music). */
+export const musicMp3 = (): MusicMp3 => mp3Prefs;
+export async function setMusicMp3(folder: string, quality: number): Promise<MusicMp3> {
+  mp3Prefs = (await api.setMusicMp3(folder, quality)).mp3;
+  return mp3Prefs;
+}
 /** Saved at once; the answer is what was kept (unusable or doubled keys are cleared). */
 export async function setMusicOverlay(next: MusicOverlay): Promise<MusicOverlay> {
   const saved = await api.setMusicPrefs({ enabled, speed, overlay: next });
@@ -536,6 +544,166 @@ let searching = false;
 
 const playlistById = (id: string): MusicPlaylist | undefined => library.playlists.find((playlist) => playlist.id === id);
 
+// ---------------------------------------------------------------- MP3 files
+
+/** The save queue as Rust last told it; ids of songs that have a file in this view's folder. */
+let saveStatus: MusicSaveStatus | null = null;
+let savedIds = new Set<string>();
+/** The view `savedIds` belongs to (a playlist id or "search"). */
+let savedView = "";
+/** How many songs the view had at that look (a search or an added song changes it). */
+let savedCount = 0;
+
+type SaveState = "idle" | "queued" | "saving" | "saved" | "failed";
+
+/** One song's share of the work done: downloading is the first half, making the MP3 the second. */
+const songShare = (status: MusicSaveStatus): number => (status.step ? 0.5 : 0) + Math.min(1, status.share) / 2;
+
+function fileState(id: string): SaveState {
+  const status = saveStatus;
+  if (status?.current?.id === id) return "saving";
+  if (status?.queue.includes(id)) return "queued";
+  if (savedIds.has(id)) return "saved";
+  if (status?.failedIds.includes(id)) return "failed";
+  return "idle";
+}
+
+const saveLabel = (state: SaveState): string =>
+  state === "saved" ? t("music.savedMp3") : state === "queued" ? t("music.saveQueued") : state === "failed" ? t("music.saveFailedOne") : state === "saving" ? t("music.saveTitle") : t("music.saveMp3");
+
+const saveGlyph = (state: SaveState): string => (state === "saved" ? drawnCheck(14, false) : state === "failed" ? icon("alert", 14) : icon("download", 14));
+
+/** The download button of a song: a ring fills while it saves, the arrow
+ *  drops in a loop, then a check draws itself. */
+function saveButton(id: string): string {
+  const state = fileState(id);
+  const share = state === "saving" && saveStatus ? songShare(saveStatus) : 0;
+  return `<button type="button" class="icon-btn music-dl" data-row-action="save" data-save-id="${esc(id)}" data-state="${state}" style="--p:${share.toFixed(3)}" data-tooltip="${esc(saveLabel(state))}" aria-label="${esc(saveLabel(state))}">
+    <svg class="dl-ring" viewBox="0 0 24 24" aria-hidden="true"><circle class="dl-track" cx="12" cy="12" r="10.5" pathLength="1"/><circle class="dl-fill" cx="12" cy="12" r="10.5" pathLength="1"/></svg>
+    <span class="dl-glyph">${saveGlyph(state)}</span>
+  </button>`;
+}
+
+/** The songs and the folder ("" = main folder) of the view shown. */
+function viewSongs(): { tracks: MusicTrack[]; album: string } {
+  const playlist = playlistById(view);
+  return playlist ? { tracks: playlist.tracks, album: playlist.name } : { tracks: results, album: "" };
+}
+
+/** Which songs of the view already have a file (one quick look at the disk). */
+async function refreshSaved(): Promise<void> {
+  const shown = view;
+  const { tracks, album } = viewSongs();
+  if (!tracks.length) return;
+  const ids = await api.musicSaved(tracks, album).catch(() => null);
+  if (!ids || shown !== view) return;
+  savedIds = new Set(ids);
+  savedView = shown;
+  paintSaves();
+}
+
+/** Brings every download button, the playlist's button and the side box up to date, in place. */
+function paintSaves(): void {
+  if (!overlay) return;
+  overlay.querySelectorAll<HTMLElement>(".music-dl").forEach((button) => {
+    const id = button.dataset.saveId ?? "";
+    const state = fileState(id);
+    if (button.dataset.state !== state) {
+      button.dataset.state = state;
+      button.querySelector(".dl-glyph")!.innerHTML = saveGlyph(state);
+      button.dataset.tooltip = saveLabel(state);
+      button.setAttribute("aria-label", saveLabel(state));
+    }
+    button.style.setProperty("--p", (state === "saving" && saveStatus ? songShare(saveStatus) : 0).toFixed(3));
+  });
+  const all = overlay.querySelector<HTMLElement>('[data-music="save-all"]');
+  const playlist = playlistById(view);
+  if (all && playlist) {
+    const states = playlist.tracks.map((track) => fileState(track.id));
+    const saved = states.filter((state) => state === "saved").length;
+    const busy = states.some((state) => state === "saving" || state === "queued");
+    const complete = playlist.tracks.length > 0 && saved === playlist.tracks.length;
+    const saving = states.indexOf("saving");
+    const progress = (saved + (saving >= 0 && saveStatus ? songShare(saveStatus) : 0)) / Math.max(1, playlist.tracks.length);
+    all.dataset.state = busy ? "saving" : complete ? "saved" : "idle";
+    all.style.setProperty("--p", progress.toFixed(3));
+    const text = busy ? t("music.savingCount", { done: saved, total: playlist.tracks.length }) : complete ? t("music.savedMp3") : t("music.saveMp3");
+    const label = all.querySelector<HTMLElement>(".dl-label")!;
+    if (label.textContent !== text) label.textContent = text;
+    const glyph = complete && !busy ? "saved" : "download";
+    if (all.dataset.glyph !== glyph) {
+      all.dataset.glyph = glyph;
+      all.querySelector(".dl-glyph")!.innerHTML = glyph === "saved" ? drawnCheck(14, false) : icon("download", 14);
+    }
+  }
+  renderSaveBox();
+}
+
+/** The box at the foot of the side list: what is being saved, or what was. */
+function renderSaveBox(): void {
+  const box = overlay?.querySelector<HTMLElement>(".music-save");
+  if (!box) return;
+  const status = saveStatus;
+  const total = status ? status.done + status.failed + status.queued + (status.current ? 1 : 0) : 0;
+  if (!status || !total) {
+    box.hidden = true;
+    box.innerHTML = "";
+    return;
+  }
+  const running = status.running && Boolean(status.current || status.queued);
+  const share = (status.done + status.failed + (status.current ? songShare(status) : 0)) / total;
+  const mode = running ? "running" : "done";
+  if (box.dataset.mode !== mode || box.hidden) {
+    box.hidden = false;
+    box.dataset.mode = mode;
+    box.innerHTML = running
+      ? `<div class="music-save-head"><span class="music-save-icon">${icon("download", 13)}</span><strong></strong>
+           <button type="button" class="icon-btn" data-music="save-stop" data-tooltip="${esc(t("music.saveStop"))}" aria-label="${esc(t("music.saveStop"))}">${icon("x", 12)}</button></div>
+         <span class="music-save-song"></span>
+         <span class="music-save-bar" aria-hidden="true"><i></i></span>`
+      : `<div class="music-save-head"><span class="music-save-icon is-done">${drawnCheck(13, false)}</span><strong></strong>
+           <button type="button" class="icon-btn" data-music="save-dismiss" aria-label="${esc(t("common.close"))}">${icon("x", 12)}</button></div>
+         <span class="music-save-song"></span>
+         <button type="button" class="btn btn-ghost music-save-open" data-music="save-open">${icon("folder-open", 13)}<span>${esc(t("music.openFolder"))}</span></button>`;
+  }
+  const head = box.querySelector<HTMLElement>("strong")!;
+  const song = box.querySelector<HTMLElement>(".music-save-song")!;
+  if (running) {
+    head.textContent = `${t("music.saveTitle")} · ${status.done + status.failed + 1}/${total}`;
+    song.textContent = status.current ? `${status.step ? t("music.saveStepEncode") : t("music.saveStepDownload")}: ${status.current.title}` : "";
+    box.style.setProperty("--p", share.toFixed(3));
+  } else {
+    head.textContent = status.done === 1 ? t("music.saveDoneOne") : t("music.saveDoneMany", { count: status.done });
+    song.textContent = status.failed ? t("music.saveSomeFailed", { count: status.failed }) : "";
+    song.classList.toggle("is-failed", status.failed > 0);
+  }
+}
+
+/** Puts songs in the queue; songs that already have a file are left out. */
+async function saveSongs(tracks: MusicTrack[], album: string): Promise<void> {
+  const wanted = tracks.filter((track) => fileState(track.id) !== "saved" && fileState(track.id) !== "saving" && fileState(track.id) !== "queued");
+  if (!wanted.length) return;
+  try {
+    saveStatus = await api.musicSave(wanted, album);
+    paintSaves();
+  } catch (error) {
+    toast("error", error instanceof ApiError ? errorText(error.code) : t("err.music_save_failed"));
+  }
+}
+
+/** A new state from Rust: repaint, and look at the disk when a song finished. */
+function onSaveStatus(status: MusicSaveStatus): void {
+  const before = saveStatus;
+  saveStatus = status;
+  const finished = !before || before.done !== status.done || before.current?.id !== status.current?.id;
+  if (before && status.failed > before.failed && status.error) toast("error", errorText(status.error));
+  if (before?.running && !status.running && status.done) {
+    toast("success", status.done === 1 ? t("music.saveDoneOne") : t("music.saveDoneMany", { count: status.done }));
+  }
+  if (finished && pageOpen) void refreshSaved();
+  else paintSaves();
+}
+
 function trackRow(track: MusicTrack, position: number, source: string, editable: boolean, count: number): string {
   const isCurrent = queueSource === source && current()?.id === track.id && index === position;
   return `
@@ -544,6 +712,7 @@ function trackRow(track: MusicTrack, position: number, source: string, editable:
       <img class="music-row-cover" src="${esc(musicCover(track.id, "lo"))}" alt="" loading="lazy" decoding="async"/>
       <span class="music-row-text"><strong>${esc(track.title)}</strong><span>${esc(track.artist)}</span></span>
       <span class="music-row-length">${track.duration ? clockText(track.duration) : ""}</span>
+      ${saveButton(track.id)}
       <span class="music-row-actions">
         ${
           editable
@@ -576,7 +745,9 @@ function renderNav(): void {
         )
         .join("")}
     </div>
+    <div class="music-save" hidden></div>
     <button type="button" class="btn btn-ghost music-import" data-music="import">${icon("download", 14)}<span>${esc(t("music.import"))}</span></button>`;
+  renderSaveBox();
 }
 
 function renderMain(): void {
@@ -646,6 +817,7 @@ function renderMain(): void {
           <button type="button" class="btn btn-primary" data-music="play-all"${playlist.tracks.length ? "" : " disabled"}>${icon("play", 14)}<span>${esc(t("music.play"))}</span></button>
           <button type="button" class="btn" data-music="shuffle-all"${playlist.tracks.length ? "" : " disabled"}>${icon("shuffle", 14)}<span>${esc(t("music.shuffle"))}</span></button>
           <button type="button" class="btn btn-ghost" data-music="add">${icon("plus", 14)}<span>${esc(t("music.addSongs"))}</span></button>
+          <button type="button" class="btn btn-ghost music-save-all" data-music="save-all" data-state="idle" data-glyph="download" style="--p:0"${playlist.tracks.length ? "" : " disabled"}><span class="dl-glyph">${icon("download", 14)}</span><span class="dl-label">${esc(t("music.saveMp3"))}</span></button>
           <button type="button" class="icon-btn music-more" data-music="more" aria-label="${esc(t("music.more"))}" data-tooltip="${esc(t("music.more"))}">${icon("more", 16)}</button>
         </div>
       </div>
@@ -658,6 +830,13 @@ function renderMain(): void {
       }
     </div>`;
   main.scrollTop = scroll;
+  // The disk is looked at when the view changes, and after each saved song.
+  const fresh = savedView !== view || savedCount !== viewSongs().tracks.length;
+  if (savedView !== view) savedIds = new Set();
+  savedView = view;
+  savedCount = viewSongs().tracks.length;
+  paintSaves();
+  if (fresh) void refreshSaved();
 }
 
 /** Songs coming after the current one: the rest of the list, or what shuffle has not played yet. */
@@ -1016,6 +1195,11 @@ async function changeCover(playlist: MusicPlaylist): Promise<void> {
 function moreMenu(playlist: MusicPlaylist, x: number, y: number): void {
   contextMenu(x, y, [
     {
+      icon: "folder-open",
+      label: t("music.openFolder"),
+      run: () => void api.openMusicFolder(playlist.name).catch(() => undefined),
+    },
+    {
       icon: "pencil",
       label: t("music.rename"),
       run: () =>
@@ -1194,6 +1378,12 @@ export async function openMusic(): Promise<void> {
     if (rowAction && row) {
       const position = Number(row.dataset.row);
       const action = rowAction.dataset.rowAction;
+      if (action === "save") {
+        const track = playlist ? playlist.tracks[position] : results[position];
+        if (track && fileState(track.id) === "saved") void api.openMusicFolder(playlist?.name ?? "");
+        else if (track) void saveSongs([track], playlist?.name ?? "");
+        return;
+      }
       if (action === "add") {
         const rect = rowAction.getBoundingClientRect();
         const track = results[position];
@@ -1247,6 +1437,16 @@ export async function openMusic(): Promise<void> {
     if (playlist && action === "shuffle-all") playList(playlist.tracks, playlist.id, 0, true);
     if (playlist && action === "add") void addSongs(playlist, button);
     if (playlist && action === "cover") void changeCover(playlist);
+    if (playlist && action === "save-all") {
+      if (button.dataset.state === "saved") void api.openMusicFolder(playlist.name);
+      else void saveSongs(playlist.tracks, playlist.name);
+    }
+    if (action === "save-stop") void api.musicSaveCancel();
+    if (action === "save-open") void api.openMusicFolder("").catch(() => undefined);
+    if (action === "save-dismiss") {
+      saveStatus = saveStatus && { ...saveStatus, done: 0, failed: 0, failedIds: [] };
+      renderSaveBox();
+    }
     if (playlist && action === "more") {
       const rect = button.getBoundingClientRect();
       moreMenu(playlist, rect.left, rect.bottom + 4);
@@ -1551,6 +1751,8 @@ export async function initMusic(): Promise<void> {
       paintControls();
     }
   });
+  void events.onMusicSave(onSaveStatus);
+  void api.musicSaveStatus().then((status) => (saveStatus = status)).catch(() => undefined);
   // Saved progress every 10 s while playing (cheap, survives a crash).
   window.setInterval(() => playing && saveState(), 10_000);
   try {
@@ -1558,6 +1760,7 @@ export async function initMusic(): Promise<void> {
     enabled = prefs.enabled;
     speed = prefs.speed ?? 256;
     if (prefs.overlay) overlayPrefs = prefs.overlay;
+    if (prefs.mp3) mp3Prefs = prefs.mp3;
   } catch {
     enabled = false;
   }

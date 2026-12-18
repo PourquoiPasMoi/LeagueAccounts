@@ -672,6 +672,32 @@ export interface MusicPrefs {
   /** Download speed cap in kbit/s, 0 = none. */
   speed: number;
   overlay: MusicOverlay;
+  mp3: MusicMp3;
+}
+
+/** Where and how songs are saved as MP3 files. */
+export interface MusicMp3 {
+  /** "" = Music\\League Companion. */
+  folder: string;
+  /** kbit/s: 128, 192 or 320. */
+  quality: number;
+}
+
+/** The queue of songs being saved as MP3 (one at a time). */
+export interface MusicSaveStatus {
+  current: MusicTrack | null;
+  /** 0 = downloading, 1 = making the MP3. */
+  step: number;
+  /** 0..1 of the step. */
+  share: number;
+  queued: number;
+  queue: string[];
+  done: number;
+  failed: number;
+  failedIds: string[];
+  running: boolean;
+  error: string;
+  folder: string;
 }
 
 export interface OverlayState {
@@ -796,7 +822,17 @@ export const api = {
   /** Live numbers for everyone (local only); null before the match starts. */
   liveStats: () => call<LiveStats | null>("live_stats"),
   musicPrefs: () => call<MusicPrefs>("music_prefs"),
-  setMusicPrefs: (prefs: MusicPrefs) => call<MusicPrefs>("set_music_prefs", { prefs }),
+  setMusicPrefs: (prefs: Omit<MusicPrefs, "mp3">) => call<MusicPrefs>("set_music_prefs", { prefs }),
+  /** Songs into the MP3 queue; `album` = the playlist (its own folder), "" = the main folder. */
+  musicSave: (tracks: MusicTrack[], album: string) => call<MusicSaveStatus>("music_save", { tracks, album }),
+  musicSaveStatus: () => call<MusicSaveStatus>("music_save_status"),
+  musicSaveCancel: () => call<void>("music_save_cancel"),
+  /** Ids of these songs that already have an MP3 file. */
+  musicSaved: (tracks: MusicTrack[], album: string) => call<string[]>("music_saved", { tracks, album }),
+  setMusicMp3: (folder: string, quality: number) => call<MusicPrefs>("set_music_mp3", { folder, quality }),
+  musicMp3Root: () => call<string>("music_mp3_root"),
+  pickMusicFolder: (title: string) => call<string | null>("pick_music_folder", { title }),
+  openMusicFolder: (album: string) => call<void>("open_music_folder", { album }),
   overlayState: () => call<OverlayState>("overlay_state"),
   overlayDrag: (phase: "start" | "move" | "end", dx: number, dy: number) => call<void>("overlay_drag", { phase, dx, dy }),
   overlayUnlock: (unlocked: boolean) => call<void>("overlay_unlock", { unlocked }),
@@ -1552,6 +1588,7 @@ export const events = {
   /** The window went to the tray (false) or came back (true). */
   /** Tray player: the song or its state changed. */
   onMusicNow: (handler: (now: MusicNow | null) => void): Promise<UnlistenFn> => listen<MusicNow | null>("music-now", (event) => handler(event.payload)),
+  onMusicSave: (handler: (status: MusicSaveStatus) => void): Promise<UnlistenFn> => listen<MusicSaveStatus>("music-save", (event) => handler(event.payload)),
   onOverlayState: (handler: (state: OverlayState) => void): Promise<UnlistenFn> => listen<OverlayState>("overlay-state", (event) => handler(event.payload)),
   onWindowVisible: (handler: (visible: boolean) => void): Promise<UnlistenFn> => listen<boolean>("window-visible", (event) => handler(event.payload)),
 };

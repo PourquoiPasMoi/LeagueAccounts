@@ -33,10 +33,12 @@ pub async fn music_prefs() -> CommandResult<Prefs> {
 pub async fn set_music_prefs(app: AppHandle, prefs: Prefs) -> CommandResult<Prefs> {
     let saved = run(move || {
         // The overlay's place is set by dragging it, never by the settings page.
-        let stored = music::prefs().overlay;
+        let stored = music::prefs();
         let mut prefs = prefs;
-        prefs.overlay.x = stored.x;
-        prefs.overlay.y = stored.y;
+        prefs.overlay.x = stored.overlay.x;
+        prefs.overlay.y = stored.overlay.y;
+        // MP3 settings have their own command.
+        prefs.mp3 = stored.mp3;
         music::set_prefs(prefs)
     })
     .await?;
@@ -562,4 +564,217 @@ pub fn serve(path: &str) -> tauri::http::Response<Vec<u8>> {
         },
         _ => empty(404),
     }
+}
+
+// ---------------------------------------------------------------- MP3 files
+
+/// Songs waiting to be saved as MP3, one at a time in its own thread.
+struct SaveJob {
+    track: Track,
+    /// The playlist's name ("" = a search result): the album tag and a folder.
+    album: String,
+}
+
+#[derive(Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SaveStatus {
+    /// The song being saved now.
+    current: Option<Track>,
+    /// 0 = downloading, 1 = making the MP3.
+    step: u8,
+    /// 0..1 of the current step.
+    share: f64,
+    queued: usize,
+    /// Ids of the songs waiting, in order.
+    queue: Vec<String>,
+    done: usize,
+    failed: usize,
+    /// Ids of the songs that could not be saved since the queue started.
+    failed_ids: Vec<String>,
+    /// The queue is being worked on (done and failed count from its start).
+    running: bool,
+    /// The last error code, for a failed song.
+    error: String,
+    /// The folder of the last saved song.
+    folder: String,
+}
+
+static SAVE_QUEUE: Mutex<Vec<SaveJob>> = Mutex::new(Vec::new());
+static SAVE_STATUS: Mutex<Option<SaveStatus>> = Mutex::new(None);
+static SAVE_CANCEL: AtomicBool = AtomicBool::new(false);
+static SAVE_EMITTED: AtomicU64 = AtomicU64::new(0);
+
+fn save_status() -> SaveStatus {
+    SAVE_STATUS.lock().map(|status| status.clone().unwrap_or_default()).unwrap_or_default()
+}
+
+fn update_status(app: &AppHandle, force: bool, change: impl FnOnce(&mut SaveStatus)) {
+    let status = {
+        let mut guard = SAVE_STATUS.lock().unwrap_or_else(|poison| poison.into_inner());
+        let status = guard.get_or_insert_with(SaveStatus::default);
+        change(status);
+        status.queue = SAVE_QUEUE.lock().map(|queue| queue.iter().map(|job| job.track.id.clone()).collect()).unwrap_or_default();
+        status.queued = status.queue.len();
+        status.clone()
+    };
+    // A few updates a second at most.
+    let now = now_ms();
+    if !force && now.saturating_sub(SAVE_EMITTED.load(Ordering::Relaxed)) < 250 {
+        return;
+    }
+    SAVE_EMITTED.store(now, Ordering::Relaxed);
+    let _ = app.emit_to("main", "music-save", status);
+}
+
+/// The folder a song of `album` goes to.
+fn save_folder(album: &str) -> std::path::PathBuf {
+    let root = music::prefs().mp3.root();
+    let name: String = album
+        .chars()
+        .map(|character| if matches!(character, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*') || character.is_control() { ' ' } else { character })
+        .collect();
+    let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
+    let name = name.trim_end_matches(['.', ' ']);
+    if name.is_empty() {
+        root
+    } else {
+        root.join(name)
+    }
+}
+
+fn save_worker(app: AppHandle) {
+    loop {
+        let job = {
+            let mut queue = SAVE_QUEUE.lock().unwrap_or_else(|poison| poison.into_inner());
+            if queue.is_empty() {
+                None
+            } else {
+                Some(queue.remove(0))
+            }
+        };
+        let Some(job) = job else {
+            update_status(&app, true, |status| {
+                status.current = None;
+                status.running = false;
+            });
+            return;
+        };
+        SAVE_CANCEL.store(false, Ordering::Relaxed);
+        update_status(&app, true, |status| {
+            status.current = Some(job.track.clone());
+            status.step = 0;
+            status.share = 0.0;
+        });
+        let folder = save_folder(&job.album);
+        let quality = music::prefs().mp3.quality;
+        let result = music::mp3::save(&job.track, &job.album, &folder, quality, &SAVE_CANCEL, &|step, share| {
+            update_status(&app, false, |status| {
+                status.step = step;
+                status.share = share;
+            });
+        });
+        update_status(&app, true, |status| match &result {
+            Ok(_) => {
+                status.done += 1;
+                status.folder = folder.display().to_string();
+            }
+            Err("cancelled") => {}
+            Err(code) => {
+                status.failed += 1;
+                status.failed_ids.push(job.track.id.clone());
+                status.error = (*code).to_owned();
+            }
+        });
+    }
+}
+
+/// Adds songs to the save queue (songs already waiting are not added twice).
+#[tauri::command]
+pub async fn music_save(app: AppHandle, tracks: Vec<Track>, album: String) -> CommandResult<SaveStatus> {
+    enabled().map_err(fail)?;
+    let start = {
+        let mut queue = SAVE_QUEUE.lock().map_err(|_| fail("operation_failed"))?;
+        let current = save_status().current.map(|track| track.id);
+        for track in tracks.into_iter().filter(|track| music::valid_id(&track.id)) {
+            if current.as_deref() != Some(&track.id) && !queue.iter().any(|job| job.track.id == track.id) {
+                queue.push(SaveJob { track, album: album.clone() });
+            }
+        }
+        let mut status = SAVE_STATUS.lock().map_err(|_| fail("operation_failed"))?;
+        let status = status.get_or_insert_with(SaveStatus::default);
+        let start = !status.running && !queue.is_empty();
+        if start {
+            *status = SaveStatus { running: true, ..SaveStatus::default() };
+        } else {
+            // Tried again: no longer counted as failed.
+            status.failed_ids.retain(|id| !queue.iter().any(|job| &job.track.id == id));
+        }
+        start
+    };
+    if start {
+        let app = app.clone();
+        std::thread::spawn(move || save_worker(app));
+    }
+    update_status(&app, true, |_| {});
+    Ok(save_status())
+}
+
+#[tauri::command]
+pub fn music_save_status() -> SaveStatus {
+    save_status()
+}
+
+/// Stops the song being saved and empties the queue.
+#[tauri::command]
+pub fn music_save_cancel(app: AppHandle) {
+    if let Ok(mut queue) = SAVE_QUEUE.lock() {
+        queue.clear();
+    }
+    SAVE_CANCEL.store(true, Ordering::Relaxed);
+    update_status(&app, true, |_| {});
+}
+
+/// Which of these songs already have an MP3 file.
+#[tauri::command]
+pub async fn music_saved(tracks: Vec<Track>, album: String) -> CommandResult<Vec<String>> {
+    run(move || {
+        let folder = save_folder(&album);
+        Ok(tracks
+            .into_iter()
+            .filter(|track| folder.join(format!("{}.mp3", music::mp3::file_name(track))).is_file())
+            .map(|track| track.id)
+            .collect())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn set_music_mp3(folder: String, quality: u32) -> CommandResult<Prefs> {
+    run(move || {
+        let mut prefs = music::prefs();
+        prefs.mp3.folder = folder.trim().to_owned();
+        prefs.mp3.quality = quality;
+        music::set_prefs(prefs)
+    })
+    .await
+}
+
+/// The folder actually used for MP3 files.
+#[tauri::command]
+pub fn music_mp3_root() -> String {
+    music::prefs().mp3.root().display().to_string()
+}
+
+#[tauri::command]
+pub async fn pick_music_folder(window: tauri::WebviewWindow, title: String) -> CommandResult<Option<String>> {
+    crate::views::file_dialog(window, move |dialog| dialog.set_title(title).pick_folder().map(|path| path.display().to_string())).await
+}
+
+/// Opens the MP3 folder (or a playlist's folder inside it) in Explorer.
+#[tauri::command]
+pub fn open_music_folder(album: String) -> CommandResult<()> {
+    let folder = save_folder(&album);
+    let folder = if folder.is_dir() { folder } else { music::prefs().mp3.root() };
+    std::fs::create_dir_all(&folder).map_err(|_| fail("file_write"))?;
+    std::process::Command::new("explorer.exe").arg(&folder).spawn().map(|_| ()).map_err(|_| fail("browser"))
 }
