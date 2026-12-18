@@ -641,6 +641,7 @@ export async function openRecordings(focus?: string): Promise<void> {
       </div>`;
   };
 
+  let lastListKey = "";
   const renderList = () => {
     const inKind = (wanted: "game" | "clip") => view.entries.filter((entry) => entry.kind === wanted && (!account || entry.account === account));
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
@@ -673,6 +674,10 @@ export async function openRecordings(focus?: string): Promise<void> {
         : `<div class="rec-rows">${visible.map(card).join("")}</div>`;
     const tab = (id: "game" | "clip", glyph: string, label: string) =>
       `<button role="tab" class="rec-kind-tab is-${id}" data-rec-kind="${id}" aria-selected="${kind === id}">${icon(glyph, 16)}<span>${esc(label)}</span><em>${inKind(id).length}</em></button>`;
+    // Same list drawn again (a tick, a refresh): stay where the user was scrolled.
+    const listKey = `${kind}|${account}|${mode_}|${order}|${query}`;
+    const keepScroll = listKey === lastListKey ? (list.querySelector<HTMLElement>(".rec-library")?.scrollTop ?? 0) : 0;
+    lastListKey = listKey;
     list.innerHTML = `
       <div class="rec-lib-bar">
         <div class="rec-kind-tabs" role="tablist">${tab("game", "film", t("rec.games"))}${tab("clip", "scissors", t("rec.clips"))}</div>
@@ -700,6 +705,7 @@ export async function openRecordings(focus?: string): Promise<void> {
         ${modes.map((name) => `<button data-rec-mode-filter="${esc(name)}" aria-pressed="${mode_ === name}">${esc(name)}<em>${entries.filter((entry) => modeOf(entry) === name).length}</em></button>`).join("")}
       </div>` : ""}
       <div class="rec-library">${body}</div>`;
+    if (keepScroll) list.querySelector<HTMLElement>(".rec-library")!.scrollTop = keepScroll;
   };
 
   // The player is rebuilt only when the selection changes; timeline updates are in place.

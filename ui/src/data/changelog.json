@@ -1,5 +1,43 @@
 [
  {
+  "version": "5.26.1",
+  "date": "2026-12-19",
+  "items": {
+   "en": [
+    "Recordings: ticking games or clips to delete no longer jumps the list back to the top.",
+    "Music overlay: a new opacity slider in Settings › Music, filled all the way at 100 %."
+   ],
+   "tr": [
+    "Kayıtlar: silmek için oyun veya klip işaretlemek artık listeyi en üste atmıyor.",
+    "Müzik katmanı: Ayarlar › Müzik'te yeni bir opaklık kaydırıcısı, %100'de tamamen dolu."
+   ],
+   "de": [
+    "Aufnahmen: Beim Ankreuzen von Spielen oder Clips zum Löschen springt die Liste nicht mehr nach oben.",
+    "Musik-Overlay: neuer Deckkraft-Regler unter Einstellungen › Musik, bei 100 % ganz gefüllt."
+   ],
+   "es": [
+    "Grabaciones: marcar partidas o clips para borrar ya no devuelve la lista arriba del todo.",
+    "Superposición de música: nuevo control de opacidad en Ajustes › Música, lleno del todo al 100 %."
+   ],
+   "fr": [
+    "Enregistrements : cocher des parties ou des clips à supprimer ne ramène plus la liste en haut.",
+    "Superposition musique : nouveau curseur d'opacité dans Paramètres › Musique, rempli jusqu'au bout à 100 %."
+   ],
+   "pt": [
+    "Gravações: marcar partidas ou clipes para apagar já não leva a lista de volta ao topo.",
+    "Sobreposição de música: novo controle de opacidade em Configurações › Música, cheio até o fim em 100 %."
+   ],
+   "zh": [
+    "录像：勾选要删除的对局或剪辑时，列表不再跳回顶部。",
+    "音乐浮窗：设置 › 音乐中新的不透明度滑块，100% 时完全填满。"
+   ],
+   "zhTw": [
+    "錄影：勾選要刪除的對局或剪輯時，清單不再跳回頂部。",
+    "音樂浮窗：設定 › 音樂中新的不透明度滑桿，100% 時完全填滿。"
+   ]
+  }
+ },
+ {
   "version": "5.26.0",
   "date": "2026-12-18",
   "items": {
