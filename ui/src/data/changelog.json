@@ -1,5 +1,43 @@
 [
  {
+  "version": "5.29.1",
+  "date": "2026-12-19",
+  "items": {
+   "en": [
+    "Clean design: the short settings pages (General, Updates, Login, Rank updates, Account value, Notifications, Backup, Accounts and tools) are now one page of sections instead of nearly empty tabs. The menu on the left jumps to each section.",
+    "Clean design: the Skin finder window now has the Clean look, in white and in black."
+   ],
+   "tr": [
+    "Sade tasarım: kısa ayar sayfaları (Genel, Güncellemeler, Giriş, Rank güncellemeleri, Hesap değeri, Bildirimler, Yedekleme, Hesaplar ve araçlar) artık neredeyse boş sekmeler yerine bölümlerden oluşan tek bir sayfa. Soldaki menü her bölüme atlar.",
+    "Sade tasarım: Kostüm bulucu penceresi artık beyazda ve siyahta Sade görünümde."
+   ],
+   "de": [
+    "Design Clean: Die kurzen Einstellungsseiten (Allgemein, Updates, Anmeldung, Rangaktualisierung, Kontowert, Benachrichtigungen, Sicherung, Konten und Werkzeuge) sind jetzt eine Seite mit Abschnitten statt fast leerer Tabs. Das Menü links springt zum jeweiligen Abschnitt.",
+    "Design Clean: Das Fenster der Skin-Suche hat jetzt das Clean-Aussehen, in Weiß und in Schwarz."
+   ],
+   "es": [
+    "Diseño Limpio: las páginas cortas de ajustes (General, Actualizaciones, Inicio de sesión, Actualización de rangos, Valor de la cuenta, Notificaciones, Copia de seguridad, Cuentas y herramientas) son ahora una sola página con secciones en lugar de pestañas casi vacías. El menú de la izquierda salta a cada sección.",
+    "Diseño Limpio: la ventana del buscador de aspectos tiene ahora el aspecto Limpio, en blanco y en negro."
+   ],
+   "fr": [
+    "Design Épuré : les pages de paramètres courtes (Général, Mises à jour, Connexion, Mise à jour des rangs, Valeur du compte, Notifications, Sauvegarde, Comptes et outils) forment maintenant une seule page en sections au lieu d'onglets presque vides. Le menu de gauche saute à chaque section.",
+    "Design Épuré : la fenêtre de recherche de skins a maintenant l'aspect Épuré, en blanc comme en noir."
+   ],
+   "pt": [
+    "Design Limpo: as páginas curtas das definições (Geral, Atualizações, Início de sessão, Atualizações de classificações, Valor da conta, Notificações, Cópia de segurança, Contas e ferramentas) são agora uma única página com secções em vez de separadores quase vazios. O menu à esquerda salta para cada secção.",
+    "Design Limpo: a janela do Buscador de skins tem agora o aspeto Limpo, em branco e em preto."
+   ],
+   "zh": [
+    "“简洁”设计：内容较少的设置页面（通用、更新、登录、段位更新、账号价值、通知、备份、账号与工具）现在合并为一个分区页面，不再是几乎空白的标签页。左侧菜单可跳转到各分区。",
+    "“简洁”设计：皮肤查找窗口现在采用“简洁”外观，白色和黑色均适用。"
+   ],
+   "zhTw": [
+    "「簡潔」設計：內容較少的設定頁面（一般、更新、登入、階級更新、帳號價值、通知、備份、帳號與工具）現在合併為一個分區頁面，不再是幾乎空白的分頁。左側選單可跳到各分區。",
+    "「簡潔」設計：造型搜尋視窗現在採用「簡潔」外觀，白色與黑色皆適用。"
+   ]
+  }
+ },
+ {
   "version": "5.29.0",
   "date": "2026-12-19",
   "items": {

@@ -1513,7 +1513,8 @@ async function openSettings(): Promise<void> {
           if (field.name === "mp3Quality") void setMusicMp3(musicMp3().folder, Number(field.value)).catch((error) => toast("error", describeError(error)));
         });
       }
-      root.classList.toggle("theme-peek", settingsTab === "theme");
+      showSettingsTab(root, settingsTab, false);
+      root.querySelector<HTMLElement>(".settings-pages")?.addEventListener("scroll", () => followSettingsScroll(root), { passive: true });
       // Theme: the background is chosen and tuned here and applies at once (kept in localStorage, not by Save).
       root.querySelector<HTMLElement>("[data-theme-design]")?.addEventListener("click", (event) => {
         const pick = (event.target as HTMLElement).closest<HTMLElement>("[data-tone-pick]");
@@ -1716,10 +1717,7 @@ async function openSettings(): Promise<void> {
         const tab = (event.target as HTMLElement).closest<HTMLElement>("[data-settings-tab]")?.dataset.settingsTab;
         if (tab) {
           settingsTab = tab;
-          root.querySelectorAll<HTMLElement>("[data-settings-tab]").forEach((button) => button.setAttribute("aria-selected", String(button.dataset.settingsTab === tab)));
-          root.querySelectorAll<HTMLElement>("[data-settings-page]").forEach((page) => (page.hidden = page.dataset.settingsPage !== tab));
-          root.classList.toggle("theme-peek", tab === "theme");
-          root.querySelector<HTMLElement>(".settings-pages")!.scrollTop = 0;
+          showSettingsTab(root, tab, true);
         }
         const check = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-check-update]");
         if (check) void checkUpdateNow(check, $(".update-result", root));
@@ -2096,6 +2094,57 @@ async function exportData(): Promise<void> {
   if (answer !== "export") return;
   const path = await guard(() => api.exportData(t("export.dialog")), "toast.exportFailed");
   if (path.ok && path.value) toast("success", t("toast.exported"), path.value, 4500);
+}
+
+/** The short App pages: the Clean design shows them together as one board, its tabs jump to their section. */
+const SETTINGS_BOARD = ["general", "updates", "login", "refresh", "value", "notifications", "backup", "tools"];
+let settingsJumpAt = 0;
+
+function markSettingsTab(root: HTMLElement, tab: string): void {
+  root.querySelectorAll<HTMLElement>("[data-settings-tab]").forEach((button) => button.setAttribute("aria-selected", String(button.dataset.settingsTab === tab)));
+}
+
+function showSettingsTab(root: HTMLElement, tab: string, animate: boolean): void {
+  const board = design() === "clean" && SETTINGS_BOARD.includes(tab);
+  const pages = root.querySelector<HTMLElement>(".settings-pages")!;
+  markSettingsTab(root, tab);
+  root.querySelectorAll<HTMLElement>("[data-settings-page]").forEach((page) => {
+    const name = page.dataset.settingsPage ?? "";
+    page.hidden = board ? !SETTINGS_BOARD.includes(name) : name !== tab;
+    page.classList.remove("is-target");
+  });
+  pages.classList.toggle("is-board", board);
+  root.classList.toggle("theme-peek", tab === "theme");
+  if (!board) {
+    pages.scrollTop = 0;
+    return;
+  }
+  const section = root.querySelector<HTMLElement>(`[data-settings-page="${tab}"]`);
+  if (!section) return;
+  settingsJumpAt = performance.now();
+  const top = tab === SETTINGS_BOARD[0] ? 0 : section.offsetTop - pages.offsetTop - 14;
+  pages.scrollTo({ top, behavior: animate ? "smooth" : "auto" });
+  if (animate) {
+    void section.offsetWidth;
+    section.classList.add("is-target");
+  }
+}
+
+/** On the board the tab of the section being read is the marked one. */
+function followSettingsScroll(root: HTMLElement): void {
+  const pages = root.querySelector<HTMLElement>(".settings-pages")!;
+  if (!pages.classList.contains("is-board") || performance.now() - settingsJumpAt < 700) return;
+  let current = SETTINGS_BOARD[0];
+  let best = -Infinity;
+  root.querySelectorAll<HTMLElement>("[data-settings-page]:not([hidden])").forEach((page) => {
+    const top = page.offsetTop - pages.offsetTop - pages.scrollTop;
+    if (top <= 60 && top > best) {
+      best = top;
+      current = page.dataset.settingsPage ?? current;
+    }
+  });
+  settingsTab = current;
+  markSettingsTab(root, current);
 }
 
 /** Settings on a given page (the window is reused when it is open). */
