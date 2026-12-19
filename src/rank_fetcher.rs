@@ -8,7 +8,7 @@ use std::time::Duration;
 
 mod history;
 mod renewal;
-pub use history::OpggHistory;
+pub use history::{cursor_at, game_record, GamesPage, OpggHistory, OpggSession, PAGE_SIZE};
 use renewal::{freshness, now_ms, ProfileUpdate, RenewalError, RenewalState, MAX_AGE};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

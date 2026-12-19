@@ -12,6 +12,12 @@ pub struct Webhook {
     pub id: String,
     pub name: String,
     pub url: String,
+    /// Set for channels connected through Discord's own page (`discord_link`):
+    /// connecting the same channel again replaces its address.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub channel: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub guild: String,
 }
 
 fn file() -> Option<PathBuf> {
@@ -62,10 +68,42 @@ pub fn add(name: &str, url: &str) -> Result<Vec<Webhook>, &'static str> {
         return Err("discord_url_invalid");
     }
     let mut list = load();
-    let id = format!("{:x}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |time| time.as_nanos()));
-    list.push(Webhook { id, name: name.chars().take(60).collect(), url: url.trim().to_owned() });
+    list.push(Webhook { id: new_id(), name: name.chars().take(60).collect(), url: url.trim().to_owned(), channel: String::new(), guild: String::new() });
     save(&list)?;
     Ok(list)
+}
+
+fn new_id() -> String {
+    format!("{:x}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |time| time.as_nanos()))
+}
+
+/// Keep a webhook made through Discord's own page. The same channel again =
+/// new address, same entry and name. A new one gets `name`, numbered when
+/// another entry already has it. Returns the list and the entry's id.
+pub fn add_connected(name: &str, url: &str, channel: &str, guild: &str) -> Result<(Vec<Webhook>, String), &'static str> {
+    if !valid_url(url) {
+        return Err("discord_url_invalid");
+    }
+    let mut list = load();
+    if let Some(existing) = list.iter_mut().find(|webhook| !channel.is_empty() && webhook.channel == channel) {
+        existing.url = url.trim().to_owned();
+        existing.guild = guild.to_owned();
+        let id = existing.id.clone();
+        save(&list)?;
+        return Ok((list, id));
+    }
+    let base: String = { let name = name.trim(); if name.is_empty() { "Discord" } else { name } }.chars().take(54).collect();
+    let taken = |candidate: &str| list.iter().any(|webhook| webhook.name.eq_ignore_ascii_case(candidate));
+    let mut name = base.clone();
+    let mut number = 2;
+    while taken(&name) {
+        name = format!("{base} {number}");
+        number += 1;
+    }
+    let id = new_id();
+    list.push(Webhook { id: id.clone(), name, url: url.trim().to_owned(), channel: channel.to_owned(), guild: guild.to_owned() });
+    save(&list)?;
+    Ok((list, id))
 }
 
 /// Give a saved webhook a new name (the address stays).

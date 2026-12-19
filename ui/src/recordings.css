@@ -586,6 +586,29 @@
 .discord-hook input:focus { border-color: var(--line-3); }
 .discord-add { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; align-items: end; gap: 10px; }
 .discord-add .btn { height: 36px; display: inline-flex; align-items: center; gap: 6px; }
+/* Connect Discord through Discord's own page (Settings › Discord, Post dialog without channels). */
+.discord-connect { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px; margin: 12px 0 18px; padding: 14px 16px; background: var(--s1); border: 1px solid var(--line); border-radius: var(--r-lg); transition: border-color 160ms var(--ease), background-color 160ms var(--ease); }
+.discord-connect.is-waiting { grid-template-columns: auto minmax(0, 1fr) auto; border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: color-mix(in srgb, var(--accent) 6%, var(--s1)); animation: discord-wait-in 260ms var(--spring) both; }
+.discord-connect-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.discord-connect-text strong { font-weight: 600; color: var(--text); }
+.discord-connect-text span { font-size: 12px; line-height: 1.45; color: var(--text-2); }
+.discord-connect-actions { display: flex; gap: 8px; }
+.discord-connect-actions .btn { height: 32px; white-space: nowrap; }
+.discord-connect .morph-loader { flex: none; margin: 0 4px; }
+@keyframes discord-wait-in { from { opacity: 0; transform: translateY(4px); } }
+.discord-list-title { margin: 4px 0 0; font: 600 12px/1.3 var(--font-display); color: var(--text-2); }
+.discord-advanced { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); }
+.discord-advanced summary { display: flex; align-items: center; gap: 8px; width: fit-content; cursor: pointer; list-style: none; font-size: 12px; color: var(--text-2); transition: color 120ms var(--ease); }
+.discord-advanced summary::-webkit-details-marker { display: none; }
+.discord-advanced summary::before { content: ""; width: 5px; height: 5px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform 160ms var(--ease); }
+.discord-advanced[open] summary::before { transform: rotate(45deg); }
+.discord-advanced summary:hover { color: var(--text); }
+.discord-advanced[open] summary { margin-bottom: 10px; }
+.discord-empty .discord-connect { margin: 14px 0 12px; }
+.discord-empty .discord-connect.is-waiting { grid-template-columns: auto minmax(0, 1fr); }
+.discord-empty .discord-connect.is-waiting .discord-connect-actions { grid-column: 2; }
+.discord-or { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--text-2); }
+.discord-or .btn { height: 30px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 
 
 /* ------------------------------------------------------------- broadcast HUD over the video */

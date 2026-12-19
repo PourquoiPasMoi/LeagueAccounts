@@ -331,6 +331,101 @@ export interface MatchRecord {
   opScoreX10: number | null;
   /** `blue`, `red` or empty. */
   side: string;
+  /** Patch, e.g. `16.24`. */
+  version?: string;
+  averageTier?: string;
+  killingSpree?: number;
+  longestLife?: number;
+  /** The client's end-of-game stats are in (exact multikill counts, first blood). */
+  clientStats?: boolean;
+}
+
+/** Games per hour, weekday, month or day: count, wins, seconds played. */
+export interface HistoryBucket {
+  games: number;
+  wins: number;
+  seconds: number;
+}
+
+/** Someone played with (or against) at least twice. */
+export interface HistoryCompanion {
+  name: string;
+  games: number;
+  /** Games won together (with) or won against them (against). */
+  wins: number;
+  last: number;
+  championId: number;
+}
+
+export interface HistoryMoment {
+  championId: number;
+  champion: string;
+  at: number;
+  win: boolean;
+}
+
+/** A best single game of the period. */
+export interface HistoryRecord extends HistoryMoment {
+  kind: "kills" | "assists" | "cs" | "damage" | "gold" | "vision" | "spree" | "life" | "longest";
+  value: number;
+  kills: number;
+  deaths: number;
+  assists: number;
+}
+
+/** Figures over the account's stored games for one period. */
+export interface HistoryInsights {
+  /** `recent`, `all` or a year. */
+  period: string;
+  years: number[];
+  stored: number;
+  oldest: number;
+  newest: number;
+  games: number;
+  wins: number;
+  remakes: number;
+  seconds: number;
+  timed: number;
+  daysPlayed: number;
+  spanDays: number;
+  busiest: (HistoryBucket & { day: number }) | null;
+  longestSession: number;
+  hours: HistoryBucket[];
+  /** Monday first. */
+  weekdays: HistoryBucket[];
+  months: (HistoryBucket & { year: number; month: number })[];
+  with: HistoryCompanion[];
+  against: HistoryCompanion[];
+  withPlayers: number;
+  multikills: { double: number; triple: number; quadra: number; penta: number; exact: number; estimated: number; pentas: HistoryMoment[] };
+  objectives: {
+    games: number; dragons: number; barons: number; heralds: number; grubs: number; towers: number; inhibitors: number;
+    turretKills: number; inhibitorKills: number; objectiveDamage: number; damageGames: number;
+  };
+  firstBloods: number;
+  firstBloodGames: number;
+  lifeAverage: number;
+  lifeGames: number;
+  records: HistoryRecord[];
+}
+
+/** The full history load from OP.GG (event `full-history`). */
+export interface BackfillState {
+  accountId: string;
+  region: string;
+  running: boolean;
+  /** Waiting for a game on this PC to end. */
+  waiting: boolean;
+  pages: number;
+  fetched: number;
+  added: number;
+  oldest: number;
+  reachedEnd: boolean;
+  error: string;
+  /** Last page read in any run; 0 = never loaded. */
+  loadedAt: number;
+  stored: number;
+  bytes: number;
 }
 
 /** A finished season's Solo/Duo rank from OP.GG. */
@@ -809,6 +904,10 @@ export const api = {
   /** Reads the season's LP graph and match list from OP.GG (at most every 6 h
    * unless `force`). True when something new was stored. */
   syncOpggHistory: (key: Key, force = false) => call<boolean>("sync_opgg_history", { key, force }),
+  archiveInsights: (key: Key, period: string) =>
+    call<{ insights: HistoryInsights; backfill: BackfillState }>("archive_insights", { key, period, offset: -new Date().getTimezoneOffset() }),
+  fullHistoryStart: (key: Key) => call<BackfillState>("full_history_start", { key }),
+  fullHistoryStop: (key: Key) => call<boolean>("full_history_stop", { key }),
   skinIndex: () => call<SkinOwner[]>("skin_index"),
   champSelectState: () => call<ChampSelect>("champ_select_state"),
   buildPrefs: () => call<BuildPrefs>("build_prefs"),
@@ -858,6 +957,7 @@ export const api = {
   musicWave: (on: boolean) => call<void>("music_wave", { on }),
   musicNowPlaying: (now: MusicNow | null) => call<void>("music_now_playing", { now }),
   musicNow: () => call<MusicNow | null>("music_now"),
+  musicSettled: () => call<void>("music_settled"),
   musicTray: (action: "toggle" | "next" | "previous" | "mute" | "open" | "quit" | "close" | `volume:${number}`) => call<void>("music_tray", { action }),
   recorderPrefs: () => call<RecorderPrefsView>("recorder_prefs"),
   setRecorderPrefs: (prefs: RecorderPrefs) => call<RecorderPrefsView>("set_recorder_prefs", { prefs }),
@@ -943,6 +1043,14 @@ export const api = {
   removeDiscordWebhook: (id: string) => call<DiscordWebhook[]>("remove_discord_webhook", { id }),
   /** Post a clip with a message to the chosen webhooks; one result per channel. */
   postToDiscord: (path: string, ids: string[], message: string) => call<{ name: string; error: string | null }[]>("post_to_discord", { path, ids, message }),
+  /** True when this build can connect channels through Discord's own page. */
+  discordConnectReady: () => call<boolean>("discord_connect_ready"),
+  /** Open Discord's page in the browser and wait (up to 5 min) for a channel to be picked. */
+  discordConnect: (texts: DiscordPageTexts) => call<DiscordConnectResult>("discord_connect", { texts }),
+  discordConnectCancel: () => call<void>("discord_connect_cancel"),
+  discordConnectReopen: () => call<void>("discord_connect_reopen"),
+  /** Put a clip's file on the clipboard (paste it in Discord); returns its size in bytes. */
+  copyClipFile: (path: string) => call<number>("copy_clip_file", { path }),
   /** Rename a recording; returns its new path. */
   renameRecording: (path: string, name: string) => call<string>("rename_recording", { path, name }),
   recordingSoundTracks: (path: string) => call<{ label: string; path: string }[]>("recording_sound_tracks", { path }),
@@ -1486,6 +1594,22 @@ export interface DiscordWebhook {
   hint: string;
 }
 
+/** The page the browser shows after Discord sends the user back. */
+export interface DiscordPageTexts {
+  doneTitle: string;
+  doneText: string;
+  failedTitle: string;
+  failedText: string;
+}
+
+export interface DiscordConnectResult {
+  hooks: DiscordWebhook[];
+  id: string;
+  name: string;
+  /** The channel was already saved: its address was renewed. */
+  replaced: boolean;
+}
+
 /** Sound levels drawn under the player: `rate` values a second, 0..255. */
 export interface Waves {
   rate: number;
@@ -1552,6 +1676,8 @@ export const events = {
   /** A new profile snapshot was stored for this account. */
   onProfileUpdate: (handler: (key: Key) => void): Promise<UnlistenFn> =>
     listen<Key>("profile-update", (event) => handler(event.payload)),
+  onFullHistory: (handler: (state: BackfillState) => void): Promise<UnlistenFn> =>
+    listen<BackfillState>("full-history", (event) => handler(event.payload)),
   /** Champ select started, ended, or the local player's champion or lane changed. */
   onChampSelect: (handler: (state: ChampSelect) => void): Promise<UnlistenFn> =>
     listen<ChampSelect>("champ-select", (event) => handler(event.payload)),

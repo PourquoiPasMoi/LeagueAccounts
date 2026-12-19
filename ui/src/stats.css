@@ -445,3 +445,58 @@
 .sky-legend { display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--text-3); }
 .sky-legend i { width: 11px; height: 11px; border-radius: var(--r-sm); }
 @media (prefers-reduced-motion: reduce) { .sky-tip { animation: none; } }
+
+/* Game history (account page Overview, history.ts): figures over every stored game. */
+.history-root { display: grid; gap: 16px; margin-top: 28px; min-width: 0; }
+.history-body { display: grid; gap: 16px; min-width: 0; }
+.history-head { position: relative; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 20px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.history-title h2 { margin: 0; font: 600 20px/1.2 var(--font-display); letter-spacing: -.02em; color: var(--text); }
+.history-status { margin: 4px 0 0; font-size: 12.5px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.history-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.history-periods { border-radius: var(--r); padding: 3px; }
+.history-load { display: inline-flex; align-items: center; gap: 7px; height: 32px; }
+.history-load.is-running { border-color: var(--line-3); }
+.history-progress { position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; overflow: hidden; opacity: 0; transition: opacity .3s var(--ease); }
+.history-progress.is-running { opacity: 1; }
+.history-progress span { position: absolute; top: 0; bottom: 0; width: 28%; background: linear-gradient(90deg, transparent, var(--accent), transparent); animation: history-sweep 1.6s var(--ease) infinite; }
+@keyframes history-sweep { from { left: -30%; } to { left: 100%; } }
+.history-wait { height: 120px; border-radius: var(--r-lg); background: var(--fill-1); animation: stat-fade .6s var(--ease); }
+.history-empty { margin: 0; }
+.history-note { margin: 12px 0 0; font-size: 12px; line-height: 1.45; color: var(--text-3); }
+.history-tiles .hero-tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+@media (max-width: 1280px) { .history-tiles .hero-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .history-tiles .hero-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.history-tiles .hero-tile b { font-size: 21px; white-space: nowrap; }
+.history-root .hour-chart { grid-template-columns: repeat(var(--n, 24), minmax(0, 1fr)); }
+.history-root .history-weekdays .hour-col { height: 44px; }
+.history-weekday-axis span { flex: 1; text-align: center; }
+.history-root .month-chart { gap: 2px; }
+.history-root .month-chart .hour-col { height: 120px; border-radius: var(--r-sm); }
+.history-root .month-chart .hour-col span { border-radius: var(--r-sm); }
+.month-axis { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 2px; margin-top: 6px; font-size: 11px; color: var(--text-4); text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.month-axis span { overflow: visible; }
+.history-people { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.history-people li { display: grid; grid-template-columns: 28px minmax(0, 1fr) minmax(50px, 120px) 62px 40px; align-items: center; gap: 10px; padding: 5px 6px; border-radius: var(--r); font-size: 12.5px; color: var(--text-2); transition: background-color .15s var(--ease); }
+.history-people li:hover { background: var(--fill-1); }
+.history-people img, .history-people .portrait-blank { width: 28px; height: 28px; border-radius: var(--r); border: 1px solid var(--line); }
+.history-person { display: flex; align-items: baseline; gap: 4px; min-width: 0; overflow: hidden; white-space: nowrap; }
+.history-person b { overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: var(--text); }
+.history-person em { font-style: normal; color: var(--text-4); }
+.history-count { text-align: right; color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.history-rate { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.history-rate.is-good { color: var(--win-light); }
+.history-rate.is-bad { color: var(--loss-light); }
+.stats-view [data-reveal]:not(.is-in) .history-people .share-bar > span { width: 0; }
+.history-multis li b { text-align: right; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+.history-multis li.is-penta span:first-child { color: var(--text); }
+.history-pentas { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+.history-penta img { display: block; width: 32px; height: 32px; border-radius: var(--r); border: 1px solid var(--line-2); transition: transform .25s var(--spring), border-color .2s var(--ease); }
+.history-penta:hover img { transform: translateY(-2px); border-color: var(--accent); }
+.history-objectives { list-style: none; margin: 0 0 14px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.history-objectives li { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r); }
+.history-objectives span, .history-objectives em { font-size: 12px; font-style: normal; color: var(--text-3); }
+.history-objectives b { font: 700 20px/1.1 var(--font-display); color: var(--text); font-variant-numeric: tabular-nums; }
+.history-own { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 0; }
+.history-records { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+.activity-panel .sky-years { border-radius: var(--r); padding: 3px; }
+@media (prefers-reduced-motion: reduce) { .history-progress span { animation: none; left: 36%; } }

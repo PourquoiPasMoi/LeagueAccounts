@@ -69,6 +69,9 @@ pub enum Event {
     BuildFetchFailed,
     BuildApplied,
     BuildApplyFailed,
+    DiscordConnectStarted,
+    DiscordConnected,
+    DiscordConnectFailed,
 }
 
 impl Event {
@@ -124,6 +127,9 @@ impl Event {
             Self::BuildFetchFailed => "build_fetch_failed",
             Self::BuildApplied => "build_applied",
             Self::BuildApplyFailed => "build_apply_failed",
+            Self::DiscordConnectStarted => "discord_connect_started",
+            Self::DiscordConnected => "discord_connected",
+            Self::DiscordConnectFailed => "discord_connect_failed",
         }
     }
 
@@ -146,7 +152,9 @@ impl Event {
             | Self::RecordingStarted
             | Self::RecordingSaved
             | Self::ClipSaved
-            | Self::BuildApplied => "INFO",
+            | Self::BuildApplied
+            | Self::DiscordConnectStarted
+            | Self::DiscordConnected => "INFO",
             _ => "ERROR",
         }
     }

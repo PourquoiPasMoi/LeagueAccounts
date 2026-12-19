@@ -143,6 +143,13 @@ export function renderStats(body: HTMLElement, games: MatchRecord[], profile: Pr
   reveal(view, change !== "data");
 }
 
+/** A part of a page drawn again on its own (the Game history section): thumbs
+ *  slide to the pressed buttons, new panels come in (or appear at once). */
+export function refreshPanels(root: HTMLElement, animate: boolean): void {
+  placeThumbs(root, false);
+  reveal(root, animate);
+}
+
 /** all: first draw or tab change · chart: only the rank chart changed (zoom,
  *  queue) · data: the account was refreshed in the background. */
 export type OverviewChange = "all" | "chart" | "data";

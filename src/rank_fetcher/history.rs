@@ -6,7 +6,7 @@
 use super::RankFetcher;
 use crate::logging::Reason;
 use crate::models::OpggLpPoint;
-use crate::profiles::MatchRecord;
+use crate::profiles::{MatchRecord, Player};
 use html_escape::decode_html_entities;
 use regex::Regex;
 use serde_json::{json, Value};
@@ -87,6 +87,41 @@ fn position(value: &str) -> String {
     .to_owned()
 }
 
+/// Everyone else in a `getGames` entry, with their Riot IDs.
+fn other_players(game: &Value, mine: &str, me: &Value) -> Vec<Player> {
+    ["team_blue", "team_red"]
+        .iter()
+        .flat_map(|team| game[*team].as_array().cloned().unwrap_or_default().into_iter().map(move |player| (*team == mine, player)))
+        .filter(|(_, player)| player != me)
+        .filter_map(|(ally, player)| {
+            let summoner = &player["summoner"];
+            let name = summoner["game_name"].as_str().unwrap_or_default().trim();
+            if name.is_empty() {
+                return None;
+            }
+            let tag = summoner["tagline"].as_str().unwrap_or_default().trim();
+            Some(Player {
+                name: if tag.is_empty() { name.to_owned() } else { format!("{name}#{tag}") },
+                champion_id: number(&player["champion_id"]),
+                ally,
+                position: position(player["position"].as_str().unwrap_or_default()),
+            })
+        })
+        .collect()
+}
+
+/// `{"tier": "gold 3"}` or `{"value": "GOLD", "division": 3}` → `gold 3`.
+fn average_tier(value: &Value) -> String {
+    if let Some(tier) = value["tier"].as_str().filter(|tier| !tier.trim().is_empty()) {
+        return tier.trim().to_lowercase();
+    }
+    let name = value["value"].as_str().or_else(|| value["name"].as_str()).unwrap_or_default().trim().to_lowercase();
+    match number(&value["division"]) {
+        division if division > 0 && !name.is_empty() => format!("{name} {division}"),
+        _ => name,
+    }
+}
+
 /// One `getGames` entry as an archive record (the player's own stats).
 pub fn game_record(game: &Value) -> Option<MatchRecord> {
     let created = parse_time(&game["created_at"])?;
@@ -152,6 +187,18 @@ pub fn game_record(game: &Value) -> Option<MatchRecord> {
         first_blood: false,
         op_score_x10: stats["op_score"].as_f64().map(|score| (score * 10.0).round().max(0.0) as u32),
         side: if side == "RED" { "red".into() } else if side == "BLUE" { "blue".into() } else { String::new() },
+        version: game["game_version"].as_str().unwrap_or_default().to_owned(),
+        average_tier: average_tier(&game["average_tier"]),
+        killing_spree: count(&stats["largest_killing_spree"]),
+        damage_objectives: count(&stats["damage_dealt_to_objectives"]),
+        damage_turrets: count(&stats["damage_dealt_to_turrets"]),
+        inhibitor_kills: count(&stats["barrack_kill"]),
+        lane_score: stats["lane_score"].as_f64().map(|score| score.round().max(0.0) as u32),
+        gold_spent: 0,
+        longest_life: 0,
+        client_stats: false,
+        objectives: None,
+        players: other_players(game, mine, me),
     })
 }
 
@@ -214,6 +261,33 @@ impl RankFetcher {
         )
     }
 
+    /// Open an account's OP.GG page once: its puuid, the action ids and the
+    /// ladder place, for the match list pages that follow.
+    pub fn opgg_session(&self, region: &str, riot_id: &str) -> Result<OpggSession, Reason> {
+        let url = self.build_opgg_url(region, riot_id);
+        let body = self.fetch_page(&url)?;
+        let decoded = decode_html_entities(&body).replace("\\\"", "\"");
+        let puuid = super::renewal::ProfileUpdate::parse(&decoded).map(|profile| profile.puuid).ok_or(Reason::ProfileMissing)?;
+        let actions = self.opgg_actions(&body)?;
+        Ok(OpggSession { url, region: region.to_owned(), puuid, actions, ladder: super::parse_ladder(&body) })
+    }
+
+    /// One page of the match list (20 games), older than `ended_at` (OP.GG's
+    /// own time text; empty = the newest games).
+    pub fn games_page(&self, session: &OpggSession, ended_at: &str) -> Result<GamesPage, Reason> {
+        let response = self.call_action(
+            &session.url,
+            &session.actions["getGames"],
+            json!({"locale": "en_US", "region": session.region, "puuid": session.puuid, "gameType": "TOTAL", "endedAt": ended_at, "champion": ""}),
+        )?;
+        let Some(page) = flight_row(&response, |value| value.get("data").is_some_and(Value::is_array)) else {
+            return Err(Reason::ResponseBody);
+        };
+        let games = page["data"].as_array().cloned().unwrap_or_default();
+        let next = page["meta"]["last_game_created_at"].as_str().filter(|next| !next.is_empty() && *next != ended_at).map(str::to_owned);
+        Ok(GamesPage { listed: games.len(), records: games.iter().filter_map(game_record).collect(), next })
+    }
+
     /// LP history for the season and up to `max_pages` pages of games, newest
     /// first, stopping early at the first game `known` says is already stored.
     pub fn fetch_history(
@@ -223,46 +297,78 @@ impl RankFetcher {
         max_pages: usize,
         known: impl Fn(&MatchRecord) -> bool,
     ) -> Result<OpggHistory, Reason> {
-        let url = self.build_opgg_url(region, riot_id);
-        let body = self.fetch_page(&url)?;
-        let decoded = decode_html_entities(&body).replace("\\\"", "\"");
-        let puuid = super::renewal::ProfileUpdate::parse(&decoded).map(|profile| profile.puuid).ok_or(Reason::ProfileMissing)?;
-        let actions = self.opgg_actions(&body)?;
-        let mut history = OpggHistory { ladder: super::parse_ladder(&body), ..OpggHistory::default() };
+        let session = self.opgg_session(region, riot_id)?;
+        let mut history = OpggHistory { ladder: session.ladder.clone(), ..OpggHistory::default() };
         for period in ["MONTH", "WEEK", "DAY"] {
-            let Ok(response) = self.call_action(&url, &actions["getTierGraph"], json!({"puuid": puuid, "region": region, "lpHistoryType": period})) else { continue };
+            let Ok(response) = self.call_action(&session.url, &session.actions["getTierGraph"], json!({"puuid": session.puuid, "region": region, "lpHistoryType": period})) else { continue };
             if let Some(entries) = flight_row(&response, |value| value.as_array().is_some_and(|list| list.iter().any(|entry| entry.get("tier_info").is_some()))) {
                 history.lp.extend(lp_points(&entries));
             }
         }
         let mut ended_at = String::new();
         for _ in 0..max_pages {
-            let response = self.call_action(
-                &url,
-                &actions["getGames"],
-                json!({"locale": "en_US", "region": region, "puuid": puuid, "gameType": "TOTAL", "endedAt": ended_at, "champion": ""}),
-            )?;
-            let Some(page) = flight_row(&response, |value| value.get("data").is_some_and(Value::is_array)) else { break };
-            let games = page["data"].as_array().cloned().unwrap_or_default();
-            if games.is_empty() {
+            let page = match self.games_page(&session, &ended_at) {
+                Ok(page) => page,
+                Err(Reason::ResponseBody) => break,
+                Err(reason) => return Err(reason),
+            };
+            if page.listed == 0 {
                 history.reached_end = true;
                 break;
             }
-            let records: Vec<MatchRecord> = games.iter().filter_map(game_record).collect();
-            let caught_up = records.iter().any(&known);
-            history.games.extend(records);
+            let caught_up = page.records.iter().any(&known);
+            history.games.extend(page.records);
             if caught_up {
                 break;
             }
-            if games.len() < 20 {
+            if page.listed < PAGE_SIZE {
                 history.reached_end = true;
                 break;
             }
-            match page["meta"]["last_game_created_at"].as_str() {
-                Some(next) if next != ended_at => ended_at = next.to_owned(),
-                _ => break,
+            match page.next {
+                Some(next) => ended_at = next,
+                None => break,
             }
         }
         Ok(history)
     }
+}
+
+/// Games OP.GG lists per match list page.
+pub const PAGE_SIZE: usize = 20;
+
+/// An account's OP.GG page, opened once for several match list pages.
+pub struct OpggSession {
+    url: String,
+    region: String,
+    puuid: String,
+    actions: HashMap<String, String>,
+    pub ladder: Option<crate::models::LadderRank>,
+}
+
+/// One match list page.
+pub struct GamesPage {
+    /// Games OP.GG listed (some may not parse).
+    pub listed: usize,
+    pub records: Vec<MatchRecord>,
+    /// The cursor for the next older page; `None` when OP.GG gave none.
+    pub next: Option<String>,
+}
+
+/// A time as OP.GG writes its cursors (`2026-12-17T03:35:03+09:00`, Korean
+/// time), for continuing below the oldest game already stored.
+pub fn cursor_at(ms: u64) -> String {
+    let Ok(seconds) = i64::try_from(ms / 1000) else { return String::new() };
+    let Ok(at) = time::OffsetDateTime::from_unix_timestamp(seconds) else { return String::new() };
+    let Ok(offset) = time::UtcOffset::from_hms(9, 0, 0) else { return String::new() };
+    let at = at.to_offset(offset);
+    format!(
+        "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}+09:00",
+        at.year(),
+        u8::from(at.month()),
+        at.day(),
+        at.hour(),
+        at.minute(),
+        at.second()
+    )
 }

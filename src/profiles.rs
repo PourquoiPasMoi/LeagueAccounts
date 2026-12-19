@@ -19,6 +19,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+pub mod insights;
+mod store;
+
 /// Rank history points kept per account (oldest dropped first).
 const HISTORY_LIMIT: usize = 2_000;
 /// Recent games kept from the client's match history.
@@ -27,8 +30,9 @@ pub const MATCH_COUNT: usize = 20;
 const HISTORY_REQUEST: usize = 50;
 /// Detailed game lookups per sync (each is one local request).
 const DETAIL_LOOKUPS: usize = 30;
-/// Games kept in the archive per account (newest kept).
-const ARCHIVE_LIMIT: usize = 3_000;
+/// Games kept in the archive per account (newest kept): a safety cap far above
+/// what years of play reach.
+const ARCHIVE_LIMIT: usize = 60_000;
 /// A standing that has not changed is still recorded this often, so the rank
 /// chart has a timeline instead of waiting for the next LP change.
 const HISTORY_HEARTBEAT_MS: u64 = 12 * 3_600_000;
@@ -186,12 +190,141 @@ pub struct MatchRecord {
     pub op_score_x10: Option<u32>,
     /// `blue`, `red` or empty when unknown.
     pub side: String,
+    /// Patch the game was played on, e.g. `16.24`.
+    pub version: String,
+    /// The game's average rank on OP.GG, e.g. `gold 3`.
+    pub average_tier: String,
+    pub killing_spree: u32,
+    pub damage_objectives: u32,
+    pub damage_turrets: u32,
+    pub inhibitor_kills: u32,
+    /// OP.GG's lane score, OP.GG games only.
+    pub lane_score: Option<u32>,
+    pub gold_spent: u32,
+    /// Longest time alive in seconds.
+    pub longest_life: u32,
+    /// The client's end-of-game stats are in (exact double to penta kill
+    /// counts, first blood, gold spent, longest life). OP.GG gives only the
+    /// largest multikill.
+    pub client_stats: bool,
+    /// The player's team's objectives (client details only).
+    pub objectives: Option<TeamObjectives>,
+    /// The other nine players. Kept in the archive files only (never sent to
+    /// the page in full): see [`insights`].
+    #[serde(skip)]
+    pub players: Vec<Player>,
+}
+
+/// What the player's team took in a game.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct TeamObjectives {
+    pub dragons: u32,
+    pub barons: u32,
+    pub heralds: u32,
+    pub grubs: u32,
+    pub towers: u32,
+    pub inhibitors: u32,
+}
+
+/// One of the other players of a game.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Player {
+    /// Riot ID `Name#Tag`.
+    pub name: String,
+    pub champion_id: i64,
+    /// On the player's team.
+    pub ally: bool,
+    /// `TOP`, `JUNGLE`, `MIDDLE`, `BOTTOM`, `UTILITY` or empty.
+    pub position: String,
+}
+
+/// A Riot ID compared without case or spaces.
+pub fn riot_id_key(name: &str) -> String {
+    name.chars().filter(|c| !c.is_whitespace()).flat_map(char::to_lowercase).collect()
 }
 
 impl MatchRecord {
     /// Has full stats (damage, gold, length), not just the K/D/A summary.
     fn detailed(&self) -> bool {
         self.duration_seconds > 0
+    }
+
+    /// How much this copy of a game knows; the richer copy is kept as the base
+    /// when two copies merge (the client's over OP.GG's).
+    fn richness(&self) -> u32 {
+        u32::from(self.source == "client") * 16
+            + u32::from(self.detailed()) * 4
+            + u32::from(self.objectives.is_some()) * 2
+            + u32::from(self.team_kills > 0)
+            + u32::from(!self.players.is_empty())
+    }
+
+    /// Fill what this copy lacks from another copy of the same game.
+    fn absorb(&mut self, other: MatchRecord) {
+        fn number<T: Default + PartialEq>(mine: &mut T, other: T) {
+            if *mine == T::default() {
+                *mine = other;
+            }
+        }
+        number(&mut self.game_id, other.game_id);
+        number(&mut self.duration_seconds, other.duration_seconds);
+        number(&mut self.queue_id, other.queue_id);
+        number(&mut self.queue, other.queue);
+        number(&mut self.mode, other.mode);
+        number(&mut self.champion_id, other.champion_id);
+        number(&mut self.champion, other.champion);
+        number(&mut self.cs, other.cs);
+        number(&mut self.champion_level, other.champion_level);
+        number(&mut self.gold, other.gold);
+        number(&mut self.damage, other.damage);
+        number(&mut self.damage_taken, other.damage_taken);
+        number(&mut self.damage_mitigated, other.damage_mitigated);
+        number(&mut self.healing, other.healing);
+        number(&mut self.vision, other.vision);
+        number(&mut self.wards_placed, other.wards_placed);
+        number(&mut self.wards_killed, other.wards_killed);
+        number(&mut self.control_wards, other.control_wards);
+        number(&mut self.cc_seconds, other.cc_seconds);
+        number(&mut self.turret_kills, other.turret_kills);
+        number(&mut self.team_kills, other.team_kills);
+        number(&mut self.team_damage, other.team_damage);
+        number(&mut self.position, other.position);
+        number(&mut self.items, other.items);
+        number(&mut self.spells, other.spells);
+        number(&mut self.largest_multi_kill, other.largest_multi_kill);
+        number(&mut self.op_score_x10, other.op_score_x10);
+        number(&mut self.side, other.side);
+        number(&mut self.version, other.version);
+        number(&mut self.average_tier, other.average_tier);
+        number(&mut self.killing_spree, other.killing_spree);
+        number(&mut self.damage_objectives, other.damage_objectives);
+        number(&mut self.damage_turrets, other.damage_turrets);
+        number(&mut self.inhibitor_kills, other.inhibitor_kills);
+        number(&mut self.lane_score, other.lane_score);
+        number(&mut self.objectives, other.objectives);
+        number(&mut self.players, other.players);
+        if !self.client_stats && other.client_stats {
+            self.client_stats = true;
+            self.double_kills = other.double_kills;
+            self.triple_kills = other.triple_kills;
+            self.quadra_kills = other.quadra_kills;
+            self.penta_kills = other.penta_kills;
+            self.first_blood = other.first_blood;
+            self.gold_spent = other.gold_spent;
+            self.longest_life = other.longest_life;
+        }
+    }
+}
+
+/// Two copies of one game become one: the richer copy is the base, the other
+/// fills its gaps.
+fn combine(existing: &mut MatchRecord, incoming: MatchRecord) {
+    if incoming.richness() > existing.richness() {
+        let old = std::mem::replace(existing, incoming);
+        existing.absorb(old);
+    } else {
+        existing.absorb(incoming);
     }
 }
 
@@ -203,6 +336,18 @@ pub struct OpggSync {
     pub at: u64,
     /// The whole match list was read once (later reads only add new games).
     pub complete: bool,
+    /// Full history load: OP.GG's cursor to continue from (its own time text).
+    pub cursor: String,
+    /// Full history load: OP.GG has no older game.
+    pub reached_end: bool,
+    /// Full history load: the oldest game reached (unix ms).
+    pub oldest: u64,
+    /// Full history load: pages read in all runs.
+    pub pages: u32,
+    /// Full history load: unix ms of the last page read.
+    pub loaded_at: u64,
+    /// Full history load: why the last run stopped early (error code), empty when fine.
+    pub error: String,
 }
 
 /// One rank observation, recorded when the standing changes.
@@ -323,17 +468,11 @@ pub fn record_opgg_lp(key: &AccountKey, points: &[OpggLpPoint]) {
     }
 }
 
-fn archive_path(directory: &Path, key: &AccountKey) -> PathBuf {
-    directory.join(format!("{}.games.json", file_stem(key)))
-}
-
 /// Every archived game, newest first.
 pub fn archive(key: &AccountKey) -> Vec<MatchRecord> {
-    let mut games: Vec<MatchRecord> = directory()
-        .map(|directory| read_json(&archive_path(&directory, key)))
-        .unwrap_or_default();
-    dedupe(&mut games);
-    games
+    let _lock = WRITE_LOCK.lock();
+    let Ok(directory) = directory() else { return Vec::new() };
+    store::load(&directory, &file_stem(key))
 }
 
 /// The same game reported twice: by id, or (across sources) by a close start
@@ -342,9 +481,12 @@ fn same_game(a: &MatchRecord, b: &MatchRecord) -> bool {
     if a.game_id != 0 && a.game_id == b.game_id {
         return true;
     }
+    if a.game_id != 0 && b.game_id != 0 {
+        return false;
+    }
     // OP.GG games have no id: about the same start time and the same champion
     // (the page summary and the match list round start times differently).
-    if a.game_id == 0 && b.game_id == 0 {
+    if a.source == "opgg" && b.source == "opgg" {
         return a.champion.eq_ignore_ascii_case(&b.champion)
             && (a.created.abs_diff(b.created) < 120_000
                 || (a.created.abs_diff(b.created) < 20 * 60_000 && (a.kills, a.deaths, a.assists) == (b.kills, b.deaths, b.assists)));
@@ -352,45 +494,49 @@ fn same_game(a: &MatchRecord, b: &MatchRecord) -> bool {
     // The client gives the time the game was created, OP.GG a time up to a whole
     // game later: the same score and CS within three hours is the same game.
     let gap = a.created.abs_diff(b.created);
-    a.source != b.source
-        && (a.kills, a.deaths, a.assists) == (b.kills, b.deaths, b.assists)
+    (a.kills, a.deaths, a.assists) == (b.kills, b.deaths, b.assists)
         && (gap < 20 * 60_000 || (gap < 3 * 3_600_000 && a.cs == b.cs))
 }
 
-/// Remove games kept twice by an older version (an OP.GG copy beside the
-/// client's): everything is merged again from nothing, client records first.
-fn dedupe(archive: &mut Vec<MatchRecord>) {
-    let mut old = std::mem::take(archive);
-    old.sort_by_key(|record| record.source != "client");
-    merge_into(archive, old);
-}
+/// Farthest apart two copies of one game can be (see [`same_game`]).
+const SAME_GAME_WINDOW: u64 = 3 * 3_600_000;
 
-/// Add games to the archive; client records replace OP.GG copies of the same
-/// game. Returns how many games were new.
-fn merge_into(archive: &mut Vec<MatchRecord>, incoming: Vec<MatchRecord>) -> usize {
-    let mut added = 0;
-    for record in incoming {
-        match archive.iter().position(|existing| same_game(existing, &record)) {
-            Some(index) => {
-                let existing = &mut archive[index];
-                if record.source == "client" && existing.source != "client" {
-                    *existing = record;
-                } else if record.source == "opgg" && existing.source == "opgg" && record.detailed() && !existing.detailed() {
-                    // The match list's full stats replace the page summary's.
-                    *existing = record;
-                } else if record.source == "opgg" && existing.source == "client" && existing.side.is_empty() {
-                    existing.side = record.side;
-                }
+/// Merge copies of the same game (an OP.GG copy beside the client's, or a game
+/// read twice), newest first. Sorted by time, so each game is compared only
+/// with the games of the few hours around it.
+fn dedupe(archive: &mut Vec<MatchRecord>) {
+    let mut games = std::mem::take(archive);
+    games.sort_by_key(|game| std::cmp::Reverse(game.created));
+    let mut kept: Vec<MatchRecord> = Vec::with_capacity(games.len());
+    for game in games {
+        let mut hit = None;
+        for index in (0..kept.len()).rev() {
+            // A merged copy can carry the other source's time: look a little further.
+            if kept[index].created > game.created + 2 * SAME_GAME_WINDOW {
+                break;
             }
-            None => {
-                archive.push(record);
-                added += 1;
+            if same_game(&kept[index], &game) {
+                hit = Some(index);
+                break;
             }
         }
+        match hit {
+            Some(index) => combine(&mut kept[index], game),
+            None => kept.push(game),
+        }
     }
-    archive.sort_by_key(|game| std::cmp::Reverse(game.created));
-    archive.truncate(ARCHIVE_LIMIT);
-    added
+    kept.sort_by_key(|game| std::cmp::Reverse(game.created));
+    kept.truncate(ARCHIVE_LIMIT);
+    *archive = kept;
+}
+
+/// Add games to the archive; copies of a game already there fill in what it
+/// lacks. Returns how many games were new.
+fn merge_into(archive: &mut Vec<MatchRecord>, incoming: Vec<MatchRecord>) -> usize {
+    let before = archive.len();
+    archive.extend(incoming);
+    dedupe(archive);
+    archive.len().saturating_sub(before)
 }
 
 pub fn merge_games(key: &AccountKey, incoming: Vec<MatchRecord>) -> usize {
@@ -399,17 +545,22 @@ pub fn merge_games(key: &AccountKey, incoming: Vec<MatchRecord>) -> usize {
     }
     let _lock = WRITE_LOCK.lock();
     let Ok(directory) = directory() else { return 0 };
-    let path = archive_path(&directory, key);
-    let mut games: Vec<MatchRecord> = read_json(&path);
-    let before = games.clone();
-    dedupe(&mut games);
+    let stem = file_stem(key);
+    let before = store::load(&directory, &stem);
+    let mut games = before.clone();
     let added = merge_into(&mut games, incoming);
     if games != before {
-        if let Err(error) = write_json(&path, &games) {
+        if let Err(error) = store::save(&directory, &stem, &before, &games) {
             logging::record(Event::ProfileSaveFailed, Reason::from_error(&error));
+            return 0;
         }
     }
     added
+}
+
+/// Bytes the account's game archive takes on disk.
+pub fn archive_size(key: &AccountKey) -> u64 {
+    directory().map(|directory| store::size(&directory, &file_stem(key))).unwrap_or(0)
 }
 
 /// OP.GG's `queueType` as the client's queue id, so both sources filter alike.
@@ -516,7 +667,7 @@ pub fn remove(key: &AccountKey) {
     if let Ok(directory) = directory() {
         let _ = std::fs::remove_file(profile_path(&directory, key));
         let _ = std::fs::remove_file(history_path(&directory, key));
-        let _ = std::fs::remove_file(archive_path(&directory, key));
+        store::remove(&directory, &file_stem(key));
         let _ = std::fs::remove_file(seasons_path(&directory, key));
         let _ = std::fs::remove_file(opgg_sync_path(&directory, key));
     }
@@ -852,7 +1003,61 @@ pub fn parse_client_game(game: &Value, puuid: &str) -> Option<MatchRecord> {
             200 => "red".into(),
             _ => String::new(),
         },
+        version: patch(game["gameVersion"].as_str().unwrap_or_default()),
+        average_tier: String::new(),
+        killing_spree: uint(&stats["largestKillingSpree"]),
+        damage_objectives: uint(&stats["damageDealtToObjectives"]),
+        damage_turrets: uint(&stats["damageDealtToTurrets"]),
+        inhibitor_kills: uint(&stats["inhibitorKills"]),
+        lane_score: None,
+        gold_spent: uint(&stats["goldSpent"]),
+        longest_life: uint(&stats["longestTimeSpentLiving"]),
+        client_stats: true,
+        objectives: if full {
+            game["teams"].as_array().and_then(|teams| teams.iter().find(|entry| int(&entry["teamId"]) == team)).map(|entry| TeamObjectives {
+                dragons: uint(&entry["dragonKills"]),
+                barons: uint(&entry["baronKills"]),
+                heralds: uint(&entry["riftHeraldKills"]),
+                grubs: uint(&entry["hordeKills"]),
+                towers: uint(&entry["towerKills"]),
+                inhibitors: uint(&entry["inhibitorKills"]),
+            })
+        } else {
+            None
+        },
+        players: if full { client_players(game, participants, int(&player["participantId"]), team) } else { Vec::new() },
     })
+}
+
+/// `16.24.734.1234` → `16.24`.
+fn patch(version: &str) -> String {
+    version.split('.').take(2).collect::<Vec<_>>().join(".")
+}
+
+/// The other players of a full client game, with their Riot IDs.
+fn client_players(game: &Value, participants: &[Value], me: i64, team: i64) -> Vec<Player> {
+    let identities = game["participantIdentities"].as_array().map(Vec::as_slice).unwrap_or_default();
+    participants
+        .iter()
+        .filter(|participant| int(&participant["participantId"]) != me)
+        .filter_map(|participant| {
+            let id = int(&participant["participantId"]);
+            let identity = identities.iter().find(|identity| int(&identity["participantId"]) == id)?;
+            let game_name = text(&identity["player"]["gameName"]);
+            let tag = text(&identity["player"]["tagLine"]);
+            let name = if game_name.is_empty() { text(&identity["player"]["summonerName"]) } else if tag.is_empty() { game_name } else { format!("{game_name}#{tag}") };
+            // Bots have no name.
+            (!name.is_empty()).then(|| Player {
+                name,
+                champion_id: int(&participant["championId"]),
+                ally: int(&participant["teamId"]) == team,
+                position: position(
+                    participant["timeline"]["lane"].as_str().unwrap_or_default(),
+                    participant["timeline"]["role"].as_str().unwrap_or_default(),
+                ),
+            })
+        })
+        .collect()
 }
 
 /// `{"RP": 1350}` or `{"lol_blue_essence": 4200}`: the first number in the body.
@@ -886,7 +1091,8 @@ pub fn collect(api: &LeagueApi, previous: Option<&Profile>, key: &AccountKey) ->
     let puuid = text(&summoner["puuid"]);
     let known: std::collections::HashSet<i64> = archive(key)
         .into_iter()
-        .filter(|game| game.source == "client" && game.team_kills > 0)
+        // Games read in full already (ten players, team objectives).
+        .filter(|game| game.source == "client" && game.team_kills > 0 && game.objectives.is_some())
         .map(|game| game.game_id)
         .collect();
     let mut lookups = 0;

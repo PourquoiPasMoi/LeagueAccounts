@@ -110,7 +110,7 @@ pub fn key(app: &AppHandle, id: u32) {
                 KEY_VOLUME_UP => "volumeUp",
                 _ => "volumeDown",
             };
-            let _ = app.emit_to("main", "music-control", action);
+            crate::music::control(app, action);
         }
         _ => {}
     }

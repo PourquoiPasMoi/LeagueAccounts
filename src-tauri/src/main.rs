@@ -8,6 +8,7 @@
 mod autoaccept;
 mod champselect;
 mod companion;
+mod history;
 mod login_control;
 mod live;
 mod music;
@@ -782,8 +783,14 @@ fn profile_view(key: &AccountKey) -> ProfileView {
         profile.champions.retain(|champion| profiles::is_real_champion(champion.id));
         profile
     });
-    ProfileView { profile, history: profiles::history(key), games: profiles::archive(key), seasons: profiles::seasons(key), ladder: profiles::ladder(key) }
+    let mut games = profiles::archive(key);
+    // The page works on the newest games; the Game history figures cover the whole archive (archive_insights).
+    games.truncate(PAGE_GAMES);
+    ProfileView { profile, history: profiles::history(key), games, seasons: profiles::seasons(key), ladder: profiles::ladder(key) }
 }
+
+/// Games sent with the account page (newest first).
+const PAGE_GAMES: usize = 5_000;
 
 /// Who is signed in right now, so the UI can mark that account.
 #[derive(Serialize)]
@@ -873,7 +880,11 @@ async fn sync_opgg_history(app: AppHandle, state: AppState<'_>, key: Key, force:
         let ladder_changed = history.ladder.as_ref().is_some_and(|ladder| Some(ladder.rank) != ladder_before);
         profiles::record_opgg_lp(&key, &history.lp);
         profiles::merge_games(&key, history.games);
-        profiles::store_opgg_sync(&key, &profiles::OpggSync { at: now, complete: sync.complete || history.reached_end || pages == OPGG_FIRST_PAGES });
+        // Read again: a full history load may have saved its progress meanwhile.
+        let mut latest = profiles::opgg_sync(&key);
+        latest.at = now;
+        latest.complete = sync.complete || history.reached_end || pages == OPGG_FIRST_PAGES;
+        profiles::store_opgg_sync(&key, &latest);
         let changed = ladder_changed || before != (profiles::history(&key).len(), profiles::archive(&key));
         if changed {
             let _ = app.emit("profile-update", view_key(&key));
@@ -1415,6 +1426,48 @@ pub(crate) fn show_main(app: &AppHandle) {
     }
 }
 
+/// 0 = asleep, else the stamp of the last wake-up (see `wake_page`).
+static PAGE_WOKEN: AtomicU64 = AtomicU64::new(0);
+static WAKE_STAMP: AtomicU64 = AtomicU64::new(0);
+
+/// A music button (overlay, tray, keys) was used while the window sits in the
+/// tray. YouTube's player does not load a song in a page that is not visible,
+/// so the PAGE is made visible again (the window stays hidden) until the song
+/// plays (`settle_page`), or for 30 s at most. Nothing runs when music is off.
+pub(crate) fn wake_page(app: &AppHandle) {
+    let Some(window) = app.get_webview_window("main") else { return };
+    if window.is_visible().unwrap_or(true) {
+        return;
+    }
+    let webview: &tauri::Webview = window.as_ref();
+    let _ = webview.show();
+    let stamp = WAKE_STAMP.fetch_add(1, Ordering::SeqCst) + 1;
+    PAGE_WOKEN.store(stamp, Ordering::SeqCst);
+    let app = app.clone();
+    thread::spawn(move || {
+        thread::sleep(Duration::from_secs(30));
+        if PAGE_WOKEN.compare_exchange(stamp, 0, Ordering::SeqCst, Ordering::SeqCst).is_ok() {
+            sleep_page(&app);
+        }
+    });
+}
+
+/// The song started (or paused): a page woken by `wake_page` goes back to sleep.
+pub(crate) fn settle_page(app: &AppHandle) {
+    if PAGE_WOKEN.swap(0, Ordering::SeqCst) != 0 {
+        sleep_page(app);
+    }
+}
+
+fn sleep_page(app: &AppHandle) {
+    let Some(window) = app.get_webview_window("main") else { return };
+    // The window was opened meanwhile: the page stays visible.
+    if !window.is_visible().unwrap_or(false) {
+        let webview: &tauri::Webview = window.as_ref();
+        let _ = webview.hide();
+    }
+}
+
 /// In the tray the page stops drawing: WebView2 is told it is not visible, so
 /// animations, timers and painting pause (music keeps playing). The page also
 /// hears `window-visible` to stop its own work at once.
@@ -1504,12 +1557,8 @@ fn create_tray(app: &tauri::App, language: &str) -> tauri::Result<()> {
         .on_menu_event(|app, event| match event.id.as_ref() {
             "open" => show_main(app),
             // The page plays the music; it hears these even while hidden.
-            "music-toggle" => {
-                let _ = app.emit("music-control", "toggle");
-            }
-            "music-next" => {
-                let _ = app.emit("music-control", "next");
-            }
+            "music-toggle" => music::control(app, "toggle"),
+            "music-next" => music::control(app, "next"),
             "quit" => quit(app),
             _ => {}
         })
@@ -1599,6 +1648,9 @@ fn main() {
         ))
         .invoke_handler(tauri::generate_handler![
             bootstrap,
+            history::archive_insights,
+            history::full_history_start,
+            history::full_history_stop,
             app_ready,
             list_accounts,
             add_account,
@@ -1684,6 +1736,11 @@ fn main() {
             recorder::rename_discord_webhook,
             recorder::remove_discord_webhook,
             recorder::post_to_discord,
+            recorder::discord_connect_ready,
+            recorder::discord_connect,
+            recorder::discord_connect_cancel,
+            recorder::discord_connect_reopen,
+            recorder::copy_clip_file,
             recorder::rename_recording,
             recorder::microphones,
             recorder::microphone_level,
@@ -1711,6 +1768,7 @@ fn main() {
             music::music_now_playing,
             music::music_now,
             music::music_tray,
+            music::music_settled,
             music::music_save,
             music::music_save_status,
             music::music_save_cancel,
@@ -1893,6 +1951,7 @@ fn main() {
             notify::spawn(app.handle().clone(), Arc::clone(&shared));
             autoaccept::spawn(app.handle().clone());
             replays::spawn(app.handle().clone());
+            history::spawn(app.handle().clone());
             remote::spawn(app.handle().clone());
             let handle = app.handle().clone();
             thread::spawn(move || migrate_autostart(&handle));

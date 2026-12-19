@@ -1,5 +1,83 @@
 [
  {
+  "version": "5.28.0",
+  "date": "2026-12-19",
+  "items": {
+   "en": [
+    "Each account's Overview now has a Game history section: time played, days played, busiest day, longest session, games by hour, weekday and month, the people you play with and against most (with win rates), multikills and pentakills, team objectives, first bloods and your best games, for the last 12 months, any year or all time.",
+    "Load full history reads every game OP.GG has for the account, 20 at a time. It pauses while you play and can be stopped and continued later. The Activity panel can now show any year.",
+    "Every game you finish with the app open is now kept with all ten players and its objectives, straight from the League client. Games are stored compressed, about ten times smaller than before; older files are converted on their own.",
+    "New Theme page in Settings: pick the animated background (Waves, ASCII field, Metal, Glyph or none) and set how strong it is. It applies at once and is remembered; the animation stops while the window is hidden.",
+    "Connect Discord: Settings › Discord now has a Connect Discord button. Discord opens in your browser, you pick a server and a channel and press Authorize, and the channel is ready for your clips. No webhook address to copy any more (that way is still there under Advanced).",
+    "New Copy clip button on clips: it copies the video file, so Ctrl+V in any Discord chat attaches it. The app tells you when a clip is over Discord's 10 MB limit.",
+    "Music from the overlay, the tray icon or your music keys now starts at once, even when the app started in the tray and its window has never been opened."
+   ],
+   "tr": [
+    "Her hesabın Genel bakış sayfasında artık bir Maç geçmişi bölümü var: oynama süresi, oynanan günler, en yoğun gün, en uzun seri, saate, güne ve aya göre maçlar, en çok birlikte ve karşı oynadığın kişiler (kazanma oranlarıyla), çoklu öldürmeler ve pentakill'ler, takım hedefleri, ilk kanlar ve en iyi maçların; son 12 ay, herhangi bir yıl ya da tüm zamanlar için.",
+    "Tüm geçmişi yükle, OP.GG'nin hesap için sahip olduğu her maçı 20'şer okur. Sen oynarken durur, durdurulup sonra devam ettirilebilir. Etkinlik paneli artık herhangi bir yılı gösterebilir.",
+    "Uygulama açıkken bitirdiğin her maç artık on oyuncusu ve hedefleriyle doğrudan League istemcisinden kaydediliyor. Maçlar sıkıştırılarak saklanıyor, öncekinden yaklaşık on kat küçük; eski dosyalar kendiliğinden dönüştürülür.",
+    "Ayarlarda yeni Tema sayfası: animasyonlu arka planı seç (Dalgalar, ASCII alanı, Metal, Glif ya da hiçbiri) ve ne kadar belirgin olacağını ayarla. Hemen uygulanır ve hatırlanır; pencere gizliyken animasyon durur.",
+    "Discord'u bağla: Ayarlar › Discord'da artık bir Discord'u bağla düğmesi var. Discord tarayıcında açılır, bir sunucu ve kanal seçip Yetkilendir'e basarsın ve kanal kliplerin için hazır olur. Artık webhook adresi kopyalamak gerekmiyor (bu yol Gelişmiş altında duruyor).",
+    "Kliplerde yeni Klibi kopyala düğmesi: video dosyasını kopyalar, herhangi bir Discord sohbetinde Ctrl+V ile eklenir. Bir klip Discord'un 10 MB sınırını aşarsa uygulama bunu söyler.",
+    "Katmandan, tepsi simgesinden veya müzik tuşlarından başlatılan müzik, uygulama tepside başlamış ve penceresi hiç açılmamış olsa bile artık hemen başlıyor."
+   ],
+   "de": [
+    "Die Übersicht jedes Kontos hat jetzt einen Bereich Spielverlauf: Spielzeit, gespielte Tage, aktivster Tag, längste Session, Spiele nach Stunde, Wochentag und Monat, mit wem und gegen wen du am häufigsten spielst (mit Siegquote), Mehrfachkills und Pentakills, Teamziele, First Bloods und deine besten Spiele, für die letzten 12 Monate, jedes Jahr oder die gesamte Zeit.",
+    "Gesamten Verlauf laden liest jedes Spiel, das OP.GG zum Konto hat, je 20 auf einmal. Es pausiert, während du spielst, und kann gestoppt und später fortgesetzt werden. Das Aktivitätsfeld kann jetzt jedes Jahr zeigen.",
+    "Jedes Spiel, das du bei geöffneter App beendest, wird jetzt mit allen zehn Spielern und seinen Zielen direkt aus dem League-Client gespeichert. Spiele werden komprimiert gespeichert, etwa zehnmal kleiner als vorher; ältere Dateien werden von selbst umgewandelt.",
+    "Neue Seite Design in den Einstellungen: Wähle den animierten Hintergrund (Wellen, ASCII-Feld, Metall, Glyphen oder keinen) und stelle seine Stärke ein. Es gilt sofort und wird gemerkt; die Animation stoppt, solange das Fenster verborgen ist.",
+    "Discord verbinden: Unter Einstellungen › Discord gibt es jetzt den Knopf „Discord verbinden“. Discord öffnet sich im Browser, du wählst Server und Kanal, klickst auf Autorisieren, und der Kanal ist bereit für deine Clips. Keine Webhook-Adresse mehr kopieren (der Weg bleibt unter „Erweitert“).",
+    "Neuer Knopf „Clip kopieren“ bei Clips: kopiert die Videodatei, Strg+V in einem Discord-Chat hängt sie an. Die App sagt dir, wenn ein Clip über Discords 10-MB-Grenze liegt.",
+    "Musik über das Overlay, das Tray-Symbol oder die Musiktasten startet jetzt sofort, auch wenn die App im Tray gestartet wurde und ihr Fenster noch nie geöffnet war."
+   ],
+   "es": [
+    "La vista general de cada cuenta tiene ahora una sección Historial de partidas: tiempo jugado, días jugados, día con más partidas, sesión más larga, partidas por hora, día y mes, con quién y contra quién más juegas (con porcentaje de victorias), asesinatos múltiples y pentakills, objetivos del equipo, primeras sangres y tus mejores partidas, para los últimos 12 meses, cualquier año o todo.",
+    "Cargar todo el historial lee todas las partidas que OP.GG tiene de la cuenta, de 20 en 20. Se pausa mientras juegas y se puede detener y continuar más tarde. El panel de actividad ahora puede mostrar cualquier año.",
+    "Cada partida que terminas con la app abierta se guarda ahora con los diez jugadores y sus objetivos, directamente desde el cliente de League. Las partidas se guardan comprimidas, unas diez veces más pequeñas que antes; los archivos antiguos se convierten solos.",
+    "Nueva página Tema en Ajustes: elige el fondo animado (Olas, Campo ASCII, Metal, Glifos o ninguno) y ajusta su intensidad. Se aplica al instante y se recuerda; la animación se detiene mientras la ventana está oculta.",
+    "Conectar Discord: Ajustes › Discord tiene ahora un botón Conectar Discord. Discord se abre en tu navegador, eliges un servidor y un canal, pulsas Autorizar y el canal queda listo para tus clips. Ya no hay que copiar ninguna dirección de webhook (esa opción sigue en Avanzado).",
+    "Nuevo botón Copiar clip en los clips: copia el archivo de vídeo, así que Ctrl+V en cualquier chat de Discord lo adjunta. La app te avisa cuando un clip supera el límite de 10 MB de Discord.",
+    "La música iniciada desde el overlay, el icono de la bandeja o las teclas de música ahora empieza al instante, incluso si la app arrancó en la bandeja y su ventana no se ha abierto nunca."
+   ],
+   "fr": [
+    "La vue d'ensemble de chaque compte a maintenant une section Historique des parties : temps de jeu, jours joués, jour le plus chargé, plus longue session, parties par heure, jour et mois, les joueurs avec et contre qui vous jouez le plus (avec le taux de victoire), multikills et pentakills, objectifs d'équipe, premiers sangs et vos meilleures parties, sur les 12 derniers mois, une année ou depuis toujours.",
+    "Charger tout l'historique lit toutes les parties qu'OP.GG a pour le compte, 20 à la fois. Il se met en pause pendant que vous jouez et peut être arrêté puis repris. Le panneau Activité peut maintenant afficher n'importe quelle année.",
+    "Chaque partie terminée avec l'application ouverte est maintenant gardée avec les dix joueurs et ses objectifs, directement depuis le client League. Les parties sont stockées compressées, environ dix fois plus petites qu'avant ; les anciens fichiers sont convertis tout seuls.",
+    "Nouvelle page Thème dans les réglages : choisissez l'arrière-plan animé (Vagues, Champ ASCII, Métal, Glyphes ou aucun) et réglez son intensité. C'est appliqué tout de suite et mémorisé ; l'animation s'arrête quand la fenêtre est masquée.",
+    "Connecter Discord : Paramètres › Discord a maintenant un bouton Connecter Discord. Discord s'ouvre dans votre navigateur, vous choisissez un serveur et un salon, cliquez sur Autoriser, et le salon est prêt pour vos clips. Plus d'adresse de webhook à copier (cette méthode reste dans Avancé).",
+    "Nouveau bouton Copier le clip sur les clips : il copie le fichier vidéo, Ctrl+V dans une discussion Discord le joint. L'app vous prévient quand un clip dépasse la limite de 10 Mo de Discord.",
+    "La musique lancée depuis l'overlay, l'icône de la zone de notification ou les touches musique démarre maintenant tout de suite, même si l'app a démarré dans la zone de notification et que sa fenêtre n'a jamais été ouverte."
+   ],
+   "pt": [
+    "A visão geral de cada conta agora tem uma seção Histórico de partidas: tempo jogado, dias jogados, dia mais movimentado, sessão mais longa, partidas por hora, dia e mês, com quem e contra quem você mais joga (com taxa de vitória), abates múltiplos e pentakills, objetivos do time, primeiros abates e suas melhores partidas, para os últimos 12 meses, qualquer ano ou desde sempre.",
+    "Carregar todo o histórico lê todas as partidas que o OP.GG tem da conta, 20 de cada vez. Pausa enquanto você joga e pode ser parado e continuado depois. O painel Atividade agora pode mostrar qualquer ano.",
+    "Cada partida que você termina com o app aberto agora é guardada com os dez jogadores e seus objetivos, direto do cliente do League. As partidas são guardadas comprimidas, cerca de dez vezes menores que antes; arquivos antigos são convertidos sozinhos.",
+    "Nova página Tema nas configurações: escolha o plano de fundo animado (Ondas, Campo ASCII, Metal, Glifos ou nenhum) e ajuste a intensidade. Vale na hora e fica guardado; a animação para enquanto a janela está oculta.",
+    "Conectar Discord: Configurações › Discord agora tem um botão Conectar Discord. O Discord abre no navegador, você escolhe um servidor e um canal, clica em Autorizar e o canal fica pronto para seus clipes. Não é mais preciso copiar endereço de webhook (esse caminho continua em Avançado).",
+    "Novo botão Copiar clipe nos clipes: copia o arquivo de vídeo, então Ctrl+V em qualquer conversa do Discord o anexa. O app avisa quando um clipe passa do limite de 10 MB do Discord.",
+    "A música iniciada pelo overlay, pelo ícone da bandeja ou pelas teclas de música agora começa na hora, mesmo que o app tenha iniciado na bandeja e a janela nunca tenha sido aberta."
+   ],
+   "zh": [
+    "每个账号的概览现在有“对局历史”部分：游戏时长、游戏天数、最忙的一天、最长连续游戏、按小时、星期和月份的对局、最常一起玩和对战的玩家（含胜率）、多杀和五杀、团队目标、一血以及你的最佳对局，可查看最近 12 个月、任意一年或全部。",
+    "“加载完整历史”会读取 OP.GG 上该账号的全部对局，每次 20 场。你游戏时会暂停，可以停止并稍后继续。活动面板现在可以显示任意一年。",
+    "应用打开时你完成的每场对局现在都会直接从 League 客户端保存，包含全部十名玩家和目标数据。对局以压缩方式保存，比以前小约十倍；旧文件会自动转换。",
+    "设置中新增“主题”页面：选择动态背景（波浪、ASCII 字符场、金属、字形或无），并调整其浓度。立即生效并会被记住；窗口隐藏时动画会停止。",
+    "连接 Discord：设置 › Discord 新增“连接 Discord”按钮。Discord 会在浏览器中打开，选择服务器和频道并点击“授权”，频道就可以接收你的剪辑了。不再需要复制 Webhook 地址（该方式仍在“高级”中）。",
+    "剪辑新增“复制剪辑”按钮：复制视频文件，在任意 Discord 聊天中按 Ctrl+V 即可附上。剪辑超过 Discord 的 10 MB 上限时，应用会提示你。",
+    "即使应用在托盘中启动、窗口从未打开过,现在通过悬浮窗、托盘图标或音乐快捷键播放音乐也会立即开始。"
+   ],
+   "zhTw": [
+    "每個帳號的概覽現在有「對戰歷史」區塊：遊戲時間、遊戲天數、最忙的一天、最長連續遊戲、依小時、星期與月份的對戰、最常一起玩與對戰的玩家（含勝率）、多殺與五殺、團隊目標、首殺以及你的最佳對戰，可查看最近 12 個月、任一年或全部。",
+    "「載入完整歷史」會讀取 OP.GG 上此帳號的所有對戰，每次 20 場。你遊戲時會暫停，可以停止並稍後繼續。活動面板現在可以顯示任一年。",
+    "應用程式開啟時你完成的每場對戰現在都會直接從 League 客戶端儲存，包含全部十位玩家與目標資料。對戰以壓縮方式儲存，比以前小約十倍；舊檔案會自動轉換。",
+    "設定中新增「主題」頁面：選擇動態背景（波浪、ASCII 字元場、金屬、字形或無），並調整其濃度。立即生效並會被記住；視窗隱藏時動畫會停止。",
+    "連接 Discord：設定 › Discord 新增「連接 Discord」按鈕。Discord 會在瀏覽器中開啟，選擇伺服器和頻道並點選「授權」，頻道就可以接收你的剪輯了。不再需要複製 Webhook 位址（該方式仍在「進階」中）。",
+    "剪輯新增「複製剪輯」按鈕：複製影片檔案，在任意 Discord 聊天中按 Ctrl+V 即可附加。剪輯超過 Discord 的 10 MB 上限時，應用程式會提示你。",
+    "即使應用程式在系統匣中啟動、視窗從未開啟過,現在透過浮動視窗、系統匣圖示或音樂快速鍵播放音樂也會立即開始。"
+   ]
+  }
+ },
+ {
   "version": "5.27.0",
   "date": "2026-12-19",
   "items": {

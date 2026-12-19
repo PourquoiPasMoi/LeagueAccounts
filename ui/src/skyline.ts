@@ -1,6 +1,7 @@
-// Activity panel on the account page: one tile per day for the last year, coloured by how the day went (blue won
-// more, red lost more) and stood up into a small city of bars, as tall as the games played, by the Skyline switch.
-// Streak chips light only the days of that streak. Drawn on a canvas; the loop runs only while something moves.
+// Activity panel on the account page: one tile per day for the last year (or a chosen calendar year when the
+// archive holds several), coloured by how the day went (blue won more, red lost more) and stood up into a small
+// city of bars, as tall as the games played, by the Skyline switch. Streak chips light only the days of that
+// streak. Drawn on a canvas; the loop runs only while something moves.
 
 import type { MatchRecord } from "./api";
 import { localeTag, t, type MessageKey } from "./i18n";
@@ -34,9 +35,19 @@ const easeIO = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 /
 /** Last year of real games (remakes left out), oldest first. */
 const played = (games: MatchRecord[]) => games.filter((game) => !game.remake && game.created > 0).sort((a, b) => a.created - b.created);
 
-function buildCells(games: MatchRecord[], weeks: number) {
+/** Which days: the last 12 months, or one calendar year. */
+type SkyPeriod = "recent" | number;
+
+/** Calendar years holding games, newest first. */
+const yearsOf = (games: MatchRecord[]): number[] =>
+  [...new Set(played(games).map((game) => new Date(game.created).getFullYear()))].sort((a, b) => b - a);
+
+function buildCells(games: MatchRecord[], weeks: number, period: SkyPeriod = "recent") {
   const now = new Date();
-  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  // A past year ends on its 31 December; the current one (and the last 12 months) today.
+  const end = period !== "recent" && period < now.getFullYear()
+    ? new Date(period, 11, 31)
+    : new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const count = (weeks - 1) * 7 + end.getDay() + 1;
   const start = new Date(end.getFullYear(), end.getMonth(), end.getDate() - (count - 1));
   const index = new Map<string, number>();
@@ -46,7 +57,8 @@ function buildCells(games: MatchRecord[], weeks: number) {
     index.set(dayKey(date), i);
     cells.push({ w: Math.floor(i / 7), d: i % 7, date, games: 0, wins: 0, losses: 0 });
   }
-  const inRange = played(games).filter((game) => game.created >= start.getTime());
+  const until = end.getTime() + 86_400_000;
+  const inRange = played(games).filter((game) => game.created >= start.getTime() && game.created < until && (period === "recent" || new Date(game.created).getFullYear() === period));
   const dayOf = (game: MatchRecord) => index.get(dayKey(new Date(game.created)));
   for (const game of inRange) {
     const cell = cells[dayOf(game) ?? -1];
@@ -94,11 +106,18 @@ export function activityHtml(games: MatchRecord[]): string {
   if (!played(games).length) return "";
   const segment = (sky: boolean, name: string, label: MessageKey) =>
     `<button type="button" data-sky-view="${sky ? "sky" : "grid"}" aria-pressed="${!sky}">${icon(name, 13)}<span>${esc(t(label))}</span></button>`;
+  const years = yearsOf(games);
+  // With games in more than one year, any of them can be shown.
+  const yearSwitch = years.length > 1
+    ? `<div class="segmented sky-years">${[["recent", t("history.recent")], ...years.map((year) => [String(year), String(year)])].map(([value, label]) =>
+        `<button type="button" data-sky-year="${esc(value)}" aria-pressed="${value === "recent"}">${esc(label)}</button>`).join("")}</div>`
+    : "";
   return `
     <section class="profile-panel activity-panel" data-reveal data-skyline>
       <header class="panel-head">
         <h3>${esc(t("activity.title"))} <span class="chart-queue" data-sky-total></span></h3>
         <div class="chart-tools">
+          ${yearSwitch}
           <div class="segmented sky-switch">${segment(false, "layout-grid", "activity.grid")}${segment(true, "building", "activity.skyline")}</div>
         </div>
       </header>
@@ -171,7 +190,8 @@ export function mountSkyline(root: HTMLElement, games: MatchRecord[]): void {
   let width = panel.clientWidth || 900;
   let narrow = width < 600;
   let weeks = narrow ? 26 : 53;
-  let data = buildCells(games, weeks);
+  let period: SkyPeriod = "recent";
+  let data = buildCells(games, weeks, period);
   let sky = false;
   let hover: number | null = null;
   let focus: Focus = null;
@@ -219,7 +239,11 @@ export function mountSkyline(root: HTMLElement, games: MatchRecord[]): void {
     const sample = (wins: number, losses: number) => colorOf({ w: 0, d: 0, date: new Date(), games: wins + losses, wins, losses }, 3);
     legend.innerHTML = `${esc(t("activity.lostMore"))}${[sample(0, 3), sample(1, 2), sample(1, 1), sample(2, 1), sample(3, 0)].map(swatch).join("")}${esc(t("activity.wonMore"))}`;
     const total = panel.querySelector<HTMLElement>("[data-sky-total]");
-    if (total) total.textContent = t(narrow ? "activity.lastHalf" : "activity.lastYear", { n: numberFormat.format(data.total) });
+    if (total) {
+      total.textContent = period === "recent"
+        ? t(narrow ? "activity.lastHalf" : "activity.lastYear", { n: numberFormat.format(data.total) })
+        : t("activity.inYear", { n: numberFormat.format(data.total), year: period });
+    }
   };
 
   const setFocus = (next: Focus) => {
@@ -260,8 +284,9 @@ export function mountSkyline(root: HTMLElement, games: MatchRecord[]): void {
     kick();
   };
 
-  const placeThumb = (instant: boolean) => {
-    const group = panel.querySelector<HTMLElement>(".sky-switch")!;
+  const placeThumb = (instant: boolean, selector = ".sky-switch") => {
+    const group = panel.querySelector<HTMLElement>(selector);
+    if (!group) return;
     let thumb = group.querySelector<HTMLElement>(":scope > .seg-thumb");
     if (!thumb) {
       thumb = document.createElement("i");
@@ -570,6 +595,22 @@ export function mountSkyline(root: HTMLElement, games: MatchRecord[]): void {
     if (view) toggle(view.dataset.skyView === "sky");
     const chip = target.closest<HTMLElement>("[data-sky-focus]");
     if (chip) setFocus(focus === chip.dataset.skyFocus ? null : (chip.dataset.skyFocus as Focus));
+    const year = target.closest<HTMLElement>("[data-sky-year]")?.dataset.skyYear;
+    if (year !== undefined) {
+      const next: SkyPeriod = year === "recent" ? "recent" : Number(year);
+      if (next === period) return;
+      period = next;
+      panel.querySelectorAll<HTMLElement>("[data-sky-year]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.skyYear === year)));
+      placeThumb(false, ".sky-years");
+      data = buildCells(games, weeks, period);
+      hover = null;
+      showTip();
+      if (focus) setFocus(null);
+      chips();
+      // The tiles grow in again for the new days.
+      shown = reduce ? 1 : 0;
+      kick();
+    }
   });
   panel.addEventListener("pointerover", (event) => {
     const chip = (event.target as HTMLElement).closest<HTMLElement>("[data-sky-focus]");
@@ -592,7 +633,7 @@ export function mountSkyline(root: HTMLElement, games: MatchRecord[]): void {
     narrow = width < 600;
     if (narrow !== wasNarrow) {
       weeks = narrow ? 26 : 53;
-      data = buildCells(games, weeks);
+      data = buildCells(games, weeks, period);
       hover = null;
       showTip();
       if (focus) setFocus(null);

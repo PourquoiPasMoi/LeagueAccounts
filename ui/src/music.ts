@@ -294,6 +294,9 @@ window.addEventListener("message", (event) => {
   }
 });
 
+/** Set by a play, skip or pause button; cleared when the player answers. */
+let wakeSettle = false;
+
 /** -1 not started, 0 ended, 1 playing, 2 paused, 3 buffering, 5 cued. */
 function onState(state: number): void {
   const wasPlaying = playing;
@@ -312,6 +315,11 @@ function onState(state: number): void {
     ended();
   }
   timeAt = performance.now();
+  // A button used while the window sits in the tray woke the page for the song: it may sleep again.
+  if (wakeSettle && (state === 1 || state === 2)) {
+    wakeSettle = false;
+    void api.musicSettled().catch(() => undefined);
+  }
   if (wasPlaying !== playing || state === 3) {
     paintControls();
     saveState();
@@ -1735,6 +1743,7 @@ export async function initMusic(): Promise<void> {
   });
   void events.onMusicControl((action) => {
     if (!enabled) return;
+    if (action === "toggle" || action === "next" || action === "previous") wakeSettle = true;
     if (action === "toggle") toggle();
     if (action === "next") next();
     if (action === "previous") previous();

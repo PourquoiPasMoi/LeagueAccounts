@@ -4,6 +4,7 @@ import {
   accountLabel,
   api,
   championIcon,
+  events,
   gameImage,
   keyId,
   keyOf,
@@ -26,7 +27,8 @@ import { icon } from "./icons";
 import { APEX, emblem, normalizeTier, palette, rankOf, type Mode } from "./ranks";
 import { accountValue, pricesUpdated, skinPrice } from "./prices";
 import { championIdOf, championNameOf, queueKey, type StatsFilters } from "./stats";
-import { renderOverview, renderStats, type OverviewChange, type StatsChange } from "./statsfx";
+import { refreshPanels, renderOverview, renderStats, type OverviewChange, type StatsChange } from "./statsfx";
+import { historyHtml, updateBackfill, type HistoryData } from "./history";
 import { openMatchDetails } from "./matchdetails";
 import { openModelView } from "./modelview";
 import { itemImage, loadGameAssets, spellImage } from "./gameinfo";
@@ -108,6 +110,12 @@ export function openProfile(context: ProfileContext): void {
     }).catch(() => undefined);
   };
   let syncing = false;
+  /** Game history figures for the Overview (asked again when the period or the games change). */
+  let history: HistoryData | null = null;
+  let historyPeriod = "recent";
+  try { historyPeriod = localStorage.getItem("historyPeriod") || "recent"; } catch { /* no storage */ }
+  let historyAsked = 0;
+  let stopHistoryEvents: (() => void) | null = null;
 
   const overlay = fragment(`
     <div class="profile-overlay" role="dialog" aria-modal="true">
@@ -217,7 +225,7 @@ export function openProfile(context: ProfileContext): void {
       if (!body.querySelector(".skeleton-page")) body.innerHTML = profileSkeleton();
     } else if (tab === "overview") {
       if (body.querySelector(".skeleton-page")) body.replaceChildren();
-      renderOverview(body, overviewHtml(account(), view, chartMode, context.mode), overviewChange);
+      renderOverview(body, overviewHtml(account(), view, chartMode, context.mode, historyHtml(history, historyPeriod)), overviewChange);
       mountSkyline(body, view.games);
     }
     overviewChange = "data";
@@ -242,6 +250,55 @@ export function openProfile(context: ProfileContext): void {
     renderBody();
   };
 
+  /** Draw the Game history section again (only it), new panels coming in. */
+  const paintHistory = (animate: boolean) => {
+    const root = tab === "overview" ? body.querySelector<HTMLElement>("[data-history-root]") : null;
+    if (!root) return;
+    root.innerHTML = historyHtml(history, historyPeriod);
+    refreshPanels(root, animate);
+  };
+
+  const loadHistory = (animate = false) => {
+    const asked = ++historyAsked;
+    void api.archiveInsights(keyOf(account()), historyPeriod).then((data) => {
+      if (asked !== historyAsked || !overlay.isConnected) return;
+      // A year that has no game any more falls back to the last 12 months.
+      if (!["recent", "all"].includes(historyPeriod) && !data.insights.years.includes(Number(historyPeriod))) {
+        historyPeriod = "recent";
+        return loadHistory(animate);
+      }
+      const first = history === null;
+      history = data;
+      paintHistory(animate || first);
+    }).catch(() => undefined);
+  };
+
+  const sameAccount = (accountId: string, region: string) => {
+    const key = keyOf(account());
+    return key.accountId.toLowerCase() === accountId.toLowerCase() && key.region === region;
+  };
+  void events.onFullHistory((state) => {
+    if (!sameAccount(state.accountId, state.region)) return;
+    if (history) {
+      history.backfill = state;
+      const root = body.querySelector<HTMLElement>("[data-history-root]");
+      if (root) updateBackfill(root, history);
+    }
+    if (!state.running) loadHistory();
+  }).then((stop) => {
+    if (overlay.isConnected) stopHistoryEvents = stop;
+    else stop();
+  });
+
+  const startHistory = () => {
+    void api.fullHistoryStart(keyOf(account())).then((state) => {
+      if (!history) return;
+      history.backfill = state;
+      const root = body.querySelector<HTMLElement>("[data-history-root]");
+      if (root) updateBackfill(root, history);
+    }).catch((error) => toast("error", t("history.failedTitle"), describe(error), 6000));
+  };
+
   const load = async () => {
     try {
       view = await api.getProfile(keyOf(account()));
@@ -254,6 +311,7 @@ export function openProfile(context: ProfileContext): void {
       loaded = true;
     }
     render();
+    loadHistory();
   };
 
   /** OP.GG's season LP graph and match list, read in the background; works
@@ -284,6 +342,8 @@ export function openProfile(context: ProfileContext): void {
     if (!closeActive) return;
     closeActive = null;
     onSnapshot = null;
+    stopHistoryEvents?.();
+    stopHistoryEvents = null;
     onHeadChange = null;
     hideChartHover();
     document.removeEventListener("keydown", onKey, true);
@@ -342,6 +402,20 @@ export function openProfile(context: ProfileContext): void {
       body.scrollTop = 0;
       return renderBody();
     }
+    const period = target.closest<HTMLElement>("[data-history-period]")?.dataset.historyPeriod;
+    if (period !== undefined) {
+      if (period === historyPeriod) return;
+      historyPeriod = period;
+      try { localStorage.setItem("historyPeriod", period); } catch { /* no storage */ }
+      // The pressed button moves at once; the figures follow when they arrive.
+      body.querySelectorAll<HTMLElement>("[data-history-period]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.historyPeriod === period)));
+      const root = body.querySelector<HTMLElement>("[data-history-root]");
+      if (root) refreshPanels(root, false);
+      return loadHistory(true);
+    }
+    const historyAction = target.closest<HTMLElement>("[data-history]")?.dataset.history;
+    if (historyAction === "load") return startHistory();
+    if (historyAction === "stop") return void api.fullHistoryStop(keyOf(account())).catch(() => undefined);
     const zoom = target.closest<HTMLElement>("[data-chart-zoom]")?.dataset.chartZoom;
     if (zoom !== undefined) {
       setChartZoom(Number(zoom));
@@ -498,7 +572,7 @@ function rankedCard(title: string, queue: Pick<RankedQueue, "tier" | "division" 
     </section>`;
 }
 
-function overviewHtml(account: AccountView, view: ProfileView, chartMode: ChartQueue, mode: Mode): string {
+function overviewHtml(account: AccountView, view: ProfileView, chartMode: ChartQueue, mode: Mode, history: string): string {
   const profile = view.profile;
   const queue = (name: string) => profile?.ranked.find((entry) => entry.queue === name) ?? null;
   // Flex has no box without a client snapshot.
@@ -551,6 +625,7 @@ function overviewHtml(account: AccountView, view: ProfileView, chartMode: ChartQ
     ${recentGames(view.games, profile, mode)}
     </div>
     </div>
+    <section class="history-root" data-history-root>${history}</section>
     </div>`;
 }
 

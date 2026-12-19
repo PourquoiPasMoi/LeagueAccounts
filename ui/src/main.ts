@@ -21,6 +21,7 @@ import "./music.css";
 import "./companion.css";
 import "./patchnotes.css";
 import "./teamview.css";
+import "./themepage.css";
 // Final layer of the design: must stay the last stylesheet.
 import "./polish.css";
 import "./dock.css";
@@ -31,6 +32,7 @@ import { openPatchNotes } from "./patchnotes";
 import { askBackupPassphrase, autoAcceptSection, remotePage, sendRemoteTexts, watchRemoteNote, companionNav, companionPages, guideDue, openGuide, openOverview, sendNotifyTexts, wireCompanionSettings } from "./companion";
 import { initMusic, musicMp3, musicOn, musicOverlay, musicSpeed, openMusic, setMusicEnabled, setMusicMp3, setMusicOverlay } from "./music";
 import type { DecayInfo, DiscordWebhook, ModeRule, RecorderPrefs, RecorderStatus } from "./api";
+import { wireDiscordConnect } from "./discordlink";
 import { experimentalOn, initBuilds, openCurrentBuild, resumeChampSelect, setExperimental, trackGames } from "./builds";
 import type { SessionStatus, SkinOwner } from "./api";
 import { LANGUAGES, applyStatic, asLang, en, errorText, fromBrowser, lang, localeTag, localizeRank, needsLanguageChoice, setLang, t, tierName, useLang, type Lang, type MessageKey } from "./i18n";
@@ -40,6 +42,7 @@ import { observeSelects } from "./dropdown";
 import { watchTierNames } from "./fit";
 import { wireControlMotion } from "./motion";
 import { rollTo } from "./anim";
+import { BACKGROUNDS, OPACITY_MAX, OPACITY_MIN, opacityOf, readBackground, type BackgroundId } from "./bg/prefs";
 import { wireTooltips } from "./tooltips";
 import { failStartup, revealApp } from "./startup";
 import { availableRelease, checkUpdateNow, installUpdate, launchUpdate, wireUpdates } from "./update";
@@ -1057,6 +1060,7 @@ async function openSettings(): Promise<void> {
         <nav class="settings-nav" role="tablist">
           <span class="settings-nav-group">${esc(t("settings.groupApp"))}</span>
           <button type="button" role="tab" data-settings-tab="general" aria-selected="${settingsTab === "general"}">${esc(t("settings.general"))}</button>
+          <button type="button" role="tab" data-settings-tab="theme" aria-selected="${settingsTab === "theme"}">${esc(t("settings.theme"))}</button>
           <button type="button" role="tab" data-settings-tab="updates" aria-selected="${settingsTab === "updates"}">${esc(t("settings.updates"))}</button>
           <button type="button" role="tab" data-settings-tab="login" aria-selected="${settingsTab === "login"}">${esc(t("settings.login"))}</button>
           <button type="button" role="tab" data-settings-tab="refresh" aria-selected="${settingsTab === "refresh"}">${esc(t("settings.refresh"))}</button>
@@ -1080,6 +1084,25 @@ async function openSettings(): Promise<void> {
           <div class="select-wrap"><select name="uiScale">${scaleOptions}</select></div></label>
         ${toggle("launchAtStartup", current.launchAtStartup, t("settings.startup"))}
         ${toggle("startMinimized", current.startMinimized, t("settings.minimized"), t("settings.minimizedHint"))}
+        </section>
+        <section class="settings-page" data-settings-page="theme" ${settingsTab === "theme" ? "" : "hidden"} data-settings-ignore>
+          <h3 class="settings-page-title">${esc(t("settings.theme"))}</h3>
+          <div class="settings-group theme-bg" data-theme-bg>
+            <h4 class="settings-group-title">${esc(t("theme.background"))}</h4>
+            <p class="settings-note">${esc(t("theme.backgroundHint"))}</p>
+            <div class="theme-tiles" role="radiogroup" aria-label="${esc(t("theme.background"))}">${BACKGROUNDS.map(
+              (id) => `
+              <button type="button" class="theme-tile" role="radio" data-bg="${id}" aria-checked="false">
+                <span class="theme-thumb" data-bg-thumb="${id}">${id === "none" ? "" : `<img src="/backgrounds/${id}.webp" alt="" width="480" height="270" loading="lazy" decoding="async"/>`}</span>
+                <span class="theme-name">${esc(t(`theme.bg.${id}`))}</span>
+                <span class="theme-desc">${esc(t(`theme.bg.${id}Desc`))}</span>
+              </button>`,
+            ).join("")}</div>
+            <label class="field inline ov-opacity theme-opacity"><span>${esc(t("theme.opacity"))}</span>
+              <span class="ov-opacity-input"><span class="lc-volume"><input type="range" class="lc-slider" name="themeOpacity" min="${OPACITY_MIN}" max="${OPACITY_MAX}" step="1" value="${OPACITY_MAX}"/></span><output></output></span>
+              <button type="button" class="btn btn-ghost" data-theme-reset>${esc(t("theme.reset"))}</button></label>
+            <p class="settings-note">${esc(t("theme.note"))}</p>
+          </div>
         </section>
         <section class="settings-page" data-settings-page="updates" ${settingsTab === "updates" ? "" : "hidden"}>
           <h3 class="settings-page-title">${esc(t("settings.updates"))}</h3>
@@ -1233,13 +1256,19 @@ async function openSettings(): Promise<void> {
         </section>
         <section class="settings-page" data-settings-page="discord" ${settingsTab === "discord" ? "" : "hidden"} data-settings-ignore>
           <h3 class="settings-page-title">${esc(t("settings.discord"))}</h3>
-          <p class="settings-note">${esc(t("settings.discordHint"))}</p>
+          <p class="settings-note">${esc(t("discord.intro"))}</p>
+          <div data-discord-connect-box></div>
+          <h4 class="discord-list-title">${esc(t("discord.yourChannels"))}</h4>
           <div class="discord-hooks" data-discord-list></div>
-          <div class="discord-add">
-            <label class="field"><span>${esc(t("settings.discordName"))}</span><input name="discordName" maxlength="60" autocomplete="off" spellcheck="false"/></label>
-            <label class="field"><span>${esc(t("settings.discordUrl"))}</span><input name="discordUrl" autocomplete="off" spellcheck="false" placeholder="https://discord.com/api/webhooks/…"/></label>
-            <button type="button" class="btn btn-ghost" data-discord-add>${icon("plus", 13)}<span>${esc(t("settings.discordAdd"))}</span></button>
-          </div>
+          <details class="discord-advanced">
+            <summary>${esc(t("discord.advanced"))}</summary>
+            <p class="settings-note">${esc(t("settings.discordHint"))}</p>
+            <div class="discord-add">
+              <label class="field"><span>${esc(t("settings.discordName"))}</span><input name="discordName" maxlength="60" autocomplete="off" spellcheck="false"/></label>
+              <label class="field"><span>${esc(t("settings.discordUrl"))}</span><input name="discordUrl" autocomplete="off" spellcheck="false" placeholder="https://discord.com/api/webhooks/…"/></label>
+              <button type="button" class="btn btn-ghost" data-discord-add>${icon("plus", 13)}<span>${esc(t("settings.discordAdd"))}</span></button>
+            </div>
+          </details>
         </section>
         <section class="settings-page" data-settings-page="music" ${settingsTab === "music" ? "" : "hidden"}>
           <h3 class="settings-page-title">${esc(t("settings.music"))}</h3>
@@ -1404,6 +1433,8 @@ async function openSettings(): Promise<void> {
           : `<p class="hint">${esc(t("settings.discordNone"))}</p>`;
       };
       void api.discordWebhooks().then(showHooks).catch(() => showHooks([]));
+      // Connect a channel through Discord's own page (the list updates when it is done).
+      wireDiscordConnect(root, $("[data-discord-connect-box]", root), (hooks) => showHooks(hooks));
       // Rename in place: the name becomes a field, Enter or Save keeps it, Esc or Cancel goes back.
       const startRename = (row: HTMLElement) => {
         const label = $("strong", row);
@@ -1461,6 +1492,37 @@ async function openSettings(): Promise<void> {
           const field = event.target as HTMLSelectElement;
           if (field.name === "mp3Quality") void setMusicMp3(musicMp3().folder, Number(field.value)).catch((error) => toast("error", describeError(error)));
         });
+      }
+      root.classList.toggle("theme-peek", settingsTab === "theme");
+      // Theme: the background is chosen and tuned here and applies at once (kept in localStorage, not by Save).
+      const themeBox = root.querySelector<HTMLElement>("[data-theme-bg]");
+      if (themeBox) {
+        const range = themeBox.querySelector<HTMLInputElement>('[name="themeOpacity"]')!;
+        const output = themeBox.querySelector<HTMLElement>("output")!;
+        const reset = themeBox.querySelector<HTMLButtonElement>("[data-theme-reset]")!;
+        const showTheme = () => {
+          const prefs = readBackground();
+          themeBox.querySelectorAll<HTMLElement>(".theme-tile").forEach((tile) => tile.setAttribute("aria-checked", String(tile.dataset.bg === prefs.id)));
+          const none = prefs.id === "none";
+          const value = opacityOf(prefs);
+          range.disabled = none;
+          reset.disabled = none || prefs.opacity[prefs.id] === undefined;
+          range.closest(".lc-volume")?.classList.toggle("is-off", none);
+          range.value = String(value);
+          range.style.setProperty("--p", String((value - OPACITY_MIN) / (OPACITY_MAX - OPACITY_MIN)));
+          if (none) output.textContent = "";
+          else rollTo(output, `${value} %`);
+        };
+        themeBox.addEventListener("click", (event) => {
+          const target = event.target as HTMLElement;
+          const tile = target.closest<HTMLElement>(".theme-tile");
+          if (tile) void import("./backdrop").then((m) => { m.setBackground(tile.dataset.bg as BackgroundId); showTheme(); });
+          else if (target.closest("[data-theme-reset]")) void import("./backdrop").then((m) => { m.resetBackgroundOpacity(); showTheme(); });
+        });
+        range.addEventListener("input", () => {
+          void import("./backdrop").then((m) => { m.setBackgroundOpacity(Number(range.value)); showTheme(); });
+        });
+        showTheme();
       }
       // Music overlay: saved at once; a key is set by clicking its keycap, then pressing the key.
       const overlayBox = root.querySelector<HTMLElement>(".ov-settings");
@@ -1623,6 +1685,7 @@ async function openSettings(): Promise<void> {
           settingsTab = tab;
           root.querySelectorAll<HTMLElement>("[data-settings-tab]").forEach((button) => button.setAttribute("aria-selected", String(button.dataset.settingsTab === tab)));
           root.querySelectorAll<HTMLElement>("[data-settings-page]").forEach((page) => (page.hidden = page.dataset.settingsPage !== tab));
+          root.classList.toggle("theme-peek", tab === "theme");
           root.querySelector<HTMLElement>(".settings-pages")!.scrollTop = 0;
         }
         const check = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-check-update]");

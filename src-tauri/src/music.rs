@@ -308,16 +308,30 @@ pub fn music_now() -> Option<NowPlaying> {
     NOW.lock().ok().and_then(|now| now.clone())
 }
 
+/// Sends a button or key of the music controls to the page that plays the
+/// music. Starting, pausing or skipping first wakes the page when the window
+/// sits in the tray (a hidden page cannot load a song).
+pub fn control(app: &AppHandle, action: &str) {
+    if matches!(action, "toggle" | "next" | "previous") {
+        crate::wake_page(app);
+    }
+    let _ = app.emit_to("main", "music-control", action);
+}
+
+/// The page tells that the song started or paused: a page woken for it sleeps again.
+#[tauri::command]
+pub fn music_settled(app: AppHandle) {
+    crate::settle_page(&app);
+}
+
 /// Buttons of the tray player.
 #[tauri::command]
 pub fn music_tray(app: AppHandle, action: String) {
     match action.as_str() {
-        "toggle" | "next" | "previous" | "mute" => {
-            let _ = app.emit_to("main", "music-control", action);
-        }
+        "toggle" | "next" | "previous" | "mute" => control(&app, &action),
         // "volume:0".."volume:100" from the tray player's slider.
         volume if volume.strip_prefix("volume:").and_then(|value| value.parse::<u8>().ok()).is_some_and(|value| value <= 100) => {
-            let _ = app.emit_to("main", "music-control", action);
+            control(&app, &action)
         }
         "open" => {
             close_tray_player(&app);

@@ -2052,6 +2052,107 @@ pub async fn remove_discord_webhook(id: String) -> CommandResult<Vec<WebhookView
     leagueaccounts::discord::remove(&id).map(webhook_views).map_err(fail)
 }
 
+// ---------------------------------------------------------------- Connect Discord (OAuth2, webhook.incoming)
+
+/// The running connection's stop flag (one at a time) and the address of
+/// Discord's page for it (so "Open the page again" works).
+static LINK: Mutex<Option<Arc<std::sync::atomic::AtomicBool>>> = Mutex::new(None);
+static LINK_PAGE: Mutex<String> = Mutex::new(String::new());
+
+/// True when the app has a Discord application id (built in or local override).
+#[tauri::command]
+pub async fn discord_connect_ready() -> CommandResult<bool> {
+    Ok(leagueaccounts::discord_link::client_id().is_some())
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConnectResult {
+    hooks: Vec<WebhookView>,
+    id: String,
+    name: String,
+    /// The channel was already in the list: its address was renewed.
+    replaced: bool,
+}
+
+/// Open Discord's own page in the browser and wait (up to 5 minutes) for the
+/// user to pick a channel. The new webhook is saved like a hand-added one.
+#[tauri::command]
+pub async fn discord_connect(texts: leagueaccounts::discord_link::PageTexts) -> CommandResult<ConnectResult> {
+    use leagueaccounts::discord_link::{client_id, connect, open_in_browser, Config};
+    let client = client_id().ok_or_else(|| fail("discord_not_set_up"))?;
+    let cancel = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    if let Ok(mut slot) = LINK.lock() {
+        // A new attempt replaces an older one still waiting.
+        if let Some(old) = slot.replace(cancel.clone()) {
+            old.store(true, std::sync::atomic::Ordering::SeqCst);
+        }
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let opener = |url: &str| {
+            if let Ok(mut page) = LINK_PAGE.lock() {
+                *page = url.to_owned();
+            }
+            open_in_browser(url)
+        };
+        let result = connect(&Config::discord(client), &texts, &cancel, &opener);
+        if let Ok(mut slot) = LINK.lock() {
+            if slot.as_ref().is_some_and(|current| Arc::ptr_eq(current, &cancel)) {
+                *slot = None;
+                if let Ok(mut page) = LINK_PAGE.lock() {
+                    page.clear();
+                }
+            }
+        }
+        let connected = result?;
+        let replaced = !connected.channel_id.is_empty() && leagueaccounts::discord::load().iter().any(|hook| hook.channel == connected.channel_id);
+        let (list, id) = leagueaccounts::discord::add_connected(&connected.name, &connected.url, &connected.channel_id, &connected.guild_id)?;
+        let name = list.iter().find(|hook| hook.id == id).map(|hook| hook.name.clone()).unwrap_or_default();
+        Ok(ConnectResult { hooks: webhook_views(list), id, name, replaced })
+    })
+    .await
+    .map_err(|_| fail("operation_failed"))?
+    .map_err(fail)
+}
+
+/// Stop waiting for Discord (the local page closes at once).
+#[tauri::command]
+pub async fn discord_connect_cancel() -> CommandResult<()> {
+    if let Some(flag) = LINK.lock().ok().and_then(|mut slot| slot.take()) {
+        flag.store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+    Ok(())
+}
+
+/// Show Discord's page again (the user closed the tab while the app waits).
+#[tauri::command]
+pub async fn discord_connect_reopen() -> CommandResult<()> {
+    let url = LINK_PAGE.lock().map(|page| page.clone()).unwrap_or_default();
+    if url.is_empty() || !leagueaccounts::discord_link::open_in_browser(&url) {
+        return Err(fail("discord_browser"));
+    }
+    Ok(())
+}
+
+/// Put a clip's FILE on the clipboard (Ctrl+V in Discord or Explorer attaches
+/// it). Returns its size so the page can warn about Discord's 10 MB limit.
+#[tauri::command]
+pub async fn copy_clip_file(path: String) -> CommandResult<u64> {
+    let root = prefs().root();
+    let file = library::resolve(&root, &path).ok_or_else(|| fail("recording_missing"))?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let size = std::fs::metadata(&file).map_err(|_| fail("recording_missing"))?.len();
+        let copied = arboard::Clipboard::new().and_then(|mut clipboard| clipboard.set().file_list(&[file.as_path()]));
+        if copied.is_err() {
+            logging::record(Event::ClipboardFailed, Reason::Other);
+            return Err(fail("clipboard_failed"));
+        }
+        Ok(size)
+    })
+    .await
+    .map_err(|_| fail("operation_failed"))?
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PostResult {

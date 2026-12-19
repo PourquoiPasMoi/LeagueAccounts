@@ -12,6 +12,7 @@ import { loadGameAssets, renderGameInfo, type GameDetails } from "./gameinfo";
 import { broadcastHud, type Hud, type LiveLog } from "./broadcast";
 import championIds from "./data/champion-ids.json";
 import { morphHide, morphIn } from "./morph";
+import { wireDiscordConnect } from "./discordlink";
 
 const UNKNOWN = "Unknown";
 const OBJECTIVES = new Set(["dragon", "baron", "herald", "grubs", "tower", "inhibitor", "ace"]);
@@ -150,6 +151,8 @@ function setLevel(name: string, value: number): void {
   }
 }
 
+/** Discord's upload limit without Nitro. */
+const DISCORD_LIMIT = 10_000_000;
 const describe = (error: unknown) => (error instanceof ApiError ? errorText(error.code, error.detail) : errorText("unknown", String(error)));
 
 export function clock(seconds: number): string {
@@ -822,6 +825,7 @@ export async function openRecordings(focus?: string): Promise<void> {
       ${entry.kind === "game" && replayWatch && view.replays[entry.path] ? `<button class="btn btn-ghost" data-rec="replay" data-tooltip="${esc(t("rec.replayHint"))}">${icon("play", 14)}<span>${esc(t("rec.replay"))}</span></button>` : ""}
       ${entry.kind === "game" && highlightCount(entry) ? `<button class="btn btn-ghost" data-rec="highlights" data-tooltip="${esc(t("rec.highlightsHint"))}">${icon("film", 14)}<span>${esc(t("rec.highlights"))}</span></button>` : ""}
       ${entry.kind === "clip" ? `<button class="btn btn-ghost" data-rec="discord-post">${icon("upload", 14)}<span>${esc(t("rec.discordPost"))}</span></button>` : ""}
+      ${entry.kind === "clip" ? `<button class="btn btn-ghost" data-rec="copy-clip" data-tooltip="${esc(t("rec.copyClipHint"))}">${icon("copy", 14)}<span>${esc(t("rec.copyClip"))}</span></button>` : ""}
       ${entry.kind === "clip" && !isDiscord(entry) ? `<button class="btn btn-ghost" data-rec="discord-version" data-tooltip="${esc(t("rec.discordVersionHint"))}">${icon("upload", 14)}<span>${esc(t("rec.discordVersion"))}</span></button>` : ""}
       <button class="btn btn-ghost" data-rec="crop" data-tooltip="${esc(t("rec.cropHint2"))}">${icon("crop", 14)}<span>${esc(t("rec.cropOpen"))}</span></button>
       <button class="btn btn-ghost" data-rec="reveal">${icon("folder-open", 14)}<span>${esc(t("rec.showFile"))}</span></button>
@@ -1446,15 +1450,39 @@ export async function openRecordings(focus?: string): Promise<void> {
     renderWaves();
   };
 
+  /** Put the clip's file on the clipboard: Ctrl+V in a Discord chat attaches it. */
+  const copyClip = async (entry: Recording) => {
+    try {
+      const size = await api.copyClipFile(entry.path);
+      if (size > DISCORD_LIMIT) toast("info", t("rec.copyClipBig", { size: bytes(size) }), t(isDiscord(entry) ? "rec.copyClipBigNitro" : "rec.copyClipBigHint"), 9000);
+      else toast("success", t("rec.copyClipDone"), t("rec.copyClipPaste"), 6000);
+    } catch (error) {
+      toast("error", t("rec.copyClip"), describe(error));
+    }
+  };
+
   /** Post a clip to Discord channels (the webhooks set in Settings), with a message. */
-  const postToDiscord = async (entry: Recording) => {
+  const postToDiscord = async (entry: Recording, pick = "") => {
     const hooks = await api.discordWebhooks().catch(() => []);
     if (!hooks.length) {
+      // No channel yet: connect one right here (Discord's page in the browser), or copy the clip instead.
+      let added = "";
       await modal({
         title: t("rec.discordPost"),
-        body: `<p class="hint">${esc(t("rec.discordNoHooks"))}</p>`,
-        actions: [{ label: t("common.ok"), value: "ok", kind: "primary" }],
+        className: "discord-empty",
+        body: `<p class="hint">${esc(t("rec.discordNoHooks"))}</p>
+          <div data-discord-connect-box></div>
+          <div class="discord-or"><span>${esc(t("rec.copyClipInstead"))}</span><button type="button" class="btn btn-ghost" data-discord-copy>${icon("copy", 13)}<span>${esc(t("rec.copyClip"))}</span></button></div>`,
+        actions: [{ label: t("common.close"), value: "close" }],
+        onOpen: (root) => {
+          wireDiscordConnect(root, $("[data-discord-connect-box]", root), (_hooks, id) => {
+            added = id;
+            root.querySelector<HTMLButtonElement>(".modal-close")?.click();
+          });
+          root.querySelector("[data-discord-copy]")?.addEventListener("click", () => void copyClip(entry));
+        },
       });
+      if (added) void postToDiscord(entry, added);
       return;
     }
     let remembered: string[] = [];
@@ -1463,7 +1491,7 @@ export async function openRecordings(focus?: string): Promise<void> {
     } catch {
       remembered = [];
     }
-    const big = entry.size > 10_000_000;
+    const big = entry.size > DISCORD_LIMIT;
     let ids: string[] = [];
     let message = "";
     const answer = await modal({
@@ -1471,7 +1499,7 @@ export async function openRecordings(focus?: string): Promise<void> {
       body: `<label class="field"><span>${esc(t("rec.discordMessage"))}</span>
           <textarea name="discordMessage" maxlength="2000" rows="3" spellcheck="true"></textarea></label>
         <div class="rec-discord-hooks"><span>${esc(t("rec.discordChannels"))}</span>
-          ${hooks.map((hook) => `<label class="gi-check"><input type="checkbox" name="discordHook" value="${esc(hook.id)}"${remembered.includes(hook.id) || hooks.length === 1 ? " checked" : ""}/><span>${esc(hook.name)}</span></label>`).join("")}
+          ${hooks.map((hook) => `<label class="gi-check"><input type="checkbox" name="discordHook" value="${esc(hook.id)}"${remembered.includes(hook.id) || hooks.length === 1 || hook.id === pick ? " checked" : ""}/><span>${esc(hook.name)}</span></label>`).join("")}
         </div>
         ${big ? `<p class="hint rec-discord-warn">${esc(t("rec.discordTooBig", { size: bytes(entry.size) }))}</p>` : ""}
         <p class="hint rec-discord-error" hidden>${esc(t("rec.discordPickOne"))}</p>`,
@@ -2203,6 +2231,7 @@ export async function openRecordings(focus?: string): Promise<void> {
       return updateTimeline();
     }
     if (action === "discord-post" && selected) return void postToDiscord(selected);
+    if (action === "copy-clip" && selected) return void copyClip(selected);
     if (action === "hud") {
       hudPinned = !hudPinned;
       try {

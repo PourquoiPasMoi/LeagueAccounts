@@ -1,196 +1,227 @@
-// The app's background: "wave mesh", a field of dots laid out to the horizon
-// and rolling like a slow sea. The pointer lifts a soft hill where it points on
-// the ground; a click throws off a ring that travels across the field and dies
-// away. Dots shrink and fade with distance, so it reads as depth without 3D.
-//
-// Ported from a React canvas component to plain TypeScript (the app is not
-// React). Slowed down and dimmed well below the original so the app on top
-// stays the focus. Canvas 2D, capped near 30 fps, asleep when the window is
-// hidden, one still frame with reduced motion. Overlays get their own copy and
-// only the top one animates.
+// The app's background. One canvas, one animation loop, one chosen effect at a time (Settings › Theme):
+// Waves (the original dot sea), ASCII field, Metal, Glyph, or none. The effects live in ./bg; this file owns
+// what they share:
+//   - the canvas, mounted on `.backdrop`; a full-page overlay (profile) takes the same canvas over while it is
+//     open and gives it back after, so only one graphics context and one loop ever exist
+//   - a frame cap per effect, a stopped loop while the window is hidden (tray, minimised, another tab), and one
+//     calm still frame with reduced motion
+//   - the pointer (the canvas ignores it; the window listens), the layer opacity, the colours from the tokens
+// Switching effect drops the old canvas and its graphics context at once.
 
-const CAM = 0.62; // camera height above the ground
-const NEAR = 0.35;
-const FAR = 3.4;
-const SPEED = 0.35; // time scale against the original (slower sea)
-const OPACITY = 0.18; // whole layer: behind the see-through cards (was 0.1)
-const FRAME_MS = 33;
+import { BACKGROUNDS, type BackgroundId, DEFAULT_OPACITY, OPACITY_MAX, OPACITY_MIN, opacityOf, readBackground, writeBackground, type BackgroundPrefs } from "./bg/prefs";
+import type { Effect, EffectFactory, Palette, Rgb } from "./bg/types";
 
-type Instance = {
-  host: HTMLElement;
-  canvas: HTMLCanvasElement;
-  ctx: CanvasRenderingContext2D;
-  W: number; H: number; cols: number; rows: number; f: number; hz: number;
+export { BACKGROUNDS, DEFAULT_OPACITY, OPACITY_MAX, OPACITY_MIN };
+export type { BackgroundId };
+
+const FACTORIES: Record<Exclude<BackgroundId, "none">, () => Promise<EffectFactory>> = {
+  waves: () => import("./bg/waves").then((m) => m.createWaves),
+  ascii: () => import("./bg/ascii").then((m) => m.createAscii),
+  metal: () => import("./bg/metal").then((m) => m.createMetal),
+  glyph: () => import("./bg/glyph").then((m) => m.createGlyph),
 };
 
-const stack: Instance[] = [];
-const ptr = { x: 0, z: 1.4, s: 0, tx: 0, tz: 1.4, ts: 0 };
-const rings: { x: number; z: number; t: number }[] = [];
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
-const t0 = performance.now();
-let dot = "201,214,234";
-let accent = "240,179,122";
+let prefs: BackgroundPrefs = readBackground();
+let main: HTMLElement | null = null;
+const overlays: HTMLElement[] = [];
+let host: HTMLElement | null = null;
+let canvas: HTMLCanvasElement | null = null;
+let effect: Effect | null = null;
+let palette: Palette = { text: [201, 214, 234], accent: [10, 132, 255], bg: [11, 12, 15] };
 let raf = 0;
 let last = 0;
+let clock = 0;
+let sized = "";
+let ticket = 0;
+let wired = false;
+const hostWatch = new ResizeObserver(() => syncSize());
 
-const now = () => ((performance.now() - t0) / 1000) * SPEED;
-
-function rgb(value: string): string | null {
-  const hex = /^#([0-9a-f]{6})$/i.exec(value.trim());
-  if (hex) { const n = parseInt(hex[1], 16); return `${n >> 16 & 255},${n >> 8 & 255},${n & 255}`; }
-  const fn = /rgba?\(\s*(\d+)[ ,]+(\d+)[ ,]+(\d+)/.exec(value);
-  return fn ? `${fn[1]},${fn[2]},${fn[3]}` : null;
+function triple(value: string): Rgb | null {
+  const text = value.trim();
+  const hex = /^#([0-9a-f]{6})$/i.exec(text);
+  if (hex) { const n = parseInt(hex[1], 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+  const parts = /(\d+(?:\.\d+)?)[ ,]+(\d+(?:\.\d+)?)[ ,]+(\d+(?:\.\d+)?)/.exec(text);
+  return parts ? [Number(parts[1]), Number(parts[2]), Number(parts[3])] : null;
 }
 
-function readColors(): void {
+function readPalette(): Palette {
   const style = getComputedStyle(document.documentElement);
-  dot = rgb(style.getPropertyValue("--text")) ?? rgb(getComputedStyle(document.body).color) ?? dot;
-  accent = rgb(style.getPropertyValue("--accent")) ?? accent;
-}
-
-function layout(it: Instance): void {
-  const w = it.host.clientWidth, h = it.host.clientHeight;
-  if (w === it.W && h === it.H) return;
-  const dpr = Math.min(devicePixelRatio, 2);
-  it.W = w; it.H = h;
-  it.canvas.width = Math.round(w * dpr);
-  it.canvas.height = Math.round(h * dpr);
-  it.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  it.f = Math.max(w, h * 1.2) * 0.55; // focal length
-  it.hz = h * 0.3; // horizon
-  it.cols = Math.round(Math.min(150, Math.max(56, w / 9)));
-  it.rows = Math.round(Math.min(90, Math.max(48, h / 9.5)));
-}
-
-function height(x: number, z: number, t: number): number {
-  let y = 0.085 * Math.sin(x * 2.2 + t * 0.7)
-    + 0.07 * Math.sin(z * 2.9 - t * 0.9 + x * 0.8)
-    + 0.03 * Math.sin((x + z) * 6.1 + t * 1.6);
-  if (ptr.s > 0.01) {
-    const d2 = (x - ptr.x) ** 2 + (z - ptr.z) ** 2;
-    y += 0.24 * ptr.s * Math.exp(-d2 / 0.07);
-  }
-  for (const r of rings) {
-    const age = t - r.t, d = Math.hypot(x - r.x, z - r.z), front = age * 1.15;
-    y += 0.2 * Math.exp(-((d - front) ** 2) / 0.014) * Math.exp(-age * 0.75);
-  }
-  return y;
-}
-
-function draw(it: Instance, t: number): void {
-  layout(it);
-  const { ctx, W, H, cols, rows, f, hz } = it;
-  if (!W || !H) return;
-  ctx.clearRect(0, 0, W, H);
-  const hw = (W / 2 / f) * FAR * 1.05; // ground half-width at the far edge
-  const hot: number[] = [];
-  for (let j = 0; j < rows; j++) {
-    const z = FAR * Math.pow(NEAR / FAR, j / (rows - 1));
-    const fog = Math.pow(1 - (z - NEAR) / (FAR - NEAR), 1.25);
-    const size = Math.max(0.8, Math.min(3.2, 2.3 / z));
-    ctx.fillStyle = `rgba(${dot},${(0.12 + fog * 0.85).toFixed(3)})`;
-    for (let i = 0; i < cols; i++) {
-      const x = -hw + (i / (cols - 1)) * hw * 2;
-      const y = height(x, z, t);
-      const sx = W / 2 + (x / z) * f;
-      if (sx < -4 || sx > W + 4) continue;
-      const sy = hz + ((CAM - y) / z) * f;
-      if (y > 0.16) { hot.push(sx, sy, size, fog); continue; } // pointer hill and rings
-      ctx.fillRect(sx - size / 2, sy - size / 2, size, size);
-    }
-  }
-  for (let k = 0; k < hot.length; k += 4) {
-    ctx.fillStyle = `rgba(${accent},${(0.2 + hot[k + 3] * 0.8).toFixed(3)})`;
-    const s = hot[k + 2] * 1.15;
-    ctx.fillRect(hot[k] - s / 2, hot[k + 1] - s / 2, s, s);
-  }
-}
-
-function loop(ms: number): void {
-  if (document.hidden || !stack.length || reduce.matches) { raf = 0; return; }
-  raf = requestAnimationFrame(loop);
-  if (ms - last < FRAME_MS) return;
-  last = ms;
-  ptr.x += (ptr.tx - ptr.x) * 0.08;
-  ptr.z += (ptr.tz - ptr.z) * 0.08;
-  ptr.s += (ptr.ts - ptr.s) * 0.05;
-  const t = now();
-  while (rings.length && t - rings[0].t > 5 * SPEED + 3) rings.shift();
-  draw(stack[stack.length - 1], t);
-}
-
-function kick(): void {
-  if (!raf && !document.hidden && stack.length && !reduce.matches) raf = requestAnimationFrame(loop);
-}
-
-function still(): void { stack.forEach((it) => draw(it, reduce.matches ? 3 : now())); }
-
-export function mountBackdrop(host: HTMLElement): () => void {
-  const canvas = document.createElement("canvas");
-  canvas.className = "icon-backdrop wave-backdrop";
-  canvas.setAttribute("aria-hidden", "true");
-  canvas.style.opacity = String(OPACITY);
-  host.prepend(canvas);
-  const ctx = canvas.getContext("2d");
-  if (!ctx) { canvas.remove(); return () => {}; }
-  const it: Instance = { host, canvas, ctx, W: 0, H: 0, cols: 0, rows: 0, f: 1, hz: 0 };
-  stack.push(it);
-  draw(it, reduce.matches ? 3 : now());
-  kick();
-  return () => {
-    const index = stack.indexOf(it);
-    if (index >= 0) stack.splice(index, 1);
-    canvas.remove();
-    kick();
+  const read = (name: string, fallback: Rgb): Rgb => triple(style.getPropertyValue(name)) ?? fallback;
+  return {
+    text: read("--text", palette.text),
+    accent: triple(style.getPropertyValue("--accent")) ?? read("--accent-rgb", palette.accent),
+    bg: triple(style.getPropertyValue("--bg")) ?? read("--bg-rgb", palette.bg),
   };
 }
 
-let wired = false;
+const gap = () => (effect ? 1000 / effect.fps : 33);
+
+function loop(ms: number): void {
+  raf = 0;
+  if (!effect || document.hidden || reduce.matches) return;
+  raf = requestAnimationFrame(loop);
+  if (ms - last < gap() - 3) return;
+  const dt = Math.min(0.1, (ms - last) / 1000);
+  last = ms;
+  clock += dt;
+  effect.frame(clock, dt);
+}
+
+function kick(): void {
+  if (raf || !effect || document.hidden || reduce.matches) return;
+  last = performance.now();
+  raf = requestAnimationFrame(loop);
+}
+
+function stop(): void {
+  cancelAnimationFrame(raf);
+  raf = 0;
+}
+
+/** Tell the effect the size of the host it now fills; a reduced-motion frame is redrawn after a resize. */
+function syncSize(force = false): void {
+  if (!effect || !host) return;
+  const w = host.clientWidth, h = host.clientHeight;
+  if (!w || !h) return;
+  const key = `${w}x${h}`;
+  if (key === sized && !force) return;
+  sized = key;
+  effect.resize(w, h);
+  if (reduce.matches) effect.still();
+}
+
+function teardown(): void {
+  stop();
+  effect?.dispose();
+  effect = null;
+  canvas?.remove();
+  canvas = null;
+  sized = "";
+  delete document.documentElement.dataset.bgfx;
+}
+
+function applyOpacity(): void {
+  if (canvas) canvas.style.opacity = String(opacityOf(prefs) / 100);
+}
+
+function place(next: HTMLElement | null): void {
+  if (!next || next === host) return;
+  host = next;
+  hostWatch.disconnect();
+  hostWatch.observe(next);
+  if (canvas) next.prepend(canvas);
+  sized = "";
+  syncSize();
+}
+
+/** The host the canvas lives in: the newest full-page overlay, else the main backdrop. */
+function refreshHosts(): void {
+  const open = [...document.querySelectorAll<HTMLElement>("body > .profile-overlay:not(.finder-overlay)")].filter((overlay) => !overlay.classList.contains("profile-out"));
+  overlays.length = 0;
+  overlays.push(...open);
+  place(overlays[overlays.length - 1] ?? main);
+}
+
+async function apply(): Promise<void> {
+  const mine = ++ticket;
+  teardown();
+  if (!main || prefs.id === "none") return;
+  const chain: Exclude<BackgroundId, "none">[] = prefs.id === "waves" ? ["waves"] : [prefs.id, "waves"];
+  for (const id of chain) {
+    let factory: EffectFactory;
+    try {
+      factory = await FACTORIES[id]();
+    } catch {
+      continue;
+    }
+    if (mine !== ticket) return;
+    const next = document.createElement("canvas");
+    next.className = "icon-backdrop";
+    next.dataset.background = id;
+    next.setAttribute("aria-hidden", "true");
+    next.style.opacity = "0";
+    const made = factory(next, palette);
+    if (!made) continue;
+    // A lost graphics context (driver reset, sleep) is not restored by the browser unless told; build it again.
+    next.addEventListener("webglcontextlost", (event) => event.preventDefault());
+    next.addEventListener("webglcontextrestored", () => void apply());
+    canvas = next;
+    effect = made;
+    // The strong effects need solid card surfaces (themepage.css); the faint dot sea does not.
+    if (id !== "waves") document.documentElement.dataset.bgfx = id;
+    clock = 0;
+    host = null;
+    refreshHosts();
+    syncSize(true);
+    if (reduce.matches) effect.still();
+    else kick();
+    // Fade in on the next frame so the switch is not a hard cut.
+    requestAnimationFrame(() => applyOpacity());
+    return;
+  }
+}
+
+/** Pointer position in CSS pixels from the canvas corner, or null without a canvas. */
+function local(event: PointerEvent): { x: number; y: number; inside: boolean } | null {
+  if (!canvas) return null;
+  const r = canvas.getBoundingClientRect();
+  const x = event.clientX - r.left, y = event.clientY - r.top;
+  return { x, y, inside: x >= 0 && y >= 0 && x <= r.width && y <= r.height };
+}
+
+export const backgroundPrefs = (): BackgroundPrefs => prefs;
+
+export function setBackground(id: BackgroundId): void {
+  if (!BACKGROUNDS.includes(id) || id === prefs.id) return;
+  prefs = { ...prefs, id };
+  writeBackground(prefs);
+  void apply();
+}
+
+/** Layer opacity of the chosen background, in percent; kept per background. */
+export function setBackgroundOpacity(percent: number): void {
+  const value = Math.min(OPACITY_MAX, Math.max(OPACITY_MIN, Math.round(percent)));
+  prefs = { ...prefs, opacity: { ...prefs.opacity, [prefs.id]: value } };
+  writeBackground(prefs);
+  applyOpacity();
+}
+
+export function resetBackgroundOpacity(): void {
+  const opacity = { ...prefs.opacity };
+  delete opacity[prefs.id];
+  prefs = { ...prefs, opacity };
+  writeBackground(prefs);
+  applyOpacity();
+}
 
 export function initBackdrop(): void {
   if (wired) return;
   wired = true;
-  readColors();
-  const main = document.querySelector<HTMLElement>(".backdrop");
-  if (main) mountBackdrop(main);
+  main = document.querySelector<HTMLElement>(".backdrop");
+  palette = readPalette();
+  void apply();
 
-  /** Where on the ground a screen point lands (ignoring the waves). */
-  const ground = (event: PointerEvent) => {
-    const it = stack[stack.length - 1];
-    if (!it) return null;
-    const r = it.host.getBoundingClientRect();
-    const sx = event.clientX - r.left, sy = event.clientY - r.top;
-    if (sx < 0 || sy < 0 || sx > r.width || sy > r.height || sy <= it.hz + 4) return null;
-    const z = Math.min(FAR, Math.max(NEAR, (CAM * it.f) / (sy - it.hz)));
-    return { x: ((sx - it.W / 2) * z) / it.f, z };
-  };
   addEventListener("pointermove", (event) => {
-    const g = ground(event);
-    if (g) {
-      ptr.tx = g.x; ptr.tz = g.z;
-      if (ptr.s < 0.05) { ptr.x = g.x; ptr.z = g.z; }
-    }
-    ptr.ts = g ? 1 : 0;
+    if (event.pointerType !== "mouse") return;
+    const p = local(event);
+    if (p) effect?.pointer(p.x, p.y, p.inside);
   }, { passive: true });
   addEventListener("pointerdown", (event) => {
-    const g = ground(event);
-    if (g && !reduce.matches) { rings.push({ x: g.x, z: g.z, t: now() }); kick(); }
+    const p = local(event);
+    if (p?.inside && !reduce.matches) effect?.press(p.x, p.y);
   }, { passive: true });
-  document.documentElement.addEventListener("pointerleave", () => { ptr.ts = 0; });
-  addEventListener("resize", () => { still(); kick(); });
+  document.documentElement.addEventListener("pointerleave", () => effect?.pointer(0, 0, false));
   document.addEventListener("visibilitychange", kick);
-  reduce.addEventListener("change", () => { still(); kick(); });
-  new MutationObserver(() => { readColors(); still(); })
-    .observe(document.documentElement, { attributes: true, attributeFilter: ["data-mode", "data-theme", "style"] });
-
-  // Overlays that cover the app get their own copy (they hide the main one).
-  const mounted = new Map<HTMLElement, () => void>();
+  reduce.addEventListener("change", () => {
+    if (reduce.matches) { stop(); effect?.still(); } else kick();
+  });
   new MutationObserver(() => {
-    document.querySelectorAll<HTMLElement>("body > .profile-overlay:not(.finder-overlay)").forEach((overlay) => {
-      if (!mounted.has(overlay)) mounted.set(overlay, mountBackdrop(overlay));
-    });
-    for (const [overlay, unmount] of mounted) {
-      if (!overlay.isConnected || overlay.classList.contains("profile-out")) { unmount(); mounted.delete(overlay); }
-    }
-  }).observe(document.body, { childList: true, attributes: true, attributeFilter: ["class"], subtree: false });
+    palette = readPalette();
+    effect?.recolor(palette);
+    if (reduce.matches) effect?.still();
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-mode", "data-theme", "style"] });
+
+  // Overlays that cover the app take the canvas over while they are open.
+  new MutationObserver(refreshHosts).observe(document.body, { childList: true, attributes: true, attributeFilter: ["class"], subtree: false });
 }

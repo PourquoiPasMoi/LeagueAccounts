@@ -13,6 +13,7 @@ pub mod client_media;
 pub mod clipboard;
 pub mod credentials;
 pub mod discord;
+pub mod discord_link;
 pub mod exe_name;
 pub mod game_locale;
 pub mod game_settings;
