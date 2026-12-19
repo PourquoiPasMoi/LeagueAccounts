@@ -1,5 +1,43 @@
 [
  {
+  "version": "5.29.0",
+  "date": "2026-12-19",
+  "items": {
+   "en": [
+    "New Clean design: Settings › Theme › Design switches the whole app between Classic (the look you know, unchanged) and Clean, a calm new look with the pages as tabs at the top of the window. Clean comes in white or black.",
+    "New background Rift icons: small League icons (drakes, Baron, towers, roles, rune paths, summoner spells) scattered behind the app. They wake up near the pointer and work in both designs."
+   ],
+   "tr": [
+    "Yeni Sade tasarım: Ayarlar › Tema › Tasarım, tüm uygulamayı Klasik (bildiğiniz görünüm, değişmedi) ile Sade arasında değiştirir; Sade, sayfaların pencerenin üstünde sekmeler olarak durduğu sakin yeni bir görünümdür. Beyaz veya siyah seçilebilir.",
+    "Yeni arka plan Vadi simgeleri: uygulamanın arkasına serpiştirilmiş küçük League simgeleri (ejderler, Baron, kuleler, roller, rün yolları, sihirdar büyüleri). İmlecin yakınında canlanırlar ve iki tasarımda da çalışırlar."
+   ],
+   "de": [
+    "Neues Design Clean: Unter Einstellungen › Design › Aussehen wechselt die ganze App zwischen Klassisch (das gewohnte Aussehen, unverändert) und Clean, einem ruhigen neuen Aussehen mit den Seiten als Tabs oben im Fenster. Clean gibt es in Weiß oder Schwarz.",
+    "Neuer Hintergrund Kluft-Symbole: kleine League-Symbole (Drachen, Baron, Türme, Rollen, Runenpfade, Beschwörerzauber), verstreut hinter der App. Sie werden in der Nähe des Mauszeigers lebendig und funktionieren in beiden Designs."
+   ],
+   "es": [
+    "Nuevo diseño Limpio: Ajustes › Tema › Diseño cambia toda la app entre Clásico (el aspecto de siempre, sin cambios) y Limpio, un aspecto nuevo y tranquilo con las páginas como pestañas en la parte superior de la ventana. Limpio está en blanco o negro.",
+    "Nuevo fondo Iconos de la Grieta: pequeños iconos de League (dragones, Barón, torres, roles, ramas de runas, hechizos de invocador) repartidos detrás de la app. Se animan cerca del puntero y funcionan en los dos diseños."
+   ],
+   "fr": [
+    "Nouveau design Épuré : Paramètres › Thème › Apparence fait passer toute l'application du Classique (l'aspect habituel, inchangé) à Épuré, un nouvel aspect calme avec les pages en onglets en haut de la fenêtre. Épuré existe en blanc ou en noir.",
+    "Nouvel arrière-plan Icônes de la Faille : de petites icônes de League (dragons, Baron, tours, rôles, voies de runes, sorts d'invocateur) dispersées derrière l'application. Elles s'animent près du pointeur et fonctionnent dans les deux designs."
+   ],
+   "pt": [
+    "Novo design Limpo: Definições › Tema › Design muda toda a app entre Clássico (o aspeto de sempre, sem alterações) e Limpo, um aspeto novo e calmo com as páginas em separadores no topo da janela. O Limpo existe em branco ou preto.",
+    "Novo fundo Ícones do Rift: pequenos ícones do League (dragões, Barão, torres, funções, caminhos de runas, feitiços de invocador) espalhados atrás da app. Ganham vida perto do ponteiro e funcionam nos dois designs."
+   ],
+   "zh": [
+    "全新“简洁”设计：在 设置 › 主题 › 外观 中可让整个应用在“经典”（原来的外观，保持不变）与“简洁”之间切换。“简洁”是沉静的新外观，页面以标签形式位于窗口顶部，可选白色或黑色。",
+    "新背景“峡谷图标”：应用背后散布着小小的英雄联盟图标（小龙、男爵、防御塔、位置、符文系、召唤师技能）。靠近鼠标指针时会动起来，两种设计下都可使用。"
+   ],
+   "zhTw": [
+    "全新「簡潔」設計：在 設定 › 主題 › 外觀 中可讓整個應用程式在「經典」（原本的外觀，維持不變）與「簡潔」之間切換。「簡潔」是沉靜的新外觀，頁面以分頁形式位於視窗頂端，可選白色或黑色。",
+    "新背景「峽谷圖示」：應用程式背後散布著小小的英雄聯盟圖示（小龍、巴龍、防禦塔、位置、符文系、召喚師技能）。靠近滑鼠游標時會動起來，兩種設計都能使用。"
+   ]
+  }
+ },
+ {
   "version": "5.28.0",
   "date": "2026-12-19",
   "items": {

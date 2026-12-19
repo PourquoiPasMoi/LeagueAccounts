@@ -1,11 +1,11 @@
 // Which background the app shows and how strongly. Kept in localStorage (a look of this window, not an account
 // setting) and read synchronously when the background mounts, so the right one is there from the first frame.
 
-export const BACKGROUNDS = ["waves", "ascii", "metal", "glyph", "none"] as const;
+export const BACKGROUNDS = ["waves", "icons", "ascii", "metal", "glyph", "none"] as const;
 export type BackgroundId = (typeof BACKGROUNDS)[number];
 
 /** Opacity (percent) each background looks right at out of the box: text on top stays readable. */
-export const DEFAULT_OPACITY: Record<BackgroundId, number> = { waves: 18, ascii: 60, metal: 26, glyph: 60, none: 0 };
+export const DEFAULT_OPACITY: Record<BackgroundId, number> = { waves: 18, icons: 55, ascii: 60, metal: 26, glyph: 60, none: 0 };
 export const OPACITY_MIN = 5;
 export const OPACITY_MAX = 100;
 

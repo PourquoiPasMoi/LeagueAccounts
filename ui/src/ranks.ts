@@ -1,4 +1,5 @@
 import type { AccountView } from "./api";
+import { isLight } from "./design";
 import { t, tierName } from "./i18n";
 
 export type Mode = "lol" | "tft";
@@ -53,7 +54,26 @@ export function normalizeTier(tier: string): string {
   return match ?? "Unranked";
 }
 
-export const palette = (tier: string): Palette => TIERS[normalizeTier(tier)];
+/** The same tiers for the light design: deep enough to read as text and lines on white. */
+const TIERS_LIGHT: Record<string, Palette> = {
+  Iron: { base: "#7a6e68", light: "#5f544f", dark: "#4a403c" },
+  Bronze: { base: "#a9683c", light: "#8a5027", dark: "#6a3f26" },
+  Silver: { base: "#71828f", light: "#566571", dark: "#48545f" },
+  Gold: { base: "#b98a14", light: "#93690a", dark: "#8a6316" },
+  Platinum: { base: "#16998a", light: "#0f786c", dark: "#17675e" },
+  Emerald: { base: "#1c9c58", light: "#147a43", dark: "#13643a" },
+  Diamond: { base: "#4a68e0", light: "#3450c0", dark: "#2c3d9e" },
+  Master: { base: "#9a4fd6", light: "#7a37b0", dark: "#5d2a8a" },
+  Grandmaster: { base: "#d63c48", light: "#b02a35", dark: "#7d1720" },
+  Challenger: { base: "#c9981d", light: "#9c7410", dark: "#2a6f9a" },
+  Unranked: { base: "#7b8394", light: "#5c6474", dark: "#3d4350" },
+  Error: { base: "#d63c41", light: "#b02a2e", dark: "#5a1a1c" },
+};
+
+export const palette = (tier: string): Palette => {
+  const name = normalizeTier(tier);
+  return (isLight() && TIERS_LIGHT[name]) || TIERS[name];
+};
 
 export function rankOf(account: AccountView, mode: Mode): RankLike {
   return mode === "lol" ? account.lol : account.tft;

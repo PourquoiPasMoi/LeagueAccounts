@@ -27,6 +27,7 @@ import "./polish.css";
 import "./dock.css";
 import "./loader.css";
 import "./anim.css";
+import "./design-light.css";
 import { openRecordings } from "./recordings";
 import { openPatchNotes } from "./patchnotes";
 import { askBackupPassphrase, autoAcceptSection, remotePage, sendRemoteTexts, watchRemoteNote, companionNav, companionPages, guideDue, openGuide, openOverview, sendNotifyTexts, wireCompanionSettings } from "./companion";
@@ -43,6 +44,7 @@ import { watchTierNames } from "./fit";
 import { wireControlMotion } from "./motion";
 import { rollTo } from "./anim";
 import { BACKGROUNDS, OPACITY_MAX, OPACITY_MIN, opacityOf, readBackground, type BackgroundId } from "./bg/prefs";
+import { DESIGNS, TONES, design, setDesign, setTone, tone, type Design, type Tone } from "./design";
 import { wireTooltips } from "./tooltips";
 import { failStartup, revealApp } from "./startup";
 import { availableRelease, checkUpdateNow, installUpdate, launchUpdate, wireUpdates } from "./update";
@@ -1087,13 +1089,31 @@ async function openSettings(): Promise<void> {
         </section>
         <section class="settings-page" data-settings-page="theme" ${settingsTab === "theme" ? "" : "hidden"} data-settings-ignore>
           <h3 class="settings-page-title">${esc(t("settings.theme"))}</h3>
+          <div class="settings-group theme-design" data-theme-design>
+            <h4 class="settings-group-title">${esc(t("theme.design"))}</h4>
+            <p class="settings-note">${esc(t("theme.designHint"))}</p>
+            <div class="design-tiles" role="radiogroup" aria-label="${esc(t("theme.design"))}">${DESIGNS.map(
+              (id) => `
+              <button type="button" class="theme-tile design-tile" role="radio" data-design-pick="${id}" aria-checked="${design() === id}">
+                <span class="design-thumb is-${id}" aria-hidden="true"><i class="dt-bar"></i><i class="dt-tabs"></i><i class="dt-card"></i><i class="dt-card"></i><i class="dt-card"></i><i class="dt-dock"></i></span>
+                <span class="theme-name">${esc(t(`theme.design.${id}`))}</span>
+                <span class="theme-desc">${esc(t(`theme.design.${id}Desc`))}</span>
+              </button>`,
+            ).join("")}</div>
+            <div class="design-tone" data-design-tone ${design() === "clean" ? "" : "hidden"}>
+              <span>${esc(t("theme.tone"))}</span>
+              <div class="segmented">${TONES.map(
+                (id) => `<button type="button" data-tone-pick="${id}" aria-pressed="${tone() === id}">${esc(t(`theme.tone.${id}`))}</button>`,
+              ).join("")}</div>
+            </div>
+          </div>
           <div class="settings-group theme-bg" data-theme-bg>
             <h4 class="settings-group-title">${esc(t("theme.background"))}</h4>
             <p class="settings-note">${esc(t("theme.backgroundHint"))}</p>
             <div class="theme-tiles" role="radiogroup" aria-label="${esc(t("theme.background"))}">${BACKGROUNDS.map(
               (id) => `
               <button type="button" class="theme-tile" role="radio" data-bg="${id}" aria-checked="false">
-                <span class="theme-thumb" data-bg-thumb="${id}">${id === "none" ? "" : `<img src="/backgrounds/${id}.webp" alt="" width="480" height="270" loading="lazy" decoding="async"/>`}</span>
+                <span class="theme-thumb" data-bg-thumb="${id}">${id === "none" || id === "icons" ? "" : `<img src="/backgrounds/${id}.webp" alt="" width="480" height="270" loading="lazy" decoding="async"/>`}</span>
                 <span class="theme-name">${esc(t(`theme.bg.${id}`))}</span>
                 <span class="theme-desc">${esc(t(`theme.bg.${id}Desc`))}</span>
               </button>`,
@@ -1495,6 +1515,19 @@ async function openSettings(): Promise<void> {
       }
       root.classList.toggle("theme-peek", settingsTab === "theme");
       // Theme: the background is chosen and tuned here and applies at once (kept in localStorage, not by Save).
+      root.querySelector<HTMLElement>("[data-theme-design]")?.addEventListener("click", (event) => {
+        const pick = (event.target as HTMLElement).closest<HTMLElement>("[data-tone-pick]");
+        if (pick) {
+          setTone(pick.dataset.tonePick as Tone);
+          root.querySelectorAll<HTMLElement>("[data-tone-pick]").forEach((other) => other.setAttribute("aria-pressed", String(other === pick)));
+          return;
+        }
+        const tile = (event.target as HTMLElement).closest<HTMLElement>("[data-design-pick]");
+        if (!tile) return;
+        setDesign(tile.dataset.designPick as Design);
+        root.querySelectorAll<HTMLElement>("[data-design-pick]").forEach((other) => other.setAttribute("aria-checked", String(other === tile)));
+        root.querySelector<HTMLElement>("[data-design-tone]")!.hidden = design() !== "clean";
+      });
       const themeBox = root.querySelector<HTMLElement>("[data-theme-bg]");
       if (themeBox) {
         const range = themeBox.querySelector<HTMLInputElement>('[name="themeOpacity"]')!;

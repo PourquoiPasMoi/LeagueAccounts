@@ -165,8 +165,9 @@ export function mountSkyline(root: HTMLElement, games: MatchRecord[]): void {
   const winRgb = parseRgb(css.getPropertyValue("--win-rgb"), [59, 157, 255]);
   const lossRgb = parseRgb(css.getPropertyValue("--loss-rgb"), [255, 90, 82]);
   const base = parseRgb(css.getPropertyValue("--s2-rgb"), [30, 30, 33]);
-  const empty = mixRgb(base, [255, 255, 255], 0.07);
-  const even = mixRgb(base, [255, 255, 255], 0.42);
+  const tint = parseRgb(css.getPropertyValue("--tint-rgb"), [255, 255, 255]);
+  const empty = mixRgb(base, tint, 0.09);
+  const even = mixRgb(base, tint, 0.42);
   const labelColor = css.getPropertyValue("--text-3").trim() || "#7d7d86";
   const textColor = css.getPropertyValue("--text").trim() || "#f5f5f7";
   const font = css.getPropertyValue("--font-text").trim() || "system-ui, sans-serif";

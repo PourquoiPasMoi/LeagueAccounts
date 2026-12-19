@@ -14,6 +14,9 @@ const origins = new WeakMap<HTMLElement, { box: Box; element: Element | null }>(
 export const MORPH_OUT_MS = 480;
 
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** In the light design a page fills the space under the navigation: it changes in place, nothing flies. */
+const PAGES = ".rec-modal, .music-modal, .pn-modal, .gs-modal, .settings-modal, .overview-modal, .profile-page";
+const inPlace = (panel: HTMLElement) => document.documentElement.dataset.design === "clean" && panel.matches(PAGES);
 
 const boxOf = (element: Element): Box => {
   const r = element.getBoundingClientRect();
@@ -57,6 +60,10 @@ export function morphOut(panel: HTMLElement) {
   const origin = origins.get(panel);
   panel.classList.remove("morph-in", "morph-out", "morph-drop");
   void panel.offsetWidth;
+  if (inPlace(panel)) {
+    panel.classList.add("morph-out");
+    return;
+  }
   if (!origin) {
     panel.classList.add("morph-out", "morph-drop");
     return;

@@ -26,6 +26,36 @@
 .overlay.theme-peek .modal { background: var(--s2); }
 
 /* A strong animation must stay behind the data: cards, panels and rows get a solid surface of the same tint. */
-html[data-bgfx] :is(.card, .profile-panel, .ranked-card, .profile-head, .history-wait, .hero-tile, .style-tile, .perf-item, .season-box, .role-box, .streak-row > div, .multi-list li, .records li, .sky-chip, .settings-note) { background-color: color-mix(in srgb, var(--bg), rgb(var(--tint-rgb)) 4.5%) !important; }
-html[data-bgfx] :is(.top-champion, .match, .history-people li) { background-color: color-mix(in srgb, var(--bg), rgb(var(--tint-rgb)) 7%) !important; }
-html[data-bgfx] :is(.card, .ranked-card, .top-champion, .match):hover { background-color: color-mix(in srgb, var(--bg), rgb(var(--tint-rgb)) 9%) !important; }
+html[data-bgfx] :is(.card, .profile-panel, .ranked-card, .profile-head, .history-wait, .hero-tile, .style-tile, .perf-item, .season-box, .role-box, .streak-row > div, .multi-list li, .records li, .sky-chip, .settings-note) { background-color: var(--bgfx-surface, color-mix(in srgb, var(--bg), rgb(var(--tint-rgb)) 4.5%)) !important; }
+html[data-bgfx] :is(.top-champion, .match, .history-people li) { background-color: var(--bgfx-surface, color-mix(in srgb, var(--bg), rgb(var(--tint-rgb)) 7%)) !important; }
+html[data-bgfx] :is(.card, .ranked-card, .top-champion, .match):hover { background-color: var(--bgfx-surface, color-mix(in srgb, var(--bg), rgb(var(--tint-rgb)) 9%)) !important; }
+
+/* Design tiles: a small drawing of each look. */
+.design-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 10px 0 4px; }
+.design-thumb { position: relative; display: block; aspect-ratio: 2.5 / 1; overflow: hidden; border-radius: var(--r-sm); box-shadow: inset 0 0 0 1px rgb(128 128 128 / .25); }
+.design-thumb i { position: absolute; display: block; border-radius: 2px; }
+.design-thumb.is-dark { background: #0a0a0c; }
+.design-thumb.is-dark .dt-bar { inset: 0 0 auto; height: 13%; border-radius: 0; background: #161618; }
+.design-thumb.is-dark .dt-tabs { display: none; }
+.design-thumb.is-dark .dt-card { top: 24%; width: 26%; height: 46%; background: #1e1e21; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .09); }
+.design-thumb.is-dark .dt-dock { left: 36%; right: 36%; bottom: 7%; height: 12%; background: #2a2a2e; }
+.design-thumb.is-clean { background: #ebebe8; }
+.design-thumb.is-clean .dt-bar { top: 6%; left: 4%; width: 9%; height: 11%; background: #0a84ff; }
+.design-thumb.is-clean .dt-tabs { top: 6%; left: 16%; width: 46%; height: 11%; background: #fff; box-shadow: inset 0 0 0 1px #d6d6d1; }
+.design-thumb.is-clean .dt-card { top: 34%; width: 26%; height: 50%; background: #fff; box-shadow: inset 0 0 0 1px #d6d6d1; }
+.design-thumb.is-clean .dt-dock { inset: 23% 2% 0; z-index: -1; height: auto; background: #f5f5f3; box-shadow: inset 0 0 0 1px #dcdcd8; }
+.design-thumb.is-clean { isolation: isolate; }
+:root[data-tone="black"] .design-thumb.is-clean { background: #0b0b0c; }
+:root[data-tone="black"] .design-thumb.is-clean .dt-tabs { background: #19191b; box-shadow: inset 0 0 0 1px #2c2c2f; }
+:root[data-tone="black"] .design-thumb.is-clean .dt-card { background: #19191b; box-shadow: inset 0 0 0 1px #2c2c2f; }
+:root[data-tone="black"] .design-thumb.is-clean .dt-dock { background: #121213; box-shadow: inset 0 0 0 1px #29292c; }
+.design-tone { display: flex; align-items: center; gap: 12px; margin: 12px 0 4px; }
+.design-tone[hidden] { display: none; }
+.design-tone > span { font-size: 13px; color: var(--text-2); }
+.design-thumb .dt-card:nth-of-type(3) { left: 7%; }
+.design-thumb .dt-card:nth-of-type(4) { left: 37%; }
+.design-thumb .dt-card:nth-of-type(5) { left: 67%; }
+
+/* Rift icons thumbnail: the icon strip itself, tinted by the page's text colour. */
+.theme-thumb[data-bg-thumb="icons"] { background: var(--bg); }
+.theme-thumb[data-bg-thumb="icons"]::before { content: ""; position: absolute; inset: -30px; background: var(--text); opacity: .35; -webkit-mask: url("/backgrounds/lol-icons.png") 0 0 / auto 22px repeat; mask: url("/backgrounds/lol-icons.png") 0 0 / auto 22px repeat; transform: rotate(-8deg); }

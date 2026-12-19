@@ -224,6 +224,7 @@ Off by default. Turn it on in Settings › Experimental. It is still under devel
 - Settings opens on side tabs like the League client, and the sidebar lists Recordings, Game settings and Settings above the total value.
 - The account that is signed in right now gets a teal frame and a Connected or Playing badge, and its Log in button is disabled.
 - Since v5.0.0 the app has a new look: dark, minimal and rounded, with one blue accent (purple in TFT mode), glass menus, and soft motion. Cards lift and catch a light under the mouse, and rank crests glow in their tier color.
+- Two designs since v5.29.0 (Settings › Theme › Design): Classic, the dark look with the menu in a dock, and Clean, a calm look in white or black with the pages as tabs at the top of the window. Animated backgrounds are picked on the same page, including Rift icons, a pattern of small League icons.
 - Champion and skin pictures are downloaded the first time you see them and then load from disk.
 
 ## Everything from the original

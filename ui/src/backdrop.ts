@@ -16,6 +16,7 @@ export type { BackgroundId };
 
 const FACTORIES: Record<Exclude<BackgroundId, "none">, () => Promise<EffectFactory>> = {
   waves: () => import("./bg/waves").then((m) => m.createWaves),
+  icons: () => import("./bg/icons").then((m) => m.createIcons),
   ascii: () => import("./bg/ascii").then((m) => m.createAscii),
   metal: () => import("./bg/metal").then((m) => m.createMetal),
   glyph: () => import("./bg/glyph").then((m) => m.createGlyph),
@@ -99,6 +100,7 @@ function teardown(): void {
   canvas = null;
   sized = "";
   delete document.documentElement.dataset.bgfx;
+  delete document.documentElement.dataset.bg;
 }
 
 function applyOpacity(): void {
@@ -150,6 +152,7 @@ async function apply(): Promise<void> {
     effect = made;
     // The strong effects need solid card surfaces (themepage.css); the faint dot sea does not.
     if (id !== "waves") document.documentElement.dataset.bgfx = id;
+    document.documentElement.dataset.bg = id;
     clock = 0;
     host = null;
     refreshHosts();
@@ -220,7 +223,7 @@ export function initBackdrop(): void {
     palette = readPalette();
     effect?.recolor(palette);
     if (reduce.matches) effect?.still();
-  }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-mode", "data-theme", "style"] });
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-mode", "data-theme", "data-design", "data-tone", "style"] });
 
   // Overlays that cover the app take the canvas over while they are open.
   new MutationObserver(refreshHosts).observe(document.body, { childList: true, attributes: true, attributeFilter: ["class"], subtree: false });

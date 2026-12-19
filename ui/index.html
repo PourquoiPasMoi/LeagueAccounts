@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>League Companion</title>
     <!-- Startup screen styles; a linked file because Tauri's CSP nonce on <style> would disable inline style attributes. -->
+    <!-- Marks the page with the chosen design before anything is drawn. -->
+    <script src="/design.js"></script>
     <link rel="stylesheet" href="/startup.css" />
   </head>
   <body aria-busy="true">
@@ -120,6 +122,7 @@
       </main>
     </div>
     <nav class="side-tiles dock" aria-label="Menu">
+      <button class="side-tile dock-home" data-action="home"><span data-icon="users"></span><span data-i18n="page.title"></span></button>
       <button class="side-tile" data-action="overview"><span data-icon="chart-line"></span><span data-i18n="side.overview"></span></button>
       <button class="side-tile" id="builds-tile" data-action="builds" hidden><span data-icon="swords"></span><span data-i18n="side.builds"></span></button>
       <button class="side-tile" id="recordings-tile" data-action="recordings"><span data-icon="video"></span><span data-i18n="side.recordings"></span></button>

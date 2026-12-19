@@ -50,3 +50,12 @@ body.entering > .titlebar, body.entering > .shell { animation: startup-app .7s c
   .startup-river, .startup-line i { display: none; }
   #startup-loader[data-leaving] #startup-animation, body.entering > .titlebar, body.entering > .shell { animation: none; }
 }
+
+/* Light design: the same opening on the light canvas. */
+html[data-design="clean"][data-tone="white"] { background: #e3e3df; }
+html[data-design="clean"][data-tone="white"] #startup-loader { background: #e3e3df; color: #62625e; }
+html[data-design="clean"][data-tone="white"] .startup-glow { background: radial-gradient(closest-side, rgb(27 110 243 / .13), rgb(27 110 243 / .04) 46%, transparent 72%); }
+html[data-design="clean"][data-tone="white"] .startup-name { color: #1f1f1f; }
+html[data-design="clean"][data-tone="white"] .startup-line { background: rgb(31 31 31 / .09); }
+html[data-design="clean"][data-tone="white"] .spinner-ring { border-color: rgb(31 31 31 / .14); border-top-color: #1f1f1f; }
+html[data-design="clean"][data-tone="white"] #startup-retry { background: #1f1f1f; color: #fff; }
