@@ -228,7 +228,7 @@ Off by default. Turn it on in Settings › Experimental. It is still under devel
 
 ## Everything from the original
 
-- One-click login: the app opens the Riot Client, signs in and launches LoL or TFT.
+- One-click login: the app opens the Riot Client, signs in and launches LoL or TFT. While it works, the account's rank emblem forms and shines with League's own rank-up animation (read from your League install), and bursts into light when the login succeeds.
 - LoL and TFT ranks from OP.GG, refreshed in the background (every 30 minutes by default).
 - The Friend elo filter shows which accounts can play ranked with a friend.
 - Each login reads the account's League ban, and a banned account shows the time left.

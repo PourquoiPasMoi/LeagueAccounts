@@ -74,8 +74,12 @@ impl From<std::io::Error> for SettingsError {
     }
 }
 
-/// League's `Config` folder, from Riot's install metadata, else the default path.
-pub fn config_dir() -> Option<PathBuf> {
+/// Where League is installed, from Riot's install metadata, else the default path.
+pub fn install_dir() -> Option<PathBuf> {
+    installs().find(|install| install.join("Plugins").is_dir())
+}
+
+fn installs() -> impl Iterator<Item = PathBuf> {
     let from_metadata = crate::game_locale::settings_file("league_of_legends")
         .and_then(|path| std::fs::read_to_string(path).ok())
         .and_then(|text| {
@@ -84,9 +88,12 @@ pub fn config_dir() -> Option<PathBuf> {
                 Some(PathBuf::from(value.trim().trim_matches('"').trim_matches('\'')))
             })
         });
-    from_metadata
-        .into_iter()
-        .chain([PathBuf::from(r"C:\Riot Games\League of Legends")])
+    from_metadata.into_iter().chain([PathBuf::from(r"C:\Riot Games\League of Legends")])
+}
+
+/// League's `Config` folder, from Riot's install metadata, else the default path.
+pub fn config_dir() -> Option<PathBuf> {
+    installs()
         .map(|install| install.join("Config"))
         .find(|config| config.join(FILE_NAME).exists())
 }

@@ -1790,6 +1790,21 @@ fn main() {
         .register_asynchronous_uri_scheme_protocol("lacache", |_context, request, responder| {
             let path = request.uri().path().to_owned();
             thread::spawn(move || {
+                // The League client's own ranked clips: x-ranked/<name>.webm, from its archive on this PC.
+                if let Some(name) = path.trim_start_matches('/').strip_prefix("x-ranked/") {
+                    let response = match leagueaccounts::client_media::ranked_clip(name) {
+                        Some(bytes) => tauri::http::Response::builder()
+                            .header("Content-Type", "video/webm")
+                            .header("Cache-Control", "max-age=604800")
+                            .header("Access-Control-Allow-Origin", "*")
+                            .body(bytes),
+                        None => tauri::http::Response::builder().status(404).body(Vec::new()),
+                    };
+                    if let Ok(response) = response {
+                        responder.respond(response);
+                    }
+                    return;
+                }
                 let response = match leagueaccounts::image_cache::load(&path) {
                     Some((bytes, mime)) => tauri::http::Response::builder()
                         .header("Content-Type", mime)

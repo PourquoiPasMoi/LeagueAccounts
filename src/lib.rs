@@ -9,6 +9,7 @@ pub mod account_manager;
 pub mod autotype;
 pub mod backup;
 pub mod builds;
+pub mod client_media;
 pub mod clipboard;
 pub mod credentials;
 pub mod discord;

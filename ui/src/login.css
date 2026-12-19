@@ -372,3 +372,25 @@
 /* Restart now / Later on the launch update screen. */
 .update-screen-actions { display: flex; justify-content: center; gap: 10px; margin-top: 4px; }
 .update-screen-actions .btn { height: 34px; padding: 0 16px; display: inline-flex; align-items: center; gap: 8px; }
+
+/* The account's rank emblem (League's own rank-up clip, rankemblem.ts) in place of the loader.
+   The clip is 1280x720 with the emblem centred near (638, 344); --s scales it so a
+   Challenger emblem is about 56 px wide. Its light may spill out of the island. */
+.login-island.has-emblem { overflow: visible; }
+.login-island.is-ranked .li-mark { position: relative; width: 48px; height: 48px; }
+.login-island.has-emblem .li-mark { background: none; }
+.login-island.has-emblem .li-text,
+.login-island.has-emblem .li-count,
+.login-island.has-emblem .li-btn { position: relative; z-index: 1; }
+.rank-emblem { --s: .18; position: absolute; inset: 0; pointer-events: none; transition: opacity .4s var(--ease), filter .5s var(--ease); }
+.rank-emblem video {
+  position: absolute; max-width: none;
+  width: calc(1280px * var(--s)); height: calc(720px * var(--s));
+  left: calc(50% - 638px * var(--s)); top: calc(50% - 344px * var(--s));
+  /* the clip's light reaches its own edges: fade them so no box shows */
+  -webkit-mask-image: radial-gradient(closest-side, #000 55%, transparent);
+  mask-image: radial-gradient(closest-side, #000 55%, transparent);
+}
+.rank-emblem video.is-hidden { visibility: hidden; }
+.rank-emblem.is-failed { filter: grayscale(1) brightness(.55); }
+.rank-emblem.is-gone { opacity: 0; }

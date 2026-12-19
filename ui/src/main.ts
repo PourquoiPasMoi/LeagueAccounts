@@ -641,7 +641,7 @@ async function runLogin(account: AccountView, closeRunning = false, launchBanned
         overlay.close();
         // Only when the user is not busy elsewhere (a dialog or another page open).
         if (!document.querySelector("#modal-root > .overlay:not(.overlay-out), .profile-overlay:not(.profile-out), .drawer-overlay:not(.drawer-out)")) showProfile(account);
-      }, 2200);
+      }, overlay.lingerMs);
     } else if (result === "typed") {
       if (viaRiot) overlay.finishInClient();
       else overlay.succeed(t("toast.loggedIn"), accountLabel(account));

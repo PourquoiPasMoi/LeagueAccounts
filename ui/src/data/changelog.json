@@ -1,5 +1,35 @@
 [
  {
+  "version": "5.27.0",
+  "date": "2026-12-19",
+  "items": {
+   "en": [
+    "Logging in now shows the account's rank emblem with League's own rank-up animation: it forms in light, shines while the login works and bursts into light when it succeeds. The animation is read from your League install; unranked accounts keep the usual loader."
+   ],
+   "tr": [
+    "Giriş yaparken artık hesabın rütbe amblemi League'in kendi rütbe atlama animasyonuyla görünüyor: ışıkla oluşuyor, giriş sürerken parlıyor ve başarılı olunca ışığa dönüşüyor. Animasyon League kurulumundan okunur; derecesiz hesaplarda her zamanki yükleme simgesi kalır."
+   ],
+   "de": [
+    "Beim Anmelden erscheint jetzt das Rang-Emblem des Kontos mit Leagues eigener Aufstiegsanimation: Es entsteht aus Licht, glänzt während der Anmeldung und zerfällt bei Erfolg in Licht. Die Animation wird aus deiner League-Installation gelesen; Konten ohne Rang behalten die übliche Ladeanzeige."
+   ],
+   "es": [
+    "Al iniciar sesión ahora aparece el emblema de rango de la cuenta con la propia animación de ascenso de League: se forma con luz, brilla mientras se inicia sesión y estalla en luz al terminar. La animación se lee de tu instalación de League; las cuentas sin clasificar mantienen la carga habitual."
+   ],
+   "fr": [
+    "La connexion affiche maintenant l'emblème de rang du compte avec l'animation de promotion de League : il se forme dans la lumière, brille pendant la connexion et éclate en lumière quand elle réussit. L'animation est lue depuis ton installation de League ; les comptes non classés gardent le chargement habituel."
+   ],
+   "pt": [
+    "Ao entrar, agora aparece o emblema de elo da conta com a própria animação de promoção do League: ele se forma em luz, brilha enquanto o login acontece e explode em luz quando dá certo. A animação é lida da sua instalação do League; contas sem elo mantêm o carregamento de sempre."
+   ],
+   "zh": [
+    "登录时现在会显示账号的段位徽章，使用英雄联盟自带的晋级动画：徽章在光芒中成形，登录期间闪耀，成功后化为光芒。动画读取自你本机安装的英雄联盟；无段位账号保持原来的加载动画。"
+   ],
+   "zhTw": [
+    "登入時現在會顯示帳號的牌位徽章，使用英雄聯盟自帶的晉級動畫：徽章在光芒中成形，登入期間閃耀，成功後化為光芒。動畫讀取自你本機安裝的英雄聯盟；無牌位帳號保持原本的載入動畫。"
+   ]
+  }
+ },
+ {
   "version": "5.26.2",
   "date": "2026-12-19",
   "items": {

@@ -7,6 +7,7 @@ import { drawnCheck } from "./anim";
 import { t, type MessageKey } from "./i18n";
 import { icon } from "./icons";
 import { morphLoader } from "./loader";
+import { rankEmblem, type RankEmblem } from "./rankemblem";
 
 type StepState = "pending" | "active" | "done" | "error";
 
@@ -32,6 +33,8 @@ export interface LoginOverlay {
   /** A second login was asked for while this one runs: draw the eye to it. */
   nudge(): void;
   close(): void;
+  /** How long a success stays on screen before the island may close. */
+  readonly lingerMs: number;
 }
 
 /** Minutes and seconds (or hours), matching the client's compact style. */
@@ -156,6 +159,15 @@ export function openLoginOverlay(options: {
   const closeButton = $<HTMLButtonElement>('[data-login="cancel"]', island);
   mark.append(morphLoader("sm"));
   flight(options.origin, mark);
+  // The account's own rank emblem (League's rank-up clip) replaces the loader when League is installed.
+  let emblem: RankEmblem | null = null;
+  void rankEmblem(options.tier).then((found) => {
+    if (!found) return;
+    if (finished || closing) return found.stop();
+    emblem = found;
+    island.classList.add("has-emblem", "is-ranked");
+    mark.replaceChildren(found.element);
+  });
 
   /** The line under the name: the new text slides in, the old one slides out. */
   const setLine = (text: string, tone: "" | "message" = "") => {
@@ -213,15 +225,32 @@ export function openLoginOverlay(options: {
     updatePercent = null;
   };
 
+  /** The mark's end state: a check, an alert or a cross, caught with a small bounce. */
+  const showResult = (kind: "success" | "info" | "error") => {
+    island.classList.remove("has-emblem");
+    mark.innerHTML = kind === "error" ? icon("x", 14) : kind === "info" ? icon("alert", 15) : drawnCheck(22);
+    mark.classList.remove("is-caught");
+    void mark.offsetWidth;
+    mark.classList.add("is-caught");
+  };
+
   const finish = (kind: "success" | "info" | "error", title: string, message: string) => {
     finished = true;
     hideUpdate();
     island.classList.add(`is-${kind}`, "is-finished");
     $(".li-state", island).textContent = title;
-    mark.innerHTML = kind === "error" ? icon("x", 14) : kind === "info" ? icon("alert", 15) : drawnCheck(22);
-    mark.classList.remove("is-caught");
-    void mark.offsetWidth;
-    mark.classList.add("is-caught");
+    const shown = emblem;
+    if (shown && kind === "success") {
+      // The emblem bursts into light first, then the check lands where it was.
+      island.classList.add("is-bursting");
+      void shown.succeed().then(() => {
+        island.classList.remove("is-bursting");
+        if (!closing) showResult(kind);
+      });
+    } else {
+      shown?.stop();
+      showResult(kind);
+    }
     count.textContent = "";
     if (message) setLine(message, "message");
     track.setAttribute("aria-valuetext", title);
@@ -321,9 +350,13 @@ export function openLoginOverlay(options: {
       void island.offsetWidth;
       island.classList.add("is-nudged");
     },
+    get lingerMs() {
+      return emblem ? 3000 : 2200;
+    },
     close() {
       if (closing) return;
       closing = true;
+      emblem?.stop();
       if (island.isConnected) void leave(island, "li-out");
     },
   };
