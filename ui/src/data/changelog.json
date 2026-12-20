@@ -1,5 +1,43 @@
 [
  {
+  "version": "5.30.1",
+  "date": "2026-12-20",
+  "items": {
+   "en": [
+    "Music: opening the music page while a playlist is playing shows that playlist and scrolls to the song that is playing. Opening the playing playlist from the list does the same.",
+    "Music: the playing song stands out more in the list."
+   ],
+   "tr": [
+    "Müzik: bir çalma listesi çalarken müzik sayfasını açmak o listeyi gösterir ve çalan şarkıya kaydırır. Çalan listeyi listeden açmak da aynısını yapar.",
+    "Müzik: çalan şarkı listede daha belirgin."
+   ],
+   "de": [
+    "Musik: Wird die Musikseite geöffnet, während eine Playlist läuft, zeigt sie diese Playlist und scrollt zum laufenden Lied. Das Öffnen der laufenden Playlist aus der Liste macht dasselbe.",
+    "Musik: Das laufende Lied ist in der Liste deutlicher hervorgehoben."
+   ],
+   "es": [
+    "Música: al abrir la página de música mientras suena una lista, se muestra esa lista y se desplaza hasta la canción que suena. Abrir la lista que suena desde el menú hace lo mismo.",
+    "Música: la canción que suena destaca más en la lista."
+   ],
+   "fr": [
+    "Musique : ouvrir la page de musique pendant qu'une playlist joue affiche cette playlist et défile jusqu'au morceau en cours. Ouvrir la playlist en cours depuis la liste fait de même.",
+    "Musique : le morceau en cours ressort davantage dans la liste."
+   ],
+   "pt": [
+    "Música: abrir a página de música enquanto uma playlist toca mostra essa playlist e rola até a música que está tocando. Abrir a playlist que está tocando pela lista faz o mesmo.",
+    "Música: a música que está tocando se destaca mais na lista."
+   ],
+   "zh": [
+    "音乐：播放列表正在播放时打开音乐页面，会显示该播放列表并滚动到正在播放的歌曲。从列表中打开正在播放的播放列表也一样。",
+    "音乐：正在播放的歌曲在列表中更醒目。"
+   ],
+   "zhTw": [
+    "音樂：播放清單正在播放時開啟音樂頁面，會顯示該播放清單並捲動到正在播放的歌曲。從清單中開啟正在播放的播放清單也一樣。",
+    "音樂：正在播放的歌曲在清單中更醒目。"
+   ]
+  }
+ },
+ {
   "version": "5.30.0",
   "date": "2026-12-20",
   "items": {

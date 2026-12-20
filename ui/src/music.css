@@ -132,7 +132,7 @@ button.music-head-cover:focus-visible .music-head-cover-edit { opacity: 1; }
 .music-row-actions .icon-btn:hover:not(:disabled) { color: var(--text); }
 .music-row-actions .icon-btn:disabled { opacity: .3; }
 .music-row-actions [data-row-action="remove"]:hover { color: var(--danger); }
-.music-row.is-current { background: rgb(var(--music-tint) / .1); }
+.music-row.is-current { background: rgb(var(--music-tint) / .14); box-shadow: inset 2px 0 0 rgb(var(--music-tint)); }
 .music-row.is-current .music-row-text strong { color: rgb(var(--music-tint)); }
 
 /* Three bars that dance while the current song plays (CSS only; they stop in the tray). */

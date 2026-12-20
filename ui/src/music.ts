@@ -847,6 +847,16 @@ function renderMain(): void {
   if (fresh) void refreshSaved();
 }
 
+/** Bring the playing song's row to the middle of the list (nothing when it is not in the shown list). */
+function revealCurrent(): void {
+  const main = overlay?.querySelector<HTMLElement>(".music-main");
+  const row = main?.querySelector<HTMLElement>(".music-row.is-current");
+  if (!main || !row) return;
+  // Layout sizes, not screen ones: the page may still be scaled by its opening animation.
+  const top = row.offsetParent === main ? row.offsetTop : row.offsetTop - main.offsetTop;
+  main.scrollTop = Math.max(0, top - (main.clientHeight - row.offsetHeight) / 2);
+}
+
 /** Songs coming after the current one: the rest of the list, or what shuffle has not played yet. */
 const QUEUE_SHOWN = 60;
 function upNext(): number[] {
@@ -1325,7 +1335,13 @@ export async function openMusic(): Promise<void> {
   mini?.classList.add("is-page");
   const tint = tints.get(current()?.id ?? "");
   if (tint) applyTint(tint);
+  // Opened while a playlist plays: show that playlist at the playing song.
+  if (playing && current() && playlistById(queueSource)) {
+    view = queueSource;
+    store("musicView", view);
+  }
   paintAll();
+  revealCurrent();
   const page = overlay;
 
   const close = () => {
@@ -1372,6 +1388,7 @@ export async function openMusic(): Promise<void> {
       renderNav();
       renderMain();
       page.querySelector<HTMLElement>(".music-main")!.scrollTop = 0;
+      revealCurrent();
       if (view === "search") page.querySelector<HTMLInputElement>('[name="musicSearch"]')?.focus();
       return;
     }
