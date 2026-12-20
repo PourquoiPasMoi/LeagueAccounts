@@ -11,7 +11,7 @@ import GAME_STRINGS from "./data/game-strings.json";
 const STRINGS = GAME_STRINGS as Record<string, Record<string, string>>;
 const gl = (label: string): string => STRINGS[lang()]?.[label] ?? label.replace(/ \(hotkey\)$/, "");
 
-type Category = "hotkeys" | "sound" | "video" | "interface" | "game" | "accessibility" | "advanced";
+type Category = "hotkeys" | "sound" | "video" | "interface" | "game" | "accessibility" | "client" | "advanced";
 
 interface Slider { kind: "slider"; file: string; section: string; name: string; label: string; min: number; max: number; step: number; percent?: boolean }
 /** `invert`: the file stores the opposite ("Disable…" keys), so on = "0". */
@@ -36,6 +36,11 @@ const localToggle = (section: string, name: string, label: string, invert = fals
 const localSlider = (section: string, name: string, label: string): Slider => ({ kind: "slider", file: L, section, name, label, min: 0, max: 1, step: 0.01, percent: true });
 const QUALITY: [string, string][] = [["0", "Very low"], ["1", "Low"], ["2", "Medium"], ["3", "High"], ["4", "Very high"]];
 const quality = (name: string, label: string, options = QUALITY): Choice => ({ kind: "choice", file: L, section: "Performance", name, label, options });
+
+// Options of the League client itself, kept in its own file on this PC.
+const C = "LCULocalPreferences.yaml";
+const clientToggle = (section: string, name: string, label: string): Toggle => ({ kind: "toggle", file: C, section, name, label });
+const clientVolume = (name: string, label: string): Slider => ({ kind: "slider", file: C, section: "lol-audio", name, label, min: 0, max: 100, step: 1, percent: false });
 
 const SOUND_CHANNELS: [string, string][] = [
   ["Master", "Main volume"], ["Music", "Music volume"], ["Announcer", "Announcer volume"], ["Voice", "Voice volume"],
@@ -212,6 +217,21 @@ const PANELS: Record<Exclude<Category, "hotkeys" | "advanced">, [string, Control
       localToggle("General", "MinimizeCameraMotion", "Minimize camera motion"),
       localToggle("General", "ShowCursorLocator", "Show cursor locator"),
     ]],
+  ],
+  client: [
+    ["Client interface", [
+      clientToggle("lol-user-experience", "potatoModeEnabled", "Enable low spec mode"),
+      clientToggle("lol-user-experience", "closeLeagueClientDuringGame", "Close client during game"),
+      clientToggle("lol-user-experience", "abilityPreviewsDisabled", "Disable champion ability tooltips"),
+      { kind: "choice", file: C, section: "video", name: "ZoomScale", label: "Window size", options: [["0.800000", "1024 x 576"], ["1.000000", "1280 x 720"], ["1.250000", "1600 x 900"], ["1.500000", "1920 x 1080"]] },
+    ]],
+    ["Client sound", [
+      clientToggle("lol-audio", "masterSoundEnabled", "Client sound enabled"),
+      clientVolume("masterVolume", "Client volume"),
+      clientToggle("lol-audio", "musicEnabled", "Client music"),
+      clientVolume("musicVolume", "Client music volume"),
+      clientToggle("lol-audio", "clientAmbienceMusicEnabled", "Ambient music in the client"),
+    ]],
   ],
 };
 
@@ -278,7 +298,7 @@ const QUICK_CAST: Record<string, string> = {
 
 const CATEGORIES: [Category, MessageKey, string][] = [
   ["hotkeys", "gs.cat.hotkeys", "keyboard"], ["sound", "gs.cat.sound", "volume"], ["video", "gs.cat.video", "monitor"], ["interface", "gs.cat.interface", "layout-grid"],
-  ["game", "gs.cat.game", "gamepad"], ["accessibility", "gs.cat.accessibility", "eye"], ["advanced", "gs.cat.advanced", "sliders"],
+  ["game", "gs.cat.game", "gamepad"], ["accessibility", "gs.cat.accessibility", "eye"], ["client", "gs.cat.client", "layers"], ["advanced", "gs.cat.advanced", "sliders"],
 ];
 
 const key = (file: string, section: string, name: string) => `${file}\u0000${section}\u0000${name}`;
@@ -747,6 +767,19 @@ export async function openGameSettings(): Promise<void> {
       <p class="gs-hint">${esc(t("gs.videoNote"))}</p>${panels}`;
   };
 
+  /** Client: the League client's own options (its file on this PC), with their own lock. */
+  const clientHtml = () => {
+    const panels = PANELS.client.map(([title, controls]) => panel(title, controls.map(controlHtml).join(""))).join("");
+    if (!panels.trim()) return `<div class="profile-empty">${icon("alert", 18)}<div><p>${esc(t("gs.clientMissing"))}</p></div></div>`;
+    const locked = view?.clientLocked ?? false;
+    return `<div class="gs-local-lock ${locked ? "is-locked" : "is-unlocked"}">
+        <div class="gs-status ${locked ? "is-locked" : "is-unlocked"}">${icon(locked ? "lock" : "lock-open", 15)}<b>${esc(t(locked ? "gs.locked" : "gs.unlocked"))}</b>
+          <button class="text-button" data-gs="toggle-client-lock" ${busy ? "disabled" : ""}>${esc(t(locked ? "gs.unlock" : "gs.lock"))}</button></div>
+        <p>${esc(t(locked ? "gs.clientLockedHint" : "gs.clientUnlockedHint"))}</p>
+      </div>
+      <p class="gs-hint">${esc(t("gs.clientNote"))}</p>${panels}`;
+  };
+
   const renderContent = () => {
     if (!view) {
       content.innerHTML = `<p class="muted profile-note">${esc(t("profile.syncing"))}</p>`;
@@ -763,6 +796,7 @@ export async function openGameSettings(): Promise<void> {
     else if (category === "sound") body = soundHtml();
     else if (category === "advanced") body = advancedHtml();
     else if (category === "video") body = videoHtml();
+    else if (category === "client") body = clientHtml();
     else body = PANELS[category].map(([title, controls]) => panel(title, controls.map(controlHtml).join(""))).join("");
     content.innerHTML = notice + body;
   };
@@ -912,6 +946,7 @@ export async function openGameSettings(): Promise<void> {
       return render();
     }
     if (action === "toggle-lock" && view) return void run(() => api.lockGameSettings(!view!.locked), view.locked ? "gs.unlockedDone" : "gs.lockedDone");
+    if (action === "toggle-client-lock" && view) return void run(() => api.lockClientSettings(!view!.clientLocked), view.clientLocked ? "gs.clientUnlockedDone" : "gs.clientLockedDone");
     if (action === "toggle-local-lock" && view) return void run(() => api.lockLocalGameSettings(!view!.localLocked), view.localLocked ? "gs.videoUnlockedDone" : "gs.videoLockedDone");
     const choice = target.closest<HTMLElement>("[data-gs-choice]");
     if (choice?.dataset.file && choice.dataset.section && choice.dataset.name) {
@@ -1009,7 +1044,7 @@ export async function openGameSettings(): Promise<void> {
     lockAfter = view.locked || !view.path ? true : lockAfter;
   } catch (error) {
     toast("error", t("gs.failed"), describe(error), 6000);
-    view = { path: null, locked: false, leagueOpen: false, files: [], lastBackup: null, backups: 0, localLocked: false, resolutions: [] };
+    view = { path: null, locked: false, leagueOpen: false, files: [], lastBackup: null, backups: 0, localLocked: false, clientLocked: false, resolutions: [] };
   }
   render();
 }

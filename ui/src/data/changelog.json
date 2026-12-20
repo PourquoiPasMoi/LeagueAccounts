@@ -1,5 +1,43 @@
 [
  {
+  "version": "5.30.0",
+  "date": "2026-12-20",
+  "items": {
+   "en": [
+    "Game settings has a new Client section with the League client's own options: low spec mode, close client during game, champion ability tooltips, window size, and the client's sound and music.",
+    "The Client section has its own lock, so the client cannot change these settings back."
+   ],
+   "tr": [
+    "Oyun ayarlarında League istemcisinin kendi seçeneklerini içeren yeni bir İstemci bölümü var: düşük sistem modu, oyun sırasında istemciyi kapatma, şampiyon yetenek ipuçları, pencere boyutu ve istemcinin sesi ile müziği.",
+    "İstemci bölümünün kendi kilidi var, böylece istemci bu ayarları geri değiştiremez."
+   ],
+   "de": [
+    "Die Spieleinstellungen haben einen neuen Abschnitt Client mit den eigenen Optionen des League-Clients: Modus für schwächere PCs, Client während des Spiels schließen, Tooltips für Championfähigkeiten, Fenstergröße sowie Sound und Musik des Clients.",
+    "Der Abschnitt Client hat eine eigene Sperre, damit der Client diese Einstellungen nicht zurückändern kann."
+   ],
+   "es": [
+    "Los ajustes del juego tienen una nueva sección Cliente con las opciones propias del cliente de League: modo de bajas especificaciones, cerrar el cliente durante la partida, descripciones de habilidades, tamaño de ventana y el sonido y la música del cliente.",
+    "La sección Cliente tiene su propio bloqueo, para que el cliente no pueda volver a cambiar estos ajustes."
+   ],
+   "fr": [
+    "Les paramètres du jeu ont une nouvelle section Client avec les options du client League lui-même : mode basse configuration, fermer le client pendant la partie, infobulles des compétences, taille de la fenêtre, ainsi que le son et la musique du client.",
+    "La section Client a son propre verrou, pour que le client ne puisse pas remettre ces réglages comme avant."
+   ],
+   "pt": [
+    "As configurações do jogo têm uma nova seção Cliente com as opções do próprio cliente do League: modo de baixo desempenho, fechar o cliente durante a partida, dicas de habilidades dos campeões, tamanho da janela e o som e a música do cliente.",
+    "A seção Cliente tem o seu próprio bloqueio, para que o cliente não possa mudar estas configurações de volta."
+   ],
+   "zh": [
+    "游戏设置新增“客户端”分区，包含英雄联盟客户端自身的选项：低配模式、游戏期间关闭客户端、英雄技能提示、窗口大小，以及客户端的声音和音乐。",
+    "“客户端”分区有自己的锁，客户端无法把这些设置改回去。"
+   ],
+   "zhTw": [
+    "遊戲設定新增「用戶端」分區，包含英雄聯盟用戶端本身的選項：低規格模式、遊戲期間關閉用戶端、英雄技能提示、視窗大小，以及用戶端的音效和音樂。",
+    "「用戶端」分區有自己的鎖，用戶端無法把這些設定改回去。"
+   ]
+  }
+ },
+ {
   "version": "5.29.1",
   "date": "2026-12-19",
   "items": {

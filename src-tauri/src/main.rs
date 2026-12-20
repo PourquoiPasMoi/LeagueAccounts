@@ -1017,6 +1017,8 @@ struct GameSettingsView {
     backups: usize,
     /// `game.cfg` (display settings of this PC) is read-only.
     local_locked: bool,
+    /// The League client's own settings file is read-only.
+    client_locked: bool,
     /// Resolutions the main display offers, largest first.
     resolutions: Vec<(u32, u32)>,
 }
@@ -1026,12 +1028,14 @@ fn game_settings_view() -> CommandResult<GameSettingsView> {
     let (last_backup, backups) = settings::backup_summary();
     let league_open = riot_client::game_client_running() || riot_client::in_game();
     let Some(path) = settings::settings_path() else {
-        return Ok(GameSettingsView { path: None, locked: false, league_open, files: Vec::new(), last_backup, backups, local_locked: false, resolutions: Vec::new() });
+        return Ok(GameSettingsView { path: None, locked: false, league_open, files: Vec::new(), last_backup, backups, local_locked: false, client_locked: false, resolutions: Vec::new() });
     };
     let files = settings::read(&path).map_err(|error| fail_with("game_settings_unreadable", error))?;
     let local_locked = settings::local_path(&path).is_some_and(|local| settings::is_locked(&local));
+    let client_locked = settings::client_path(&path).is_some_and(|client| settings::is_locked(&client));
     Ok(GameSettingsView {
         local_locked,
+        client_locked,
         resolutions: settings::display_resolutions(),
         locked: settings::is_locked(&path),
         path: Some(path.display().to_string()),
@@ -1078,6 +1082,18 @@ async fn lock_local_game_settings(locked: bool) -> CommandResult<GameSettingsVie
         let path = game_settings_path()?;
         let local = leagueaccounts::game_settings::local_path(&path).ok_or_else(|| fail("game_settings_missing"))?;
         leagueaccounts::game_settings::set_locked(&local, locked).map_err(|error| fail_with("game_settings_lock", error))?;
+        game_settings_view()
+    }).await
+}
+
+/// Lock or unlock the League client's own settings file (read-only): the
+/// client then cannot save changes made in its Settings window.
+#[tauri::command]
+async fn lock_client_settings(locked: bool) -> CommandResult<GameSettingsView> {
+    blocking(move || {
+        let path = game_settings_path()?;
+        let client = leagueaccounts::game_settings::client_path(&path).filter(|file| file.exists()).ok_or_else(|| fail("game_settings_missing"))?;
+        leagueaccounts::game_settings::set_locked(&client, locked).map_err(|error| fail_with("game_settings_lock", error))?;
         game_settings_view()
     }).await
 }
@@ -1690,6 +1706,7 @@ fn main() {
             apply_game_settings,
             lock_game_settings,
             lock_local_game_settings,
+            lock_client_settings,
             restore_game_settings,
             open_game_settings_folder,
             champselect::champ_select_state,

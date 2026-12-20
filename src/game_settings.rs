@@ -316,6 +316,11 @@ pub fn read(path: &Path) -> Result<Vec<SettingsFile>, SettingsError> {
             files.push(local);
         }
     }
+    if let Some(client) = client_path(path).and_then(|file| read_client(&file)) {
+        if !client.sections.is_empty() {
+            files.push(client);
+        }
+    }
     Ok(files)
 }
 
@@ -412,7 +417,11 @@ pub fn apply(path: &Path, changes: &[Change], lock: bool) -> Result<(), Settings
     if !local.is_empty() {
         write_local(&local_path(path).ok_or(SettingsError::NotFound)?, &local)?;
     }
-    let shared: Vec<Change> = changes.iter().filter(|change| change.file != LOCAL_FILE).cloned().collect();
+    let client: Vec<Change> = changes.iter().filter(|change| change.file == CLIENT_FILE).cloned().collect();
+    if !client.is_empty() {
+        apply_client(path, &client)?;
+    }
+    let shared: Vec<Change> = changes.iter().filter(|change| change.file != LOCAL_FILE && change.file != CLIENT_FILE).cloned().collect();
     if shared.is_empty() {
         return Ok(());
     }
@@ -548,6 +557,166 @@ pub fn restore_latest(path: &Path) -> Result<(), SettingsError> {
         let locked = is_locked(path);
         write_unlocked(path, &text, locked)?;
         let _ = std::fs::remove_file(latest);
+    }
+    Ok(())
+}
+
+/// Options of the League client itself (its Settings > Client pages). The
+/// client keeps them in this file beside the game's own; the editor shows the
+/// known ones as their own file under this name.
+pub const CLIENT_FILE: &str = "LCULocalPreferences.yaml";
+const CLIENT_KEYS: &[(&str, &str)] = &[
+    ("lol-user-experience", "potatoModeEnabled"),
+    ("lol-user-experience", "closeLeagueClientDuringGame"),
+    ("lol-user-experience", "abilityPreviewsDisabled"),
+    ("video", "ZoomScale"),
+    ("lol-audio", "masterSoundEnabled"),
+    ("lol-audio", "masterVolume"),
+    ("lol-audio", "musicEnabled"),
+    ("lol-audio", "musicVolume"),
+    ("lol-audio", "clientAmbienceMusicEnabled"),
+];
+const CLIENT_BACKUP_LIMIT: usize = 10;
+
+/// The client's own settings file next to the shared settings file.
+pub fn client_path(settings: &Path) -> Option<PathBuf> {
+    settings.parent().map(|config| config.join(CLIENT_FILE))
+}
+
+/// One value line of the client's file: its line number, group, name and text.
+struct ClientLine {
+    line: usize,
+    group: String,
+    name: String,
+    value: String,
+}
+
+/// The `group: / data: / name: value` lines of the client's file, plus each
+/// group's schema version. The file is always written in this one shape, so
+/// the indentation is enough to read it.
+fn client_lines(text: &str) -> (Vec<ClientLine>, Vec<(String, u64)>) {
+    let mut found = Vec::new();
+    let mut versions = Vec::new();
+    let mut group = String::new();
+    let mut in_data = false;
+    for (index, line) in text.lines().enumerate() {
+        let indent = line.len() - line.trim_start_matches(' ').len();
+        let trimmed = line.trim();
+        if indent == 0 {
+            group = trimmed.trim_end_matches(':').to_owned();
+            in_data = false;
+        } else if indent == 4 {
+            in_data = trimmed == "data:";
+            if let Some(version) = trimmed.strip_prefix("schemaVersion:").and_then(|value| value.trim().parse().ok()) {
+                versions.push((group.clone(), version));
+            }
+        } else if indent == 8 && in_data {
+            if let Some((name, value)) = trimmed.split_once(": ") {
+                found.push(ClientLine { line: index, group: group.clone(), name: name.to_owned(), value: value.trim().to_owned() });
+            }
+        }
+    }
+    (found, versions)
+}
+
+/// The known client options found in the file. On/off values are shown as
+/// `1`/`0` like the game's own settings.
+pub fn read_client(path: &Path) -> Option<SettingsFile> {
+    let text = std::fs::read_to_string(path).ok()?;
+    let mut sections: Vec<Section> = Vec::new();
+    for line in client_lines(&text).0 {
+        if !CLIENT_KEYS.contains(&(line.group.as_str(), line.name.as_str())) {
+            continue;
+        }
+        let value = match line.value.as_str() {
+            "true" => "1".to_owned(),
+            "false" => "0".to_owned(),
+            other => other.to_owned(),
+        };
+        match sections.iter_mut().find(|section| section.name == line.group) {
+            Some(section) => section.settings.push(Setting { name: line.name, value }),
+            None => sections.push(Section { name: line.group, settings: vec![Setting { name: line.name, value }] }),
+        }
+    }
+    Some(SettingsFile { name: CLIENT_FILE.into(), sections })
+}
+
+/// Backups of the client's file as (unix ms, path), oldest first.
+fn client_backups() -> Vec<(u64, PathBuf)> {
+    let Ok(directory) = backup_dir() else { return Vec::new() };
+    let Ok(entries) = std::fs::read_dir(directory) else { return Vec::new() };
+    let mut list: Vec<(u64, PathBuf)> = entries
+        .filter_map(Result::ok)
+        .filter_map(|entry| {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let stamp = name.strip_prefix("client-")?.strip_suffix(".yaml")?.parse().ok()?;
+            Some((stamp, entry.path()))
+        })
+        .collect();
+    list.sort();
+    list
+}
+
+/// Change known client options. Only values already in the file are replaced
+/// (a copy is kept first; the lock stays as it was). A running client keeps
+/// its settings in memory and writes them back, so it is told as well.
+pub fn apply_client(settings: &Path, changes: &[Change]) -> Result<(), SettingsError> {
+    let path = client_path(settings).ok_or(SettingsError::NotFound)?;
+    let text = std::fs::read_to_string(&path)?;
+    if let Ok(directory) = backup_dir() {
+        let backup = directory.join(format!("client-{}.yaml", now_ms()));
+        if std::fs::copy(&path, &backup).is_ok() {
+            crate::game_locale::set_read_only(&backup, false);
+        }
+        let mut old = client_backups();
+        while old.len() > CLIENT_BACKUP_LIMIT {
+            let _ = std::fs::remove_file(old.remove(0).1);
+        }
+    }
+    let newline = if text.contains("\r\n") { "\r\n" } else { "\n" };
+    let mut lines: Vec<String> = text.lines().map(str::to_owned).collect();
+    let (known, versions) = client_lines(&text);
+    let mut live: Vec<(String, serde_json::Map<String, Value>)> = Vec::new();
+    for change in changes {
+        if !CLIENT_KEYS.contains(&(change.section.as_str(), change.name.as_str())) {
+            continue;
+        }
+        let Some(entry) = known.iter().find(|entry| entry.group == change.section && entry.name == change.name) else { continue };
+        let on_off = entry.value == "true" || entry.value == "false";
+        let (written, typed) = if on_off {
+            let on = change.value.trim() == "1";
+            (on.to_string(), Value::Bool(on))
+        } else {
+            // Numbers only: nothing else may reach the file.
+            let Ok(number) = change.value.trim().parse::<f64>() else { continue };
+            let typed = serde_json::Number::from_f64(number).map(Value::Number).unwrap_or(Value::Null);
+            (change.value.trim().to_owned(), typed)
+        };
+        let indent = lines[entry.line].len() - lines[entry.line].trim_start_matches(' ').len();
+        lines[entry.line] = format!("{}{}: {}", " ".repeat(indent), entry.name, written);
+        match live.iter_mut().find(|(group, _)| *group == change.section) {
+            Some((_, data)) => {
+                data.insert(change.name.clone(), typed);
+            }
+            None => {
+                let mut data = serde_json::Map::new();
+                data.insert(change.name.clone(), typed);
+                live.push((change.section.clone(), data));
+            }
+        }
+    }
+    let mut output = lines.join(newline);
+    if text.ends_with('\n') {
+        output.push_str(newline);
+    }
+    let locked = is_locked(&path);
+    write_unlocked(&path, &output, locked)?;
+    if let Some(client) = crate::riot_client::league_client() {
+        for (group, data) in live {
+            let version = versions.iter().find(|(name, _)| *name == group).map_or(1, |(_, version)| *version);
+            let body = serde_json::json!({ "data": data, "schemaVersion": version });
+            let _ = client.send("PATCH", &format!("/lol-settings/v1/local/{group}"), Some(&body));
+        }
     }
     Ok(())
 }

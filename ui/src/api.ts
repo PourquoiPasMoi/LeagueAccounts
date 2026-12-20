@@ -469,6 +469,8 @@ export interface GameSettingsView {
   backups: number;
   /** game.cfg (display settings of this PC, file "game.cfg" in `files`) is read-only. */
   localLocked: boolean;
+  /** The League client's own settings (file "LCULocalPreferences.yaml" in `files`) are read-only. */
+  clientLocked: boolean;
   /** Resolutions the main display offers, largest first. */
   resolutions: [number, number][];
 }
@@ -1062,6 +1064,7 @@ export const api = {
   applyGameSettings: (changes: GameSettingsChange[], lock: boolean) => call<GameSettingsView>("apply_game_settings", { changes, lock }),
   lockGameSettings: (locked: boolean) => call<GameSettingsView>("lock_game_settings", { locked }),
   lockLocalGameSettings: (locked: boolean) => call<GameSettingsView>("lock_local_game_settings", { locked }),
+  lockClientSettings: (locked: boolean) => call<GameSettingsView>("lock_client_settings", { locked }),
   restoreGameSettings: () => call<GameSettingsView>("restore_game_settings"),
   openGameSettingsFolder: () => call<void>("open_game_settings_folder"),
 };
