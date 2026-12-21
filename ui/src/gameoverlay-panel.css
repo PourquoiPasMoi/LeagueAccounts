@@ -1,0 +1,158 @@
+/* The game overlay's panel: styles table, rows, cards and text. Used by the overlay windows and by the live preview in
+   Settings. Everything uses the app's tokens, so Classic, Clean white and Clean black each look like themselves. */
+
+.gov {
+  --ov-opacity: .9;
+  box-sizing: border-box;
+  width: max-content;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: var(--r-lg);
+  border: 1px solid var(--line-2);
+  background: rgb(var(--bg-rgb) / var(--ov-opacity));
+  box-shadow: 0 10px 30px -12px rgb(0 0 0 / .55);
+  color: var(--text);
+  font-family: var(--font-text);
+  font-size: 12px;
+  text-align: left;
+}
+.gov-bar { display: flex; align-items: center; gap: 10px; min-height: 18px; }
+.gov-clock { font: 600 13px/1 var(--font-display); color: var(--text); font-variant-numeric: tabular-nums; }
+.gov-note { font-size: 11px; color: var(--text-3); }
+.gov-lock { margin-left: auto; display: grid; place-items: center; width: 22px; height: 22px; border: 0; background: none; border-radius: var(--r-sm); color: var(--text-2); cursor: pointer; transition: background .2s, color .2s; }
+.gov-lock:hover { background: var(--fill-2); color: var(--text); }
+.gov-lock .icon { fill: currentColor; }
+
+.gov-teams { display: flex; gap: 10px; align-items: flex-start; }
+.gov-teams.is-stack { flex-direction: column; }
+.gov-teams.is-side { flex-direction: row; }
+
+.gov-team { min-width: 0; display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: var(--r); background: var(--fill-1); }
+.has-team-colour .gov-team.is-ally { border-top: 2px solid var(--win); }
+.has-team-colour .gov-team.is-enemy { border-top: 2px solid var(--loss); }
+.gov-team-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 12px; }
+.gov-team-head h3 { margin: 0; font: 600 12px/1.2 var(--font-display); color: var(--text); }
+.has-team-colour .is-ally .gov-team-head h3 { color: var(--win); }
+.has-team-colour .is-enemy .gov-team-head h3 { color: var(--loss); }
+.gov-totals { display: flex; flex-wrap: wrap; gap: 0 10px; font-size: 11px; color: var(--text-3); }
+.gov-totals b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Damage mix of the team: physical (AD) and magic (AP) from the champions' own damage type. */
+.gov-mix { display: flex; height: 14px; gap: 2px; border-radius: var(--r-sm); overflow: hidden; font: 600 10px/14px var(--font-text); }
+.gov-mix span { min-width: 0; overflow: hidden; white-space: nowrap; padding: 0 5px; transition: flex .4s var(--ease); }
+.gov-mix-ad { background: var(--warning); color: #1b1305; }
+.gov-mix-ap { background: var(--accent); color: var(--on-accent, #fff); text-align: right; }
+
+.gov-rows { display: flex; flex-direction: column; gap: 2px; }
+.gov-row { position: relative; display: grid; align-items: center; column-gap: 8px; padding: 3px 4px; border-radius: var(--r-sm); }
+.gov-row.is-me { background: rgb(var(--accent-rgb) / .14); box-shadow: inset 2px 0 0 var(--accent); }
+.gov-row.is-dead { opacity: .55; }
+.gov-champ { position: relative; width: 28px; height: 28px; flex: none; }
+.gov-champ img, .gov-champ .gov-blank { width: 28px; height: 28px; border-radius: var(--r-sm); object-fit: cover; background: var(--fill-2); }
+.gov-blank { display: inline-grid; place-items: center; box-sizing: border-box; color: var(--text-3); font: 600 12px/1 var(--font-display); }
+.gov-champ .gov-blank { width: 28px; height: 28px; border-radius: var(--r-sm); background: var(--fill-2); border: 1px solid var(--line); }
+.gov-card-top .gov-champ .gov-blank { width: 34px; height: 34px; }
+.gov-champ em { position: absolute; right: -3px; bottom: -3px; min-width: 13px; padding: 0 2px; border-radius: var(--r-sm); background: var(--s2); color: var(--text-2); font: 600 9px/13px var(--font-text); font-style: normal; text-align: center; box-shadow: 0 0 0 1px var(--line-2); }
+.gov-who { min-width: 0; display: flex; align-items: baseline; gap: 6px; }
+.gov-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 12px/1.2 var(--font-text); }
+.gov-dead { color: var(--loss); white-space: nowrap; }
+.gov .is-muted { color: var(--text-4); }
+.gov .is-good { color: var(--win); }
+.gov .is-bad { color: var(--loss); }
+.gov small { font-size: 10.5px; color: var(--text-3); }
+.gov b { font-weight: 600; }
+
+.gov-rank { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; font-size: 11px; }
+.gov-rank b { font-variant-numeric: tabular-nums; }
+.gov-crest { width: 15px; height: 15px; }
+.gov-record, .gov-rate, .gov-form, .gov-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gov-mastery { display: inline-flex; align-items: baseline; gap: 4px; white-space: nowrap; }
+.gov-mastery b { color: var(--text); font-size: 11px; }
+.gov-kda { display: inline-flex; align-items: baseline; gap: 5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.gov-kda i { font-style: normal; color: var(--loss); }
+.gov-spells { display: inline-flex; gap: 2px; }
+.gov-spells img, .gov-spells .gov-blank { width: 18px; height: 18px; border-radius: var(--r-sm); background: var(--fill-2); }
+/* A spell icon that takes a click: the cooldown count sits over the dimmed icon. */
+.gov-spell { position: relative; display: inline-block; width: 18px; height: 18px; border-radius: var(--r-sm); cursor: pointer; }
+.gov-spell img { display: block; transition: filter .2s var(--ease); }
+.gov-spell:hover img { filter: brightness(1.2); }
+.gov-spell.is-cooling img { filter: brightness(.32) saturate(.4); }
+/* Players whose rune trees could include a summoner spell haste rune: faint underline; marked by a right click: the bonus shows. */
+.gov-spells.is-maybe { position: relative; box-shadow: 0 2px 0 -1px rgb(var(--accent-rgb) / .45); }
+.gov-spells.is-marked { box-shadow: 0 2px 0 -1px var(--accent); }
+.gov-spells.is-marked::after { content: attr(data-bonus); position: absolute; left: 100%; top: 50%; margin-left: 3px; transform: translateY(-50%); font: 700 9px/1 var(--font-display); color: var(--accent); pointer-events: none; }
+.gov-spell-time { position: absolute; inset: 0; display: grid; place-items: center; font: 700 10px/1 var(--font-display); color: var(--on-accent); font-variant-numeric: tabular-nums; pointer-events: none; animation: gov-time-in .2s var(--ease) both; }
+@keyframes gov-time-in { from { opacity: 0; transform: scale(.8); } }
+.gov-items { display: flex; gap: 2px; min-height: 18px; }
+.gov-items img, .gov-items .gov-blank { border-radius: var(--r-sm); background: var(--fill-2); }
+
+/* Table: labelled columns, one line per player (the widths come from the script). */
+.gov-style-table .gov-team { width: max-content; }
+.gov-style-table .gov-row { column-gap: 12px; padding: 3px 6px; }
+.gov-labels { padding-top: 0; padding-bottom: 2px; font-size: 10px; white-space: nowrap; color: var(--text-3); border-bottom: 1px solid var(--line); border-radius: 0; margin-bottom: 2px; }
+.gov-labels > * { white-space: nowrap; }
+.gov-style-table .gov-row > .gov-num, .gov-style-table .gov-row > .is-muted { justify-self: start; }
+
+/* Rows: champion, then name with the numbers on its line, the small facts under, the items last. */
+.gov-style-rows .gov-team, .gov-style-text .gov-team { min-width: 300px; }
+.gov-style-rows .gov-row, .gov-style-text .gov-row { grid-template-columns: 28px minmax(0, 1fr); align-items: start; }
+.gov-row.no-champ { grid-template-columns: minmax(0, 1fr) !important; }
+.gov-main { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.gov-line { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.gov-nums { margin-left: auto; display: flex; align-items: baseline; gap: 9px; }
+.gov-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 1px 9px; font-size: 10.5px; color: var(--text-3); }
+.gov-style-rows .gov-items, .gov-style-text .gov-items { padding-top: 2px; }
+
+/* Cards: one card per player in a row. */
+.gov-cards { display: flex; gap: 6px; }
+.gov-card { width: 118px; display: flex; flex-direction: column; gap: 3px; padding: 7px; border: 1px solid var(--line); border-radius: var(--r); background: var(--fill-1); }
+.gov-card.is-me { background: rgb(var(--accent-rgb) / .14); box-shadow: inset 0 2px 0 var(--accent); }
+.gov-card.is-dead { opacity: .55; }
+.gov-card-top { display: flex; align-items: center; gap: 7px; min-width: 0; padding-bottom: 3px; }
+.gov-card-top .gov-champ, .gov-card-top .gov-champ img, .gov-card-top .gov-champ .gov-blank { width: 34px; height: 34px; }
+.gov-kv { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; font-size: 11px; }
+.gov-kv small { font-size: 10px; color: var(--text-4); }
+.gov-card .gov-items { flex-wrap: wrap; padding-top: 2px; }
+.gov-card .gov-spells { padding-top: 1px; }
+.gov-facts { display: flex; flex-direction: column; gap: 3px; }
+.gov-card-top .gov-who { flex: 1 1 0; min-width: 0; }
+
+/* Text: no plate, only lettering with a halo in the colour behind it, so it reads over any picture. */
+.gov-style-text { background: none; border-color: transparent; box-shadow: none; text-shadow: 0 1px 1px rgb(var(--bg-rgb) / .95), 0 0 3px rgb(var(--bg-rgb) / .9); }
+.gov-style-text .gov-team { background: none; border: 0; border-top: 0 !important; padding: 2px; }
+.gov-style-text .gov-row.is-me { background: none; box-shadow: none; }
+.gov-style-text .gov-row.is-me .gov-name { color: var(--accent); }
+.gov-style-text .gov-mix { box-shadow: 0 0 4px rgb(var(--bg-rgb) / .8); }
+.gov-style-text img { filter: drop-shadow(0 1px 2px rgb(var(--bg-rgb) / .9)); }
+
+/* The loading screen: everyone, side by side, a little bigger. */
+.gov.is-loading { padding: 14px; gap: 10px; }
+.is-loading .gov-team-head h3 { font-size: 13px; }
+
+/* Loading screen, cards look: a wide, low strip per team (five players side by side). The spells sit beside the name and
+   the facts run on in lines, so a strip is about as high as the free band above or below the champion cards. */
+.is-loading .gov-cards { gap: 8px; }
+.is-loading .gov-card { width: 156px; padding: 6px 7px 7px; gap: 3px; }
+.is-loading .gov-card-top { padding-bottom: 0; }
+.is-loading .gov-card-top .gov-spells { margin-left: auto; padding-top: 0; flex: none; }
+.is-loading .gov-facts { flex-direction: row; flex-wrap: wrap; gap: 2px 9px; }
+.is-loading .gov-kv { justify-content: flex-start; gap: 4px; }
+.is-loading .gov-kv small { display: none; }
+.gov.is-loading.gov-style-cards { padding: 8px; gap: 6px; }
+.gov.is-loading.gov-style-cards .gov-team { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 5px 12px; padding: 6px 8px 8px; }
+.gov.is-loading.gov-style-cards .gov-cards { grid-column: 1 / -1; }
+
+/* Loading screen, per card layout: only the blocks, each as wide as its loading card (the width and gap come from the
+   card geometry through --card-w and --card-gap), with the plate on each block instead of on the whole panel. */
+.gov.is-loading.is-aligned { padding: 0; gap: 0; border: 0; background: none; box-shadow: none; border-radius: 0; }
+.gov.is-loading.is-aligned .gov-teams { gap: 0; }
+.gov.is-loading.is-aligned .gov-team { display: flex; padding: 0; gap: 0; border: 0; background: none; }
+.gov.is-loading.is-aligned.has-team-colour .gov-team.is-ally, .gov.is-loading.is-aligned.has-team-colour .gov-team.is-enemy { border-top: 0; }
+.gov.is-loading.is-aligned .gov-cards { gap: var(--card-gap, 8px); padding-left: var(--card-inset, 0px); }
+.gov.is-loading.is-aligned .gov-card { box-sizing: border-box; width: var(--card-w, 156px); background: rgb(var(--bg-rgb) / var(--ov-opacity)); border-color: var(--line-2); box-shadow: 0 8px 22px -12px rgb(0 0 0 / .55); }
+.gov.is-loading.is-aligned.has-team-colour .is-ally .gov-card { border-top: 2px solid var(--win); }
+.gov.is-loading.is-aligned.has-team-colour .is-enemy .gov-card { border-top: 2px solid var(--loss); }
+.gov.is-loading.is-aligned.gov-style-text .gov-card { background: none; border-color: transparent; box-shadow: none; }
+.gov-style-text .gov-card { background: none; border-color: transparent; }

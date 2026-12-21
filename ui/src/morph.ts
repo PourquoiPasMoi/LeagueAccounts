@@ -15,7 +15,7 @@ export const MORPH_OUT_MS = 480;
 
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** In the light design a page fills the space under the navigation: it changes in place, nothing flies. */
-const PAGES = ".rec-modal, .music-modal, .pn-modal, .gs-modal, .settings-modal, .overview-modal, .profile-page";
+const PAGES = ".rec-modal, .music-modal, .pn-modal, .gs-modal, .gov-modal, .settings-modal, .overview-modal, .profile-page";
 const inPlace = (panel: HTMLElement) => document.documentElement.dataset.design === "clean" && panel.matches(PAGES);
 
 const boxOf = (element: Element): Box => {

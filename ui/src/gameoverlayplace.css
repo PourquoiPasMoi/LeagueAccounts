@@ -1,0 +1,23 @@
+/* The positioning window: the game's screen at true size with the overlay's panels to drag. An ordinary full-screen
+   window (not click-through, not top-most), opened from the editor. */
+
+html, body { height: 100%; margin: 0; }
+.gpl-body { overflow: hidden; background: #0b0f12; color: var(--text); font-family: var(--font-text); font-size: 12px; user-select: none; }
+button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; padding: 0; }
+.gpl-host { position: fixed; inset: 0; }
+.gpl-bar {
+  position: fixed; left: 50%; top: 14px; z-index: 10; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 16px; padding: 10px 12px 10px 16px; max-width: calc(100vw - 32px);
+  border: 1px solid var(--line-2); border-radius: var(--r-lg); background: var(--glass, var(--s2)); backdrop-filter: blur(18px) saturate(140%);
+  box-shadow: 0 14px 40px -14px rgb(0 0 0 / .6); animation: gpl-bar-in .45s var(--spring) both; transition: opacity .2s var(--ease);
+}
+.gpl-bar.is-away { opacity: .25; pointer-events: none; }
+.gpl-bar.is-bottom { transform: translate(-50%, calc(100vh - 100% - 28px)); }
+.gpl-bar { transition: opacity .2s var(--ease), transform .35s var(--spring); }
+.gpl-title { cursor: move; display: grid; gap: 3px; min-width: 0; }
+.gpl-title b { font: 600 13px/1.2 var(--font-display); color: var(--text); }
+.gpl-title span { font-size: 11.5px; line-height: 1.4; color: var(--text-3); max-width: 560px; }
+.gpl-actions { display: flex; align-items: center; gap: 6px; flex: none; }
+.gpl-actions .btn { height: 30px; padding: 0 14px; font-size: 12px; }
+@keyframes gpl-bar-in { from { opacity: 0; transform: translate(-50%, -10px); } }
+@media (prefers-reduced-motion: reduce) { .gpl-bar { animation: none; } }

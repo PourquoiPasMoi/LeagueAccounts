@@ -158,6 +158,8 @@ struct Extras {
     rune: Value,
     /// The champions this player may choose from when the mode offers only a few (ARAM cards).
     subset: Value,
+    /// The mode has no runes (ARAM: Mayhem).
+    no_runes: bool,
     /// The step and turn these lists were read for: a new step or turn reads them again at once.
     stamp: Option<String>,
 }
@@ -184,8 +186,12 @@ fn read_extras(client: &LeagueApi) -> Extras {
             "perks": page["selectedPerkIds"],
         })
     });
+    let flow = client.get_json("/lol-gameflow/v1/session").unwrap_or(Value::Null);
+    let queue = &flow["gameData"]["queue"];
+    let no_runes = builds::is_mayhem(queue["id"].as_i64().unwrap_or(0), queue["gameMode"].as_str().or_else(|| flow["map"]["gameMode"].as_str()).unwrap_or_default());
     Extras {
         read: Some(Instant::now()),
+        no_runes,
         pickable: ids(client.get_json("/lol-champ-select/v1/pickable-champion-ids")),
         bannable: ids(client.get_json("/lol-champ-select/v1/bannable-champion-ids")),
         pages: Value::Array(pages),
@@ -242,6 +248,7 @@ fn select_state(client: &LeagueApi, extras: &Extras) -> Option<Value> {
         "pages": extras.pages,
         "rune": extras.rune,
         "subset": extras.subset,
+        "noRunes": extras.no_runes,
         // ARAM: the champion I hold, the bench anyone may take from, rerolls left.
         "mine": me["championId"].as_i64().unwrap_or(0),
         "bench": if session["benchEnabled"].as_bool() == Some(true) {
@@ -414,6 +421,9 @@ fn act(body: &Value) -> Result<(), &'static str> {
         // (it keeps its name, also when another app made it); a page that
         // cannot be edited is left alone and ours is made instead.
         "rune" => {
+            if builds::champ_select(&client).mayhem {
+                return Err("refused");
+            }
             let perks: Vec<i64> = body["perks"].as_array().map(|list| list.iter().filter_map(Value::as_i64).collect()).unwrap_or_default();
             let (primary, sub) = (number("primary").ok_or("bad")?, number("sub").ok_or("bad")?);
             if perks.len() != 9 || primary == sub {
@@ -437,9 +447,12 @@ fn act(body: &Value) -> Result<(), &'static str> {
             if !select.active || select.champion_id <= 0 {
                 return Err("no_champion");
             }
-            let build = builds::champion_build(select.champion_id, select.mode.unwrap_or(Mode::Ranked), &select.position).map_err(|_| "no_build")?;
-            let page = build.rune_pages.first().ok_or("no_build")?;
-            builds::apply_runes(&client, "League Companion", page).map_err(|_| "refused")?;
+            let build = builds::champion_build(select.champion_id, select.mode.unwrap_or(Mode::Ranked), &select.position, 0).map_err(|_| "no_build")?;
+            // ARAM: Mayhem has no runes: only the spells are set there.
+            if build.mode.has_runes() {
+                let page = build.rune_pages.first().ok_or("no_build")?;
+                builds::apply_runes(&client, "League Companion", page).map_err(|_| "refused")?;
+            }
             if let Some(spells) = build.spells.first() {
                 let _ = builds::apply_spells(&client, &spells.ids);
             }

@@ -916,9 +916,12 @@ export const api = {
   setBuildPrefs: (prefs: BuildPrefs) => call<BuildPrefs>("set_build_prefs", { prefs }),
   buildAssets: () => call<GameAssets>("build_assets"),
   /** OP.GG's statistics plus one build to follow against these enemies. */
-  championBuild: (championId: number, mode: BuildMode, position: string, threats: Threats) =>
-    call<ChampionBuild>("champion_build", { championId, mode, position, threats }),
-  laneSuggestions: (position: string) => call<Suggestion[]>("lane_suggestions", { position }),
+  championBuild: (championId: number, mode: BuildMode, position: string, target: number, threats: Threats, selection: BuildSelection) =>
+    call<ChampionBuild>("champion_build", { championId, mode, position, target, threats, selection }),
+  buildPlan: (championId: number, mode: BuildMode, position: string, target: number, threats: Threats, selection: BuildSelection) =>
+    call<FinalBuild>("build_plan", { championId, mode, position, target, threats, selection }),
+  /** Lane tier list, or in ARAM the ARAM list (only those champions when `only` is not empty). */
+  laneSuggestions: (position: string, mode: BuildMode = "ranked", only: number[] = []) => call<Suggestion[]>("lane_suggestions", { position, mode, only }),
   liveGameState: () => call<LiveGame | null>("live_game_state"),
   /** Live numbers for everyone (local only); null before the match starts. */
   liveStats: () => call<LiveStats | null>("live_stats"),
@@ -936,6 +939,33 @@ export const api = {
   openMusicFolder: (album: string) => call<void>("open_music_folder", { album }),
   overlayState: () => call<OverlayState>("overlay_state"),
   overlayDrag: (phase: "start" | "move" | "end", dx: number, dy: number) => call<void>("overlay_drag", { phase, dx, dy }),
+  gameOverlayPrefs: () => call<GameOverlayPrefs>("game_overlay_prefs"),
+  /** Only the fields given change (the switch and the keys); styles, profiles and places are never touched. */
+  setGameOverlayGeneral: (general: Partial<Pick<GameOverlayPrefs, "enabled" | "keyShow" | "keyInteract" | "hold" | "lookUp">>) => call<GameOverlayPrefs>("set_game_overlay_general", { general }),
+  /** One stage's look; its saved places stay as they are. */
+  setGameOverlayStage: (profile: OverlayProfileName, stage: OverlayStageName, config: OverlayStage) => call<GameOverlayPrefs>("set_game_overlay_stage", { profile, stage, config }),
+  setGameOverlayPositions: (profile: OverlayProfileName, stage: OverlayStageName, positions: OverlayPositions) => call<GameOverlayPrefs>("set_game_overlay_positions", { profile, stage, positions }),
+  gameOverlayMonitors: () => call<OverlayMonitor[]>("game_overlay_monitors"),
+  gameOverlayPlaceInfo: () => call<OverlayPlaceInfo | null>("game_overlay_place_info"),
+  gameOverlayPlaceOpen: (profile: OverlayProfileName, stage: OverlayStageName, monitor: string) => call<void>("game_overlay_place_open", { profile, stage, monitor }),
+  gameOverlayPlaceClose: () => call<void>("game_overlay_place_close"),
+  gameOverlayBackground: () => call<OverlayBackground>("game_overlay_background"),
+  gameOverlayBackgroundChoose: (title: string) => call<OverlayBackground | null>("game_overlay_background_choose", { title }),
+  gameOverlayBackgroundClear: () => call<OverlayBackground>("game_overlay_background_clear"),
+  gameOverlayState: () => call<GameOverlayState>("game_overlay_state"),
+  gameOverlayData: () => call<GameOverlayData | null>("game_overlay_data"),
+  gameOverlayFit: (width: number, height: number) => call<void>("game_overlay_fit", { width, height }),
+  gameOverlayTimers: () => call<Record<string, number>>("game_overlay_timers"),
+  /** `base` is the spell's cooldown and `haste` the player's summoner spell haste; Rust takes off the head start. */
+  gameOverlaySpellClick: (key: string, base: number, haste: number) => call<Record<string, number>>("game_overlay_spell_click", { key, base, haste }),
+  /** Marks (or unmarks) that a player has a rune that shortens summoner spell cooldowns, for this game. */
+  gameOverlayHasteMark: (key: string) => call<Record<string, number>>("game_overlay_haste_mark", { key }),
+  gameOverlaySpellZones: (zones: number[][]) => call<void>("game_overlay_spell_zones", { zones }),
+  gameOverlayDrag: (phase: "start" | "move" | "end", dx: number, dy: number) => call<void>("game_overlay_drag", { phase, dx, dy }),
+  championSummary: () => call<{ id: number; name: string; alias: string }[]>("champion_summary"),
+  gameOverlayUnlock: (unlocked: boolean, profile?: OverlayProfileName, stage?: OverlayStageName) => call<void>("game_overlay_unlock", { unlocked, profile, stage }),
+  gameOverlayReset: (profile: OverlayProfileName, stage?: OverlayStageName) => call<GameOverlayPrefs>("game_overlay_reset", { profile, stage }),
+  gameOverlayProfile: (profile: OverlayProfileName, action: "copy" | "reset") => call<GameOverlayPrefs>("game_overlay_profile", { profile, action }),
   overlayUnlock: (unlocked: boolean) => call<void>("overlay_unlock", { unlocked }),
   overlayReset: () => call<void>("overlay_reset"),
   musicLibrary: () => call<MusicLibrary>("music_library"),
@@ -1058,6 +1088,14 @@ export const api = {
   recordingSoundTracks: (path: string) => call<{ label: string; path: string }[]>("recording_sound_tracks", { path }),
   /** Puts the chosen parts of the build into the League client. */
   applyBuild: (request: ApplyRequest) => call<ApplyResult>("apply_build", { request }),
+  /** The recent pro games on a champion (OP.GG's esports site), `position` empty for every lane. */
+  proBuilds: (championId: number, region: string, position: string) => call<ProList>("pro_builds", { championId, region, position }),
+  /** One pro game's rune page, item order and skill order. */
+  proDetail: (game: ProGame) => call<ProDetail>("pro_detail", { game }),
+  applyProBuild: (request: ProApplyRequest) => call<ApplyResult>("apply_pro_build", { request }),
+  /** The build picked by hand last time for `champion:lane:mode`, or null. */
+  lastPickGet: (key: string) => call<LastPick | null>("last_pick_get", { key }),
+  lastPickSet: (key: string, pick: Omit<LastPick, "at">) => call<LastPick | null>("last_pick_set", { key, pick: { ...pick, at: 0 } }),
   sessionStatus: () => call<SessionStatus>("session_status"),
   gameSettings: () => call<GameSettingsView>("game_settings"),
   /** Writes the values, then locks the file again when `lock` is set. */
@@ -1071,7 +1109,7 @@ export const api = {
 
 // ---------------------------------------------------------------- champ select builds
 
-export type BuildMode = "ranked" | "aram";
+export type BuildMode = "ranked" | "aram" | "mayhem";
 
 export interface ChampSelect {
   active: boolean;
@@ -1084,6 +1122,24 @@ export interface ChampSelect {
   queueId: number;
   /** Enemy champions shown so far. */
   enemies: number[];
+  /** The enemy picked for the player's lane, 0 when not known yet. */
+  opponent: number;
+  /** ARAM: Mayhem (its own item and augment pages, no runes). */
+  mayhem: boolean;
+  /** ARAM: the champions on the bench. */
+  bench: number[];
+  /** ARAM: Mayhem: the champions offered to pick from. */
+  choices: number[];
+  /** ARAM: rerolls left. */
+  rerolls: number;
+  /** Your team's slots: the pick and the assigned lane (nothing else about a teammate is read here). */
+  allies: PickSlot[];
+}
+
+export interface PickSlot {
+  championId: number;
+  position: string;
+  isMe: boolean;
 }
 
 /** The enemy team: how many deal magic or physical damage, tank, or heal. */
@@ -1098,25 +1154,48 @@ export interface Suggestion {
   championId: number;
   tier: number;
   rank: number;
+  games: number;
   winRate: number;
   pickRate: number;
 }
 
-/** One build to follow: start, six items in order, swaps. */
+/** Which start, core and boots the player picked (indexes into OP.GG's lists). */
+export interface BuildSelection {
+  starter: number;
+  core: number;
+  boots: number;
+}
+
+/** One build to follow: start, core in order, six items, situational items, boots. */
 export interface FinalBuild {
   starter: number[];
+  core: number[];
   order: number[];
-  swaps: number[];
+  situational: number[];
+  boots: number[];
   adapted: { item: number; reason: "magicResist" | "armor" | "antiHeal" }[];
 }
 
 export interface BuildPrefs {
   experimental: boolean;
   openOnChampSelect: boolean;
-  autoApply: boolean;
   autoRunes: boolean;
   autoSpells: boolean;
   autoItems: boolean;
+}
+
+/** A build the player picked by hand (kept per champion, lane and mode). */
+export interface LastPick {
+  /** Milliseconds since 1970, set by the app. */
+  at: number;
+  source: "builds" | "pro";
+  rune: { primaryStyle: number; subStyle: number; perks: number[] } | null;
+  spells: number[];
+  starter: number[];
+  core: number[];
+  boots: number[];
+  /** The pro game (only for `pro`). */
+  game: ProGame | null;
 }
 
 export interface QueueRank {
@@ -1142,6 +1221,21 @@ export interface LivePlayer {
   championGames: number;
   championWins: number;
   unknown: boolean;
+  /** Mastery on the champion played now (the League client's own list). */
+  masteryLevel: number;
+  masteryPoints: number;
+  /** The champion's damage type from the client's game data (`physical`, `magic`, `mixed`, or empty). */
+  damageType: string;
+  /** 1 (little) to 3 (a lot) of the team's damage. */
+  damageWeight: number;
+  spell1Id: number;
+  spell2Id: number;
+  /** Players of a team with the same number queued together (the session's party number), 0 when unknown. */
+  party: number;
+  /** The champions with the most mastery points, most first (at most three). */
+  topChampions: number[];
+  /** Where Riot's live list has the player within the team (0 first), null until that list could be read. */
+  slot: number | null;
 }
 
 /** One player's live numbers from Riot's Live Client Data API. */
@@ -1161,6 +1255,31 @@ export interface LiveStatsPlayer {
   items: number[];
   dead: boolean;
   respawn: number;
+  /** Computer-controlled champion (custom game, Practice Tool). */
+  bot: boolean;
+  /** Rune trees (primary, secondary) from Riot's live list: known for everyone. */
+  runeStyles: number[];
+  /** Every rune: known only for the player at the keyboard, empty for the rest. */
+  perks: number[];
+}
+
+/** One player of the game once: side and live numbers from Riot's live list, rank and mastery from the client. */
+export interface RosterPlayer {
+  team: number;
+  isMe: boolean;
+  bot: boolean;
+  gameName: string;
+  tagLine: string;
+  championId: number;
+  champion: string;
+  rank: LivePlayer | null;
+  stats: LiveStatsPlayer | null;
+}
+
+export interface Roster {
+  myTeam: number;
+  players: RosterPlayer[];
+  stale: boolean;
 }
 
 export interface LiveStats {
@@ -1172,6 +1291,124 @@ export interface LiveStats {
   heralds: [number, number];
   towers: [number, number];
   inhibitors: [number, number];
+  roster: Roster;
+}
+
+export type OverlayProfileName = "default" | "ranked" | "normal" | "aram" | "other";
+export type OverlayStageName = "loading" | "ingame";
+export type OverlayStyle = "table" | "rows" | "cards" | "text";
+export type OverlayPanel = "all" | "allies" | "enemies";
+
+/** One stage of a profile: the loading screen, or the game. */
+export interface OverlayStage {
+  enabled: boolean;
+  style: OverlayStyle;
+  opacity: number;
+  scale: number;
+  teamColour: boolean;
+  /** One panel, a panel per team, or (loading screen only) a block on each player's loading card. */
+  layout: "combined" | "split" | "cards";
+  teams: "both" | "allies" | "enemies";
+  /** Shown player columns, in order. */
+  columns: string[];
+  sections: string[];
+  /** Saved places: fractions (0..1) of the game's area. */
+  positions: OverlayPositions;
+  /** Where the loading screen's champion cards are (an estimate the user can adjust). */
+  card: OverlayCard;
+  /** In game only: a click on a player's summoner spell icon counts its cooldown, another click stops it. */
+  spellTimers: boolean;
+  /** Seconds taken off a spell timer when it starts, 0 to 10. */
+  spellHeadStart: number;
+}
+
+export interface OverlayCard {
+  /** Offset of the cards, percent of the 16:9 picture's width / height. */
+  dx: number;
+  dy: number;
+  /** A card's width, the space between cards, the space between the rows (percent of the picture). */
+  width: number;
+  gap: number;
+  rowGap: number;
+  /** The blue team (the game's team 1) is the top row, whichever side you are on. */
+  blueTop: boolean;
+  /** Where a team's blocks sit on its row of cards (per card layout). */
+  anchorAllies: CardAnchor;
+  anchorEnemies: CardAnchor;
+  /** The players' order on the loading screen: Riot's live list (`auto`), as the client lists them, by role, or reversed. */
+  order: "auto" | "lobby" | "role" | "reverse";
+}
+
+export type CardAnchor = "above" | "top" | "bottom" | "below";
+
+/** The names a place is saved under: a window's name, or `cards-...` for the per card layout. */
+export type OverlayPlace = OverlayPanel | "cards-allies" | "cards-enemies";
+export type OverlayPositions = Partial<Record<OverlayPlace, { x: number; y: number }>>;
+
+export interface OverlayMonitor {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  /** Physical pixels. */
+  width: number;
+  height: number;
+  /** Physical pixels per CSS pixel. */
+  scale: number;
+  primary: boolean;
+}
+
+export interface OverlayPlaceInfo {
+  profile: OverlayProfileName;
+  stage: OverlayStageName;
+  config: OverlayStage;
+  monitor: OverlayMonitor;
+}
+
+export interface OverlayBackground {
+  exists: boolean;
+  version: number;
+}
+
+export interface OverlayProfile {
+  loading: OverlayStage;
+  ingame: OverlayStage;
+}
+
+/** The game overlay's settings (Settings > Experimental): a default profile and optional ones per match type. */
+export interface GameOverlayPrefs {
+  enabled: boolean;
+  keyShow: string;
+  keyInteract: string;
+  hold: boolean;
+  /** Looks up the other players' season records online (OP.GG's page head) for the losses the client lacks. */
+  lookUp: boolean;
+  default: OverlayProfile;
+  ranked: OverlayProfile | null;
+  normal: OverlayProfile | null;
+  aram: OverlayProfile | null;
+  other: OverlayProfile | null;
+}
+
+export interface GameOverlayState {
+  enabled: boolean;
+  /** Loading screen (true) or game (false). */
+  loading: boolean;
+  profile: OverlayProfileName;
+  /** The settings in use right now. */
+  config: OverlayStage;
+  panels: OverlayPanel[];
+  unlocked: boolean;
+  inGame: boolean;
+  shown: boolean;
+  /** The game's area in physical pixels (width, height). */
+  area: [number, number];
+}
+
+/** What the overlay draws: the game's players and the live numbers (null outside a match). */
+export interface GameOverlayData {
+  game: LiveGame | null;
+  stats: LiveStats | null;
 }
 
 export interface LiveGame {
@@ -1198,8 +1435,17 @@ export interface IdSet extends Rates {
   ids: number[];
 }
 
+export interface BuildMatchup {
+  championId: number;
+  games: number;
+  winRate: number;
+}
+
 export interface ChampionBuild {
   championId: number;
+  /** The opposing champion the numbers are for, 0 for none. */
+  target: number;
+  matchup: BuildMatchup | null;
   mode: BuildMode;
   position: string;
   positions: { position: string; roleRate: number; winRate: number; games: number }[];
@@ -1215,10 +1461,31 @@ export interface ChampionBuild {
   coreItems: IdSet[];
   boots: IdSet[];
   situational: IdSet[];
-  skills: (Rates & { order: string[]; priority: string[] }) | null;
-  weakAgainst: { championId: number; games: number; winRate: number }[];
-  strongAgainst: { championId: number; games: number; winRate: number }[];
+  skills: (Rates & { order: string[]; priority: string[] })[];
+  weakAgainst: BuildMatchup[];
+  strongAgainst: BuildMatchup[];
+  /** Opponents with enough games, most played first. */
+  opponents: BuildMatchup[];
   plan: FinalBuild;
+  /** ARAM: Mayhem: augments, best first (empty elsewhere). */
+  augments: Augment[];
+  /** ARAM: Mayhem: where the items and augments come from ("OP.GG"); empty = the ARAM numbers were used. */
+  source: string;
+}
+
+export interface Augment {
+  id: number;
+  name: string;
+  rarity: "silver" | "gold" | "prismatic";
+  /** 0 = OP, then 1 (best) to 5. */
+  tier: number;
+  /** OP.GG's performance score, 0..100. */
+  performance: number;
+  /** 0..1. */
+  pickRate: number;
+  /** `x-aug/<file>` for `gameImage`. */
+  icon: string;
+  description: string;
 }
 
 export interface Asset {
@@ -1228,6 +1495,8 @@ export interface Asset {
   price?: number;
   /** Runes: end-of-game lines ("Total Damage Dealt: @eogvar1@"). */
   stats?: string[];
+  /** Summoner spells only: the cooldown in seconds the client lists. */
+  cooldown?: number;
 }
 
 export interface GameAssets {
@@ -1235,12 +1504,19 @@ export interface GameAssets {
   styles: Record<string, Asset & { slots: number[][] }>;
   items: Record<string, Asset>;
   spells: Record<string, Asset>;
+  /** Items that give summoner spell haste (Ionian Boots of Lucidity ...): item id to the haste its text states. */
+  summonerHaste?: Record<string, number>;
+  /** Runes that give summoner spell haste (Cosmic Insight): rune id to the haste its text states. */
+  runeHaste?: Record<string, number>;
+  /** The rune trees that hold such a rune. */
+  hasteTrees?: number[];
 }
 
 export interface ApplyRequest {
   championId: number;
   mode: BuildMode;
   position: string;
+  target: number;
   runePage: number | null;
   runeName: string;
   spells: number | null;
@@ -1248,9 +1524,11 @@ export interface ApplyRequest {
     title: string;
     starter: string;
     core: string;
+    finalBuild: string;
     situational: string;
-    consumables: string;
+    boots: string;
   } | null;
+  selection: BuildSelection;
   threats: Threats;
 }
 
@@ -1259,6 +1537,80 @@ export interface ApplyResult {
   spells: boolean;
   itemSet: boolean;
   errors: string[];
+}
+
+/** One game of a pro player, from OP.GG's esports site. */
+export interface ProGame {
+  gameId: string;
+  createdAtMs: number;
+  participantId: number;
+  region: string;
+  patch: string;
+  lengthSecs: number;
+  win: boolean;
+  nickname: string;
+  /** Empty for a pro playing on their own. */
+  team: string;
+  streamer: boolean;
+  position: string;
+  championId: number;
+  level: number;
+  spells: number[];
+  keystone: number;
+  primaryStyle: number;
+  secondaryStyle: number;
+  items: number[];
+  trinket: number;
+  kills: number;
+  deaths: number;
+  assists: number;
+  cs: number;
+  csPerMin: number;
+  killParticipation: number;
+  opponent: { championId: number; kills: number; deaths: number; assists: number } | null;
+}
+
+export interface ProSummary {
+  games: number;
+  wins: number;
+  winRate: number;
+  kills: number;
+  deaths: number;
+  assists: number;
+  kda: number;
+  keystones: { id: number; count: number }[];
+  items: { id: number; count: number }[];
+  spells: number[];
+  spellsCount: number;
+}
+
+export interface ProList {
+  championId: number;
+  region: string;
+  position: string;
+  games: ProGame[];
+  summary: ProSummary | null;
+  readAtMs: number;
+}
+
+export interface ProDetail {
+  gameId: string;
+  primaryStyle: number;
+  subStyle: number;
+  perks: number[];
+  starter: number[];
+  order: number[];
+  skills: string[];
+  priority: string[];
+}
+
+export interface ProApplyRequest {
+  game: ProGame;
+  runes: boolean;
+  spells: boolean;
+  items: boolean;
+  runeName: string;
+  itemSet: { title: string; starter: string; core: string; finalBuild: string; boots: string };
 }
 
 // ---------------------------------------------------------------- recorder
@@ -1719,5 +2071,9 @@ export const events = {
   onMusicNow: (handler: (now: MusicNow | null) => void): Promise<UnlistenFn> => listen<MusicNow | null>("music-now", (event) => handler(event.payload)),
   onMusicSave: (handler: (status: MusicSaveStatus) => void): Promise<UnlistenFn> => listen<MusicSaveStatus>("music-save", (event) => handler(event.payload)),
   onOverlayState: (handler: (state: OverlayState) => void): Promise<UnlistenFn> => listen<OverlayState>("overlay-state", (event) => handler(event.payload)),
+  onGameOverlayState: (handler: (state: GameOverlayState) => void): Promise<UnlistenFn> => listen<GameOverlayState>("game-overlay-state", (event) => handler(event.payload)),
+  onGameOverlayData: (handler: (data: GameOverlayData) => void): Promise<UnlistenFn> => listen<GameOverlayData>("game-overlay-data", (event) => handler(event.payload)),
+  onGameOverlayTimers: (handler: (timers: Record<string, number>) => void): Promise<UnlistenFn> => listen<Record<string, number>>("game-overlay-timers", (event) => handler(event.payload)),
+  onGameOverlayPrefs: (handler: (prefs: GameOverlayPrefs) => void): Promise<UnlistenFn> => listen<GameOverlayPrefs>("game-overlay-prefs", (event) => handler(event.payload)),
   onWindowVisible: (handler: (visible: boolean) => void): Promise<UnlistenFn> => listen<boolean>("window-visible", (event) => handler(event.payload)),
 };

@@ -29,7 +29,8 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 const ID: i32 = 0x4C43;
 
 /// "Ctrl+Shift+F8" → (modifiers, virtual key). Keys: F1-F24, A-Z, 0-9,
-/// Numpad0-9, Insert, Delete, Home, End, PageUp, PageDown, Pause, ScrollLock.
+/// Numpad0-9, NumpadAdd/Subtract/Multiply/Divide/Decimal, Insert, Delete, Home, End, PageUp, PageDown, Pause,
+/// ScrollLock, CapsLock, NumLock, Tab, PrintScreen. A toggle key (Caps Lock) still toggles in Windows: only watched.
 pub fn parse(text: &str) -> Option<(u32, u32)> {
     let mut modifiers = 0;
     let mut key = None;
@@ -65,6 +66,15 @@ fn virtual_key(name: &str) -> Option<u32> {
         "PAGEDOWN" => 0x22,
         "PAUSE" => 0x13,
         "SCROLLLOCK" => 0x91,
+        "CAPSLOCK" => 0x14,
+        "NUMLOCK" => 0x90,
+        "TAB" => 0x09,
+        "PRINTSCREEN" => 0x2C,
+        "NUMPADMULTIPLY" => 0x6A,
+        "NUMPADADD" => 0x6B,
+        "NUMPADSUBTRACT" => 0x6D,
+        "NUMPADDECIMAL" => 0x6E,
+        "NUMPADDIVIDE" => 0x6F,
         _ => return None,
     })
 }
@@ -132,6 +142,12 @@ fn raw_key(message: &MSG) -> Option<(u32, bool)> {
 /// Is the key down right now, as Windows itself sees it.
 fn is_down(key: u32) -> bool {
     unsafe { GetAsyncKeyState(key as i32) < 0 }
+}
+
+/// Is the main key of a shortcut ("Shift+F11" → F11) held right now? For "hold to show": the watcher says when
+/// a key goes down, this says when it comes up. It only asks Windows about that key.
+pub fn is_held(text: &str) -> bool {
+    parse(text).is_some_and(|(_, key)| is_down(key))
 }
 
 /// Which modifiers are held: from the keys seen going down, and from Windows

@@ -6,7 +6,7 @@ import { api, championIcon, gameImage, type GameAssets, type MatchRecord } from 
 import { queueKey } from "./stats";
 import { esc } from "./dom";
 import { localeTag, t, type MessageKey } from "./i18n";
-import championMeta from "./data/champion-meta.json";
+import { championName } from "./champions";
 import { pointsAttribute, wireChartHover, type HoverPoint } from "./charthover";
 import { chartFx, gradientId, notable, smoothArea, smoothPath, type Pt } from "./chartkit";
 
@@ -20,8 +20,7 @@ export interface GameDetails {
   timeline: { v?: number; frames: { t: number; gold: number[]; level?: number[]; cs?: number[] }[]; events: Json[] } | null;
 }
 
-const META = championMeta as Record<string, { n: string }>;
-export const championName = (id: number) => META[String(id)]?.n ?? `#${id}`;
+export { championName };
 
 let assets: GameAssets | null = null;
 let assetsLoading: Promise<void> | null = null;

@@ -15,6 +15,8 @@ export default defineConfig({
         main: "ui/index.html",
         tray: "ui/tray.html",
         overlay: "ui/overlay.html",
+        gameoverlay: "ui/game-overlay.html",
+        gameoverlayplace: "ui/game-overlay-place.html",
       },
     },
   },

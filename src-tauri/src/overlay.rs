@@ -196,7 +196,7 @@ fn create(app: &AppHandle, overlay: &music::Overlay) {
 /// the styles and of "visible" (false, it never showed this window), so its
 /// `set_ignore_cursor_events` after the start hid the box.
 #[cfg(windows)]
-fn quiet(window: &WebviewWindow, through: bool) {
+pub(crate) fn quiet(window: &WebviewWindow, through: bool) {
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         GetWindowLongPtrW, SetWindowLongPtrW, SetWindowPos, ShowWindow, GWL_EXSTYLE, GWL_STYLE, HWND_TOPMOST, SWP_FRAMECHANGED, SWP_NOACTIVATE,
         SWP_NOMOVE, SWP_NOSIZE, SW_SHOWNOACTIVATE, WS_CAPTION, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT, WS_MAXIMIZEBOX, WS_MINIMIZEBOX,
@@ -230,13 +230,13 @@ fn quiet(window: &WebviewWindow, through: bool) {
 }
 
 #[cfg(not(windows))]
-fn quiet(window: &WebviewWindow, through: bool) {
+pub(crate) fn quiet(window: &WebviewWindow, through: bool) {
     let _ = window.set_ignore_cursor_events(through);
     let _ = window.show();
 }
 
 #[cfg(windows)]
-fn hide(window: &WebviewWindow) {
+pub(crate) fn hide(window: &WebviewWindow) {
     use windows_sys::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_HIDE};
     if let Ok(handle) = window.hwnd() {
         unsafe { ShowWindow(handle.0 as windows_sys::Win32::Foundation::HWND, SW_HIDE) };
@@ -244,7 +244,7 @@ fn hide(window: &WebviewWindow) {
 }
 
 #[cfg(not(windows))]
-fn hide(window: &WebviewWindow) {
+pub(crate) fn hide(window: &WebviewWindow) {
     let _ = window.hide();
 }
 
@@ -262,7 +262,7 @@ fn keep(window: &WebviewWindow) {
 }
 
 /// A saved corner is used only while a screen still holds it.
-fn on_a_screen(app: &AppHandle, x: i32, y: i32) -> bool {
+pub(crate) fn on_a_screen(app: &AppHandle, x: i32, y: i32) -> bool {
     app.available_monitors().is_ok_and(|monitors| {
         monitors.iter().any(|monitor| {
             let (position, size) = (monitor.position(), monitor.size());

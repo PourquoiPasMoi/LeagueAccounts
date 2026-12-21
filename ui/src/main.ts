@@ -34,7 +34,7 @@ import { askBackupPassphrase, autoAcceptSection, remotePage, sendRemoteTexts, wa
 import { initMusic, musicMp3, musicOn, musicOverlay, musicSpeed, openMusic, setMusicEnabled, setMusicMp3, setMusicOverlay } from "./music";
 import type { DecayInfo, DiscordWebhook, ModeRule, RecorderPrefs, RecorderStatus } from "./api";
 import { wireDiscordConnect } from "./discordlink";
-import { experimentalOn, initBuilds, openCurrentBuild, resumeChampSelect, setExperimental, trackGames } from "./builds";
+import { buildApplyPrefs, experimentalOn, initBuilds, openCurrentBuild, resumeChampSelect, setBuildApplyPrefs, setExperimental, trackGames } from "./builds";
 import type { SessionStatus, SkinOwner } from "./api";
 import { LANGUAGES, applyStatic, asLang, en, errorText, fromBrowser, lang, localeTag, localizeRank, needsLanguageChoice, setLang, t, tierName, useLang, type Lang, type MessageKey } from "./i18n";
 import { $, closeMenu, contextMenu, esc, fragment, leave, modal, reducedMotion, toast } from "./dom";
@@ -43,6 +43,8 @@ import { observeSelects } from "./dropdown";
 import { watchTierNames } from "./fit";
 import { wireControlMotion } from "./motion";
 import { rollTo } from "./anim";
+import { acceptKey, bookmarkKeyName, capsHint, claimKeys } from "./keyname";
+import { wireGameOverlaySettings } from "./gameoverlaysettings";
 import { BACKGROUNDS, OPACITY_MAX, OPACITY_MIN, opacityOf, readBackground, type BackgroundId } from "./bg/prefs";
 import { DESIGNS, TONES, design, setDesign, setTone, tone, type Design, type Tone } from "./design";
 import { wireTooltips } from "./tooltips";
@@ -1194,6 +1196,7 @@ async function openSettings(): Promise<void> {
               <button type="button" class="btn btn-ghost" data-rec-key-clear ${recorder.bookmarkKey ? "" : "hidden"}>${esc(t("settings.recBookmarkClear"))}</button>
               <input type="hidden" name="recBookmarkKey" value="${esc(recorder.bookmarkKey)}"/>
             </div>
+            <p class="settings-note" data-key-caps ${/(^|\+)capslock$/i.test(recorder.bookmarkKey) ? "" : "hidden"}>${esc(t("settings.keyCaps"))}</p>
             <div class="rec-custom rec-bookmark-times">
               <label class="field inline"><span>${esc(t("settings.recBookmarkBefore"))}</span><span class="interval-input"><input name="recBookmarkBefore" type="number" min="1" max="600" step="5" value="${recorder.bookmarkBefore}"/><span>s</span></span></label>
               <label class="field inline"><span>${esc(t("settings.recBookmarkAfter"))}</span><span class="interval-input"><input name="recBookmarkAfter" type="number" min="0" max="300" step="5" value="${recorder.bookmarkAfter}"/><span>s</span></span></label>
@@ -1366,6 +1369,7 @@ async function openSettings(): Promise<void> {
               <button type="button" class="btn btn-ghost rec-key" data-ov-key="keyVolumeDown">${esc(musicOverlay().keyVolumeDown || t("settings.recBookmarkOff"))}</button>
               <button type="button" class="btn btn-ghost" data-ov-key-clear="keyVolumeDown" ${musicOverlay().keyVolumeDown ? "" : "hidden"}>${esc(t("settings.recBookmarkClear"))}</button>
             </div>
+            <p class="settings-note" data-key-caps hidden>${esc(t("settings.keyCaps"))}</p>
           </div>
           <div class="music-cache-row" data-settings-ignore>
             <span data-music-cache>${esc(t("settings.musicCovers", { size: "…" }))}</span>
@@ -1376,6 +1380,14 @@ async function openSettings(): Promise<void> {
           <h3 class="settings-page-title">${esc(t("settings.experimental"))}</h3>
         ${toggle("companion", experimentalOn(), t("settings.companion"), t("settings.companionHint"))}
         <p class="settings-note">${esc(t("settings.experimentalNote"))}</p>
+          <div class="settings-group">
+            <h4 class="settings-group-title">${esc(t("settings.buildApplyTitle"))}</h4>
+            ${toggle("buildOpen", buildApplyPrefs().openOnChampSelect, t("settings.buildOpen"))}
+            ${toggle("buildAutoRunes", buildApplyPrefs().autoRunes, t("settings.buildAutoRunes"), t("settings.buildAutoRunesHint"))}
+            ${toggle("buildAutoSpells", buildApplyPrefs().autoSpells, t("settings.buildAutoSpells"), t("settings.buildAutoSpellsHint"))}
+            ${toggle("buildAutoItems", buildApplyPrefs().autoItems, t("settings.buildAutoItems"), t("settings.buildAutoItemsHint"))}
+          </div>
+          <div class="settings-group ov-settings gov-settings" data-settings-ignore></div>
         </section>
         </div>
       </div>`,
@@ -1558,6 +1570,7 @@ async function openSettings(): Promise<void> {
         });
         showTheme();
       }
+      void wireGameOverlaySettings(root, () => root.querySelector<HTMLInputElement>('[name="companion"]')?.checked ?? experimentalOn());
       // Music overlay: saved at once; a key is set by clicking its keycap, then pressing the key.
       const overlayBox = root.querySelector<HTMLElement>(".ov-settings");
       let overlayKey = "";
@@ -1572,12 +1585,18 @@ async function openSettings(): Promise<void> {
           button.classList.toggle("is-capturing", capturing);
         });
         overlayBox.querySelectorAll<HTMLButtonElement>("[data-ov-key-clear]").forEach((button) => (button.hidden = !saved[button.dataset.ovKeyClear as OverlayKey]));
+        capsHint(overlayBox, Object.values(musicKeys()));
         overlayBox.querySelectorAll<HTMLButtonElement>("[data-ov-move], [data-ov-reset]").forEach((button) => (button.disabled = !saved.enabled || !musicOn()));
         const output = overlayBox.querySelector("output");
         const range = overlayBox.querySelector<HTMLInputElement>('[name="overlayOpacity"]');
         if (output && range) rollTo(output, `${range.value} %`);
         if (range) range.style.setProperty("--p", String((Number(range.value) - Number(range.min)) / (Number(range.max) - Number(range.min))));
       };
+      const musicKeys = (): Record<string, string> => {
+        const { keyInteract, keyShow, keyToggle, keyNext, keyPrevious, keyVolumeUp, keyVolumeDown } = musicOverlay();
+        return { keyInteract, keyShow, keyToggle, keyNext, keyPrevious, keyVolumeUp, keyVolumeDown };
+      };
+      claimKeys("music", musicKeys);
       const saveOverlay = async (change: Partial<ReturnType<typeof musicOverlay>>) => {
         try {
           await setMusicOverlay({ ...musicOverlay(), ...change });
@@ -1599,6 +1618,7 @@ async function openSettings(): Promise<void> {
         if (!name) return;
         const field = overlayKey as OverlayKey;
         overlayKey = "";
+        if (!acceptKey("music", field, name)) return showOverlay();
         void saveOverlay({ [field]: name });
       };
       if (overlayBox) {
@@ -1632,8 +1652,10 @@ async function openSettings(): Promise<void> {
       const keyInput = root.querySelector<HTMLInputElement>('[name="recBookmarkKey"]');
       const keyClear = root.querySelector<HTMLButtonElement>("[data-rec-key-clear]");
       let capturingKey = false;
+      claimKeys("bookmark", () => ({ key: keyInput?.value ?? "" }));
       const showKey = () => {
         if (!keyButton || !keyInput) return;
+        capsHint(keyButton.closest(".settings-group"), [keyInput.value]);
         keyButton.textContent = capturingKey ? t("gs.pressKey") : keyInput.value || t("settings.recBookmarkOff");
         keyButton.classList.toggle("is-capturing", capturingKey);
         if (keyClear) keyClear.hidden = !keyInput.value;
@@ -1654,7 +1676,12 @@ async function openSettings(): Promise<void> {
           return showKey();
         }
         const name = bookmarkKeyName(event);
-        if (name) setKey(name);
+        if (!name) return;
+        if (!acceptKey("bookmark", "key", name)) {
+          capturingKey = false;
+          return showKey();
+        }
+        setKey(name);
       };
       window.addEventListener("keydown", captureKey, true);
       keyButton?.addEventListener("click", () => {
@@ -1789,6 +1816,11 @@ async function openSettings(): Promise<void> {
       if (!saved.ok) return false;
       const companion = await guard(() => setExperimental(checked("companion")), "toast.settingsFailed");
       if (!companion.ok) return false;
+      const buildApply = await guard(
+        () => setBuildApplyPrefs({ openOnChampSelect: checked("buildOpen"), autoRunes: checked("buildAutoRunes"), autoSpells: checked("buildAutoSpells"), autoItems: checked("buildAutoItems") }),
+        "toast.settingsFailed",
+      );
+      if (!buildApply.ok) return false;
       const music = await guard(() => setMusicEnabled(checked("musicEnabled"), Number($<HTMLSelectElement>('[name="musicSpeed"]', root).value)), "toast.settingsFailed");
       if (!music.ok) return false;
       const recorderPrefs: RecorderPrefs = {
@@ -2634,20 +2666,6 @@ const IN_TAURI = "__TAURI_INTERNALS__" in window;
 /** An update restart waits while the user is doing something. */
 const uiBusy = (): boolean =>
   Boolean(activeLogin || state.refreshing || document.querySelector(".overlay, .drawer-overlay, .profile-overlay, .menu, .is-open"));
-
-/** A key press as the recorder's bookmark key ("Ctrl+F8"), or "" for keys it
- *  cannot use (modifiers alone, Windows keys, Escape). Same names as hotkey.rs. */
-function bookmarkKeyName(event: KeyboardEvent): string {
-  const named: Record<string, string> = { Insert: "Insert", Delete: "Delete", Home: "Home", End: "End", PageUp: "PageUp", PageDown: "PageDown", Pause: "Pause", ScrollLock: "ScrollLock" };
-  let key = "";
-  if (/^F([1-9]|1\d|2[0-4])$/.test(event.key)) key = event.key;
-  else if (/^Numpad\d$/.test(event.code)) key = event.code;
-  else if (/^Key[A-Z]$/.test(event.code)) key = event.code.slice(3);
-  else if (/^Digit\d$/.test(event.code)) key = event.code.slice(5);
-  else if (named[event.key]) key = named[event.key];
-  if (!key) return "";
-  return [event.ctrlKey ? "Ctrl" : "", event.altKey ? "Alt" : "", event.shiftKey ? "Shift" : "", key].filter(Boolean).join("+");
-}
 
 async function start(): Promise<void> {
   loadPrefs();

@@ -101,6 +101,11 @@ function placeThumbs(root: HTMLElement, instant: boolean): void {
   });
 }
 
+/** Slide each segmented control's thumb under its pressed button (controls kept between draws). */
+export function slideThumbs(root: HTMLElement): void {
+  placeThumbs(root, false);
+}
+
 /** Draw or update the Stats tab inside the profile page's body. */
 export function renderStats(body: HTMLElement, games: MatchRecord[], profile: Profile | null, filters: StatsFilters, change: StatsChange): void {
   const view = body.querySelector<HTMLElement>(":scope > .stats-view");

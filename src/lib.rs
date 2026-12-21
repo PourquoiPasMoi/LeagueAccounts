@@ -9,6 +9,7 @@ pub mod account_manager;
 pub mod autotype;
 pub mod backup;
 pub mod builds;
+pub mod champions;
 pub mod client_media;
 pub mod clipboard;
 pub mod credentials;
@@ -16,11 +17,16 @@ pub mod discord;
 pub mod discord_link;
 pub mod exe_name;
 pub mod game_locale;
+pub mod gameoverlay_model;
 pub mod game_settings;
 pub mod image_cache;
+pub mod lastpick;
 pub mod livegame;
+pub mod mayhem;
+pub mod probuilds;
 pub mod profiles;
 pub mod protect;
+pub mod records;
 #[cfg(windows)]
 pub mod recorder;
 #[cfg(windows)]

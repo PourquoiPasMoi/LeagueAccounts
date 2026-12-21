@@ -13,8 +13,9 @@ use std::time::Duration;
 const ORIGIN: &str = "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/";
 /// Pictures the client does not serve over its API, from CommunityDragon's copy
 /// of the game files: `x-ux/` = the game's own interface (in-game scoreboard
-/// and minimap icons), `x-mh/` = the client's match history screen.
-const EXTRA: [(&str, &str); 2] = [
+/// and minimap icons), `x-mh/` = the client's match history screen, `x-aug/` = OP.GG's ARAM: Mayhem augment icons.
+const EXTRA: [(&str, &str); 3] = [
+    ("x-aug/", "https://opgg-static.akamaized.net/meta/images/lol/latest/aram-augment/"),
     ("x-ux/", "https://raw.communitydragon.org/latest/game/assets/ux/"),
     ("x-mh/", "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-match-history/global/default/"),
 ];
@@ -32,10 +33,12 @@ static CLIENT: LazyLock<Option<reqwest::blocking::Client>> = LazyLock::new(|| {
 /// another host, climb directories or fetch something that is not an image.
 pub fn valid_path(path: &str) -> bool {
     let path = path.trim_start_matches('/');
+    // ARAM: Mayhem augment pictures keep their capitals (OP.GG's file names).
+    let capitals = path.starts_with("x-aug/");
     !path.is_empty()
         && path.len() <= 300
         && !path.contains("..")
-        && path.bytes().all(|byte| matches!(byte, b'a'..=b'z' | b'0'..=b'9' | b'/' | b'_' | b'-' | b'.'))
+        && path.bytes().all(|byte| matches!(byte, b'a'..=b'z' | b'0'..=b'9' | b'/' | b'_' | b'-' | b'.') || (capitals && byte.is_ascii_uppercase()))
         && content_type(path).is_some()
 }
 

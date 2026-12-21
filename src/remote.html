@@ -106,7 +106,7 @@ footer button { padding:15px 22px; font-size:17px; }
 <script>
 "use strict";
 // Texts in English; the PC sends them in the app's language (/texts).
-const T = { waiting:"Waiting for a match", waitingText:"This page shows the match as soon as League finds one. Keep it open.", found:"Match found", accept:"Accept", decline:"Decline", accepted:"Accepted. Waiting for the others.", declined:"Declined", ban:"Ban a champion", pick:"Pick your champion", soon:"Your turn is coming", wait:"Waiting for the others", done:"You are locked in", planning:"Show what you want to play", champions:"Champions", runes:"Runes and spells", search:"Search", lockBan:"Ban", lockPick:"Lock in", pages:"Rune pages", spells:"Summoner spells", auto:"Replace with the most played runes and spells", autoOn:"Auto accept is on. League Companion is accepting for you.", acceptedAuto:"Accepted automatically. Waiting for the others.", acceptNow:"Accept now", primary:"Primary", secondary:"Secondary", shards:"Shards", keep:"Your selected page stays as it is unless you change it here.", inLobby:"In the lobby", inQueue:"In queue", flowText:"This page shows the match as soon as it is found. Keep it open.", cards:"Choose your champion", yours:"Your champion", bench:"Bench: tap a champion to take it", benchEmpty:"The bench is empty", reroll:"Reroll", rerollsLeft:"left", back:"Connection lost. Reconnecting…", autoDone:"Runes and spells set", failed:"League refused that", pin:"Type the PIN shown in League Companion", pinWrong:"Wrong PIN", pinLocked:"Too many tries. Wait a minute.", pair:"Pair this phone", none:"No champion chosen", noPages:"No rune page to choose from" };
+const T = { waiting:"Waiting for a match", waitingText:"This page shows the match as soon as League finds one. Keep it open.", found:"Match found", accept:"Accept", decline:"Decline", accepted:"Accepted. Waiting for the others.", declined:"Declined", ban:"Ban a champion", pick:"Pick your champion", soon:"Your turn is coming", wait:"Waiting for the others", done:"You are locked in", planning:"Show what you want to play", champions:"Champions", runes:"Runes and spells", search:"Search", lockBan:"Ban", lockPick:"Lock in", pages:"Rune pages", spells:"Summoner spells", auto:"Replace with the most played runes and spells", autoOn:"Auto accept is on. League Companion is accepting for you.", acceptedAuto:"Accepted automatically. Waiting for the others.", acceptNow:"Accept now", primary:"Primary", secondary:"Secondary", shards:"Shards", keep:"Your selected page stays as it is unless you change it here.", inLobby:"In the lobby", inQueue:"In queue", flowText:"This page shows the match as soon as it is found. Keep it open.", cards:"Choose your champion", yours:"Your champion", bench:"Bench: tap a champion to take it", benchEmpty:"The bench is empty", reroll:"Reroll", rerollsLeft:"left", back:"Connection lost. Reconnecting…", autoDone:"Runes and spells set", failed:"League refused that", pin:"Type the PIN shown in League Companion", pinWrong:"Wrong PIN", pinLocked:"Too many tries. Wait a minute.", pair:"Pair this phone", none:"No champion chosen", noPages:"No rune page to choose from", noRunes:"ARAM: Mayhem has no runes." };
 // The build of the app this page came from (filled in by the PC).
 const BUILD = "__BUILD__";
 const $ = (id) => document.getElementById(id);
@@ -249,7 +249,7 @@ function drawSelect() {
   const team = (list, cls) => `<div class="side ${cls}">${list.map((p) => { const id = p.champ || p.intent; return id > 0 ? `<img class="${p.me ? "me" : ""} ${p.champ ? "" : "soft"}" src="/c/${id}.png" alt="">` : `<i class="${p.me ? "me" : ""}"></i>`; }).join("")}</div>`;
   let body = `<div class="teams">${team(state.team, "us")}${team(state.enemy, "them")}</div>`;
   if ((state.bans || []).length) body += `<div class="bans">${state.bans.map((id) => `<img src="/c/${id}.png" alt="">`).join("")}</div>`;
-  body += `<div class="tabs"><button data-tab="champions" aria-pressed="${tab === "champions"}">${esc(T.champions)}</button><button data-tab="runes" aria-pressed="${tab === "runes"}">${esc(T.runes)}</button></div>`;
+  body += `<div class="tabs"><button data-tab="champions" aria-pressed="${tab === "champions"}">${esc(T.champions)}</button><button data-tab="runes" aria-pressed="${tab === "runes"}">${esc(state.noRunes ? T.spells : T.runes)}</button></div>`;
   if (tab === "champions") {
     if (action) {
       const words = query.toLowerCase();
@@ -261,7 +261,9 @@ function drawSelect() {
       body += `<p class="note">${esc(state.bench.length ? T.bench : T.benchEmpty)}</p><div class="grid cards">${state.bench.map((id) => `<button class="champ" data-swap="${id}">${img(id)}<span>${esc(names.get(id) || "")}</span></button>`).join("")}</div>`;
     } else body += `<p class="note">${esc(T.done)}</p>`;
   } else {
-    body += `<div class="list">${runesHtml()}${spellsHtml()}<button class="ghost" data-auto>${esc(T.auto)}</button></div>`;
+    body += state.noRunes
+      ? `<div class="list"><p class="note">${esc(T.noRunes)}</p>${spellsHtml()}</div>`
+      : `<div class="list">${runesHtml()}${spellsHtml()}<button class="ghost" data-auto>${esc(T.auto)}</button></div>`;
   }
   // Keep the search field and the scroll position while the state refreshes.
   const scroll = main.scrollTop, hadFocus = document.activeElement && document.activeElement.id === "search", caret = hadFocus ? document.activeElement.selectionStart : 0;

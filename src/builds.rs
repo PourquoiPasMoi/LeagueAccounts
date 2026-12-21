@@ -23,8 +23,13 @@ const GAME_DATA: &str = "https://raw.communitydragon.org/latest/plugins/rcp-be-l
 /// Names of rune pages and item sets this app creates. Only pages with this
 /// prefix are ever edited without asking.
 pub const PREFIX: &str = "LC:";
+/// The prefix earlier builds used; such pages and item sets are still ours and are replaced.
+const OLD_PREFIX: &str = "Companion:";
 /// A build is fetched again after this long (OP.GG updates a few times a day).
 const BUILD_TTL: Duration = Duration::from_secs(30 * 60);
+/// A build or the tier list on disk is used without asking OP.GG for this long.
+const DISK_TTL: Duration = Duration::from_secs(2 * 3600);
+const TIER_LIST_TTL: Duration = Duration::from_secs(6 * 3600);
 /// Cached game data (rune, item and spell names) is refreshed after this long.
 const GAME_DATA_TTL: Duration = Duration::from_secs(3 * 24 * 3600);
 
@@ -36,22 +41,38 @@ static CLIENT: LazyLock<Option<reqwest::blocking::Client>> = LazyLock::new(|| {
         .ok()
 });
 
-/// Ranked (Summoner's Rift, any queue) or ARAM statistics.
+/// Ranked (Summoner's Rift, any queue), ARAM or ARAM: Mayhem statistics. Mayhem has no runes: its items and
+/// augments come from OP.GG's Mayhem pages (`mayhem.rs`), spells and skill order from the ARAM numbers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Mode {
     Ranked,
     Aram,
+    Mayhem,
 }
 
 impl Mode {
     pub fn parse(value: &str) -> Self {
-        if value.eq_ignore_ascii_case("aram") { Self::Aram } else { Self::Ranked }
+        if value.eq_ignore_ascii_case("mayhem") {
+            Self::Mayhem
+        } else if value.eq_ignore_ascii_case("aram") {
+            Self::Aram
+        } else {
+            Self::Ranked
+        }
+    }
+    /// ARAM or ARAM: Mayhem: the Howling Abyss, no lanes, no matchups.
+    pub fn is_aram(self) -> bool {
+        self != Self::Ranked
+    }
+    /// Whether the mode has rune pages (Mayhem has none: augments take their place).
+    pub fn has_runes(self) -> bool {
+        self != Self::Mayhem
     }
     fn path(self) -> &'static str {
         match self {
             Self::Ranked => "ranked",
-            Self::Aram => "aram",
+            Self::Aram | Self::Mayhem => "aram",
         }
     }
 }
@@ -128,6 +149,10 @@ pub struct Matchup {
 #[serde(rename_all = "camelCase")]
 pub struct ChampionBuild {
     pub champion_id: i64,
+    /// The opposing champion the numbers are for, 0 for no matchup.
+    pub target: i64,
+    /// How the champion did against `target` (from OP.GG's matchup list).
+    pub matchup: Option<Matchup>,
     pub mode: Mode,
     /// OP.GG lane (`top`, `jungle`, `mid`, `adc`, `support`), empty for ARAM.
     pub position: String,
@@ -138,6 +163,7 @@ pub struct ChampionBuild {
     pub pick_rate: f64,
     pub ban_rate: f64,
     pub games: u64,
+    /// Empty in ARAM: Mayhem (no runes there).
     pub rune_pages: Vec<RunePage>,
     pub spells: Vec<IdSet>,
     pub starter_items: Vec<IdSet>,
@@ -145,9 +171,17 @@ pub struct ChampionBuild {
     pub boots: Vec<IdSet>,
     /// Single items most often finished, minus the core and boots.
     pub situational: Vec<IdSet>,
-    pub skills: Option<SkillOrder>,
+    /// Max orders by how often they are played, each with its usual level order.
+    pub skills: Vec<SkillOrder>,
     pub weak_against: Vec<Matchup>,
     pub strong_against: Vec<Matchup>,
+    /// Every opponent with enough games, most played first (the matchup picker).
+    pub opponents: Vec<Matchup>,
+    /// ARAM: Mayhem: the champion's augments, best first (OP.GG's Mayhem page).
+    pub augments: Vec<crate::mayhem::Augment>,
+    /// Where the items and augments of a Mayhem build come from; empty when they are the ARAM numbers
+    /// (Mayhem's own page could not be read).
+    pub source: String,
 }
 
 fn rates(entry: &Value) -> Rates {
@@ -174,8 +208,9 @@ fn id_sets(list: &Value, limit: usize) -> Vec<IdSet> {
         .collect()
 }
 
-/// OP.GG's champion statistics as a build.
-pub fn parse_build(champion_id: i64, mode: Mode, position: &str, data: &Value) -> Option<ChampionBuild> {
+/// OP.GG's champion statistics as a build. `target` is the opposing champion
+/// the data was asked for (0 = none).
+pub fn parse_build(champion_id: i64, mode: Mode, position: &str, target: i64, data: &Value) -> Option<ChampionBuild> {
     let summary = &data["summary"];
     let average = &summary["average_stats"];
     let positions: Vec<PositionShare> = summary["positions"]
@@ -200,13 +235,13 @@ pub fn parse_build(champion_id: i64, mode: Mode, position: &str, data: &Value) -
     let stats = lane.unwrap_or(average);
     let tier = &stats["tier_data"];
 
-    let rune_pages: Vec<RunePage> = data["rune_pages"]
+    // Rune pages: the most played variants of each rune-tree combination
+    // (OP.GG groups them), then single pages as fallback.
+    let mut rune_pages: Vec<RunePage> = data["rune_pages"]
         .as_array()
         .into_iter()
         .flatten()
-        // The most played page of each rune-tree combination, with that
-        // combination's own pick rate; then single pages as fallback.
-        .filter_map(|group| Some((group["builds"].as_array()?.first()?, group)))
+        .flat_map(|group| group["builds"].as_array().into_iter().flatten().take(2).map(move |build| (build, group)))
         .chain(data["runes"].as_array().into_iter().flatten().map(|build| (build, build)))
         .filter_map(|(build, group)| {
             let mut perks = ids(&build["primary_rune_ids"]);
@@ -216,42 +251,53 @@ pub fn parse_build(champion_id: i64, mode: Mode, position: &str, data: &Value) -
                 primary_style: build["primary_page_id"].as_i64().unwrap_or(0),
                 sub_style: build["secondary_page_id"].as_i64().unwrap_or(0),
                 perks,
-                rates: Rates { pick_rate: group["pick_rate"].as_f64().unwrap_or(0.0), ..rates(build) },
+                rates: Rates { pick_rate: build["pick_rate"].as_f64().or_else(|| group["pick_rate"].as_f64()).unwrap_or(0.0), ..rates(build) },
             })
         })
+        .filter(|page| page.rates.games > 0)
         .fold(Vec::<RunePage>::new(), |mut pages, page| {
-            if pages.len() < 4 && !pages.iter().any(|known| known.perks == page.perks) {
+            if pages.len() < 8 && !pages.iter().any(|known| known.perks == page.perks) {
                 pages.push(page);
             }
             pages
         });
-    if rune_pages.is_empty() {
+    if mode == Mode::Mayhem {
+        // Mayhem has no runes (the ARAM answer still lists them).
+        rune_pages.clear();
+    } else if rune_pages.is_empty() {
         return None;
     }
 
-    let core_items = id_sets(&data["core_items"], 3);
-    let boots = id_sets(&data["boots"], 2);
+    let core_items = id_sets(&data["core_items"], 8);
+    let boots = id_sets(&data["boots"], 4);
     let taken: Vec<i64> = core_items.iter().take(1).chain(boots.iter().take(1)).flat_map(|set| set.ids.clone()).collect();
-    let situational: Vec<IdSet> = id_sets(&data["last_items"], 20)
+    let situational: Vec<IdSet> = id_sets(&data["last_items"], 24)
         .into_iter()
         .filter(|set| set.ids.iter().all(|id| !taken.contains(id)))
-        .take(8)
+        .take(12)
         .collect();
 
-    let skills = data["skill_masteries"].as_array().and_then(|list| list.first()).map(|mastery| {
-        let build = mastery["builds"].as_array().and_then(|builds| builds.first());
-        let order = build
-            .map(|build| build["order"].as_array().into_iter().flatten().filter_map(|skill| skill.as_str().map(str::to_owned)).collect())
-            .unwrap_or_default();
-        SkillOrder {
-            order,
-            priority: mastery["ids"].as_array().into_iter().flatten().filter_map(|skill| skill.as_str().map(str::to_owned)).collect(),
-            rates: build.map(rates).unwrap_or_else(|| rates(mastery)),
-        }
-    });
+    let skills: Vec<SkillOrder> = data["skill_masteries"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .take(3)
+        .filter_map(|mastery| {
+            let build = mastery["builds"].as_array().and_then(|builds| builds.first());
+            let order: Vec<String> = build
+                .map(|build| build["order"].as_array().into_iter().flatten().filter_map(|skill| skill.as_str().map(str::to_owned)).collect())
+                .unwrap_or_default();
+            (!order.is_empty()).then(|| SkillOrder {
+                order,
+                priority: mastery["ids"].as_array().into_iter().flatten().filter_map(|skill| skill.as_str().map(str::to_owned)).collect(),
+                // The max order's own numbers, not those of its most played level order.
+                rates: rates(mastery),
+            })
+        })
+        .collect();
 
     // Matchups with enough games to mean something.
-    let mut matchups: Vec<Matchup> = data["counters"]
+    let all: Vec<Matchup> = data["counters"]
         .as_array()
         .into_iter()
         .flatten()
@@ -264,14 +310,22 @@ pub fn parse_build(champion_id: i64, mode: Mode, position: &str, data: &Value) -
             })
         })
         .collect();
+    let matchup = all.iter().find(|entry| entry.champion_id == target && target > 0).cloned();
+    let mut matchups = all.clone();
     let most = matchups.iter().map(|matchup| matchup.games).max().unwrap_or(0);
     matchups.retain(|matchup| matchup.games >= (most / 40).max(30));
     matchups.sort_by(|left, right| left.win_rate.total_cmp(&right.win_rate));
     let weak_against = matchups.iter().take(5).cloned().collect();
     let strong_against = matchups.iter().rev().take(5).cloned().collect();
+    let mut opponents = all;
+    opponents.retain(|matchup| matchup.games >= 30);
+    opponents.sort_by_key(|matchup| std::cmp::Reverse(matchup.games));
+    opponents.truncate(40);
 
     Some(ChampionBuild {
         champion_id,
+        target,
+        matchup,
         mode,
         position: position.to_owned(),
         positions,
@@ -282,15 +336,23 @@ pub fn parse_build(champion_id: i64, mode: Mode, position: &str, data: &Value) -
         ban_rate: stats["ban_rate"].as_f64().unwrap_or(0.0),
         games: stats["play"].as_u64().unwrap_or(0),
         rune_pages,
-        spells: id_sets(&data["summoner_spells"], 3),
-        starter_items: id_sets(&data["starter_items"], 2),
+        spells: id_sets(&data["summoner_spells"], 4),
+        starter_items: id_sets(&data["starter_items"], 5),
         core_items,
         boots,
         situational,
         skills,
         weak_against,
         strong_against,
+        opponents,
+        augments: Vec::new(),
+        source: String::new(),
     })
+}
+
+/// The shared HTTP client (OP.GG pages and APIs), for the other modules that read OP.GG.
+pub(crate) fn http() -> Option<&'static reqwest::blocking::Client> {
+    CLIENT.as_ref()
 }
 
 fn get_json(url: &str) -> Result<Value, Reason> {
@@ -301,42 +363,246 @@ fn get_json(url: &str) -> Result<Value, Reason> {
     serde_json::from_str(&text).map_err(|_| Reason::ResponseBody)
 }
 
-type BuildKey = (i64, Mode, String);
-static BUILDS: LazyLock<Mutex<HashMap<BuildKey, (Instant, ChampionBuild)>>> = LazyLock::new(Default::default);
-/// Lanes per champion, most played first, and when they were read.
-type Lanes = (Instant, HashMap<i64, Vec<String>>);
-static MAIN_POSITIONS: LazyLock<Mutex<Option<Lanes>>> = LazyLock::new(Default::default);
+/// An OP.GG answer kept on disk (`cache\builds`): used while younger than
+/// `ttl`, and when OP.GG cannot be reached, whatever its age. One request per
+/// champion, lane and matchup, never a bulk download.
+fn get_json_cached(url: &str, name: &str, ttl: Duration) -> Result<Value, Reason> {
+    let path = app_data_dir().ok().map(|directory| directory.join("cache").join("builds").join(name));
+    let read = || path.as_ref().and_then(|path| serde_json::from_slice::<Value>(&std::fs::read(path).ok()?).ok());
+    let fresh = path
+        .as_ref()
+        .and_then(|path| std::fs::metadata(path).ok()?.modified().ok())
+        .and_then(|modified| SystemTime::now().duration_since(modified).ok())
+        .is_some_and(|age| age < ttl);
+    if fresh {
+        if let Some(value) = read() {
+            return Ok(value);
+        }
+    }
+    match get_json(url) {
+        Ok(value) => {
+            if let Some(path) = &path {
+                if let Some(directory) = path.parent() {
+                    let _ = std::fs::create_dir_all(directory);
+                }
+                let _ = std::fs::write(path, value.to_string());
+            }
+            Ok(value)
+        }
+        Err(reason) => read().ok_or(reason),
+    }
+}
 
-/// Each champion's lanes, most played first, from OP.GG's tier list (cached for an hour).
-fn main_positions(champion_id: i64) -> Vec<String> {
-    if let Ok(cache) = MAIN_POSITIONS.lock() {
-        if let Some((at, map)) = cache.as_ref() {
+type BuildKey = (i64, Mode, String, i64);
+static BUILDS: LazyLock<Mutex<HashMap<BuildKey, (Instant, ChampionBuild)>>> = LazyLock::new(Default::default);
+/// OP.GG's tier list (every champion's lanes and numbers, ~190 KB) and when it was read.
+static TIER_LIST: LazyLock<Mutex<Option<(Instant, Value)>>> = LazyLock::new(Default::default);
+
+fn tier_list() -> Result<Value, Reason> {
+    if let Ok(cache) = TIER_LIST.lock() {
+        if let Some((at, list)) = cache.as_ref() {
             if at.elapsed() < Duration::from_secs(3600) {
-                return map.get(&champion_id).cloned().unwrap_or_default();
+                return Ok(list.clone());
             }
         }
     }
-    let Ok(list) = get_json(&format!("{OPGG_API}/ranked")) else { return Vec::new() };
-    let map: HashMap<i64, Vec<String>> = list["data"]
+    let list = get_json_cached(&format!("{OPGG_API}/ranked"), "tier-list.json", TIER_LIST_TTL)?;
+    if let Ok(mut cache) = TIER_LIST.lock() {
+        *cache = Some((Instant::now(), list.clone()));
+    }
+    Ok(list)
+}
+
+/// OP.GG's ARAM list (every champion's tier and numbers, ~85 KB). ARAM: Mayhem has no list of its own.
+static ARAM_LIST: LazyLock<Mutex<Option<(Instant, Value)>>> = LazyLock::new(Default::default);
+
+fn aram_list() -> Result<Value, Reason> {
+    if let Ok(cache) = ARAM_LIST.lock() {
+        if let Some((at, list)) = cache.as_ref() {
+            if at.elapsed() < Duration::from_secs(3600) {
+                return Ok(list.clone());
+            }
+        }
+    }
+    let list = get_json_cached(&format!("{OPGG_API}/aram"), "aram-list.json", TIER_LIST_TTL)?;
+    if let Ok(mut cache) = ARAM_LIST.lock() {
+        *cache = Some((Instant::now(), list.clone()));
+    }
+    Ok(list)
+}
+
+/// ARAM champions ranked by OP.GG's ARAM tier list: the strongest 15, or when
+/// `only` is not empty just those champions (the bench, or Mayhem's cards).
+pub fn aram_suggestions(only: &[i64]) -> Result<Vec<Suggestion>, Reason> {
+    Ok(aram_picks(&aram_list()?, only))
+}
+
+/// The ranking itself, from an answer already in hand.
+pub fn aram_picks(list: &Value, only: &[i64]) -> Vec<Suggestion> {
+    let mut picks: Vec<Suggestion> = list["data"]
         .as_array()
         .into_iter()
         .flatten()
         .filter_map(|champion| {
-            let mut lanes: Vec<(f64, String)> = champion["positions"]
-                .as_array()?
-                .iter()
-                .map(|entry| (entry["stats"]["role_rate"].as_f64().unwrap_or(0.0), opgg_position(entry["name"].as_str().unwrap_or_default()).to_owned()))
-                .filter(|(_, lane)| !lane.is_empty())
-                .collect();
-            lanes.sort_by(|left, right| right.0.total_cmp(&left.0));
-            Some((champion["id"].as_i64()?, lanes.into_iter().map(|(_, lane)| lane).collect()))
+            let id = champion["id"].as_i64()?;
+            if !only.is_empty() && !only.contains(&id) {
+                return None;
+            }
+            let stats = &champion["average_stats"];
+            let games = stats["play"].as_u64().unwrap_or(0);
+            if games == 0 {
+                return None;
+            }
+            Some(Suggestion {
+                champion_id: id,
+                tier: stats["tier_data"]["tier"].as_i64().unwrap_or(5),
+                rank: stats["tier_data"]["rank"].as_i64().unwrap_or(999),
+                games,
+                win_rate: stats["win_rate"].as_f64().unwrap_or(0.0),
+                pick_rate: stats["pick_rate"].as_f64().unwrap_or(0.0),
+            })
         })
         .collect();
-    let lanes = map.get(&champion_id).cloned().unwrap_or_default();
-    if let Ok(mut cache) = MAIN_POSITIONS.lock() {
-        *cache = Some((Instant::now(), map));
+    picks.sort_by_key(|pick| pick.rank);
+    if only.is_empty() {
+        picks.truncate(15);
     }
-    lanes
+    picks
+}
+
+// ---------------------------------------------------------------- ARAM: Mayhem
+
+const MAYHEM_PAGES: &str = "https://op.gg/lol/modes/aram-mayhem";
+/// Mayhem's pages change with the patch, a few times a week; each is 65 to 140 KB on the wire, so what was read is
+/// kept a day (and used whatever its age when OP.GG cannot be reached).
+const MAYHEM_TTL: Duration = Duration::from_secs(24 * 3600);
+/// After a failed read of a page nothing asks for it again for this long (a slow or blocked line must not be hit on
+/// every hover, sort or plan).
+const RETRY_AFTER_FAILURE: Duration = Duration::from_secs(10 * 60);
+static FAILED_PAGES: LazyLock<Mutex<HashMap<String, Instant>>> = LazyLock::new(Default::default);
+/// One champion's two pages are read by one caller at a time: a second caller waits and then finds them cached.
+static MAYHEM_FETCH: Mutex<()> = Mutex::new(());
+
+fn get_text(url: &str) -> Result<String, Reason> {
+    let client = CLIENT.as_ref().ok_or(Reason::Request)?;
+    let response = client.get(url).send().map_err(|error| Reason::from_request(&error))?;
+    let response = response.error_for_status().map_err(|error| Reason::from_request(&error))?;
+    response.text().map_err(|_| Reason::ResponseBody)
+}
+
+/// A parsed OP.GG page kept on disk (a few KB; the page itself is 60 to 140 KB): fresh for `ttl`, and used
+/// whatever its age when OP.GG cannot be reached.
+fn cached_page<T: serde::Serialize + serde::de::DeserializeOwned>(url: &str, name: &str, ttl: Duration, parse: impl FnOnce(&str) -> Option<T>) -> Result<T, Reason> {
+    let path = app_data_dir().ok().map(|directory| directory.join("cache").join("builds").join(name));
+    let read = || path.as_ref().and_then(|path| serde_json::from_slice::<T>(&std::fs::read(path).ok()?).ok());
+    let fresh = path.as_ref().and_then(|path| std::fs::metadata(path).ok()?.modified().ok()).and_then(|modified| SystemTime::now().duration_since(modified).ok()).is_some_and(|age| age < ttl);
+    if fresh {
+        if let Some(value) = read() {
+            return Ok(value);
+        }
+    }
+    let recently_failed = FAILED_PAGES.lock().ok().and_then(|failed| failed.get(url).map(|at| at.elapsed() < RETRY_AFTER_FAILURE)).unwrap_or(false);
+    if recently_failed {
+        return read().ok_or(Reason::Request);
+    }
+    match get_text(url).and_then(|html| parse(&html).ok_or(Reason::ResponseBody)) {
+        Ok(value) => {
+            if let Ok(mut failed) = FAILED_PAGES.lock() {
+                failed.remove(url);
+            }
+            if let Some(path) = &path {
+                if let Some(directory) = path.parent() {
+                    let _ = std::fs::create_dir_all(directory);
+                }
+                if let Ok(text) = serde_json::to_vec(&value) {
+                    let _ = std::fs::write(path, text);
+                }
+            }
+            Ok(value)
+        }
+        Err(reason) => {
+            if let Ok(mut failed) = FAILED_PAGES.lock() {
+                failed.insert(url.to_owned(), Instant::now());
+            }
+            read().ok_or(reason)
+        }
+    }
+}
+
+type MayhemListCache = Mutex<Option<(Instant, Vec<crate::mayhem::ListEntry>)>>;
+static MAYHEM_LIST: LazyLock<MayhemListCache> = LazyLock::new(Default::default);
+
+/// OP.GG's Mayhem tier list (every champion's address key, tier and rank; one ~140 KB page, kept for hours).
+pub fn mayhem_list() -> Result<Vec<crate::mayhem::ListEntry>, Reason> {
+    if let Ok(cache) = MAYHEM_LIST.lock() {
+        if let Some((at, list)) = cache.as_ref() {
+            if at.elapsed() < Duration::from_secs(3600) {
+                return Ok(list.clone());
+            }
+        }
+    }
+    let list = cached_page(MAYHEM_PAGES, "mayhem-list.json", TIER_LIST_TTL, |html| Some(crate::mayhem::parse_list(html)).filter(|list| !list.is_empty()))?;
+    if let Ok(mut cache) = MAYHEM_LIST.lock() {
+        *cache = Some((Instant::now(), list.clone()));
+    }
+    Ok(list)
+}
+
+/// Mayhem champions ranked by OP.GG's Mayhem tier list (the offered cards, or the strongest 15).
+pub fn mayhem_suggestions(only: &[i64]) -> Result<Vec<Suggestion>, Reason> {
+    let mut picks: Vec<Suggestion> = mayhem_list()?
+        .into_iter()
+        .filter(|entry| only.is_empty() || only.contains(&entry.id))
+        .map(|entry| Suggestion { champion_id: entry.id, tier: entry.tier, rank: entry.rank, games: 0, win_rate: 0.0, pick_rate: 0.0 })
+        .collect();
+    picks.sort_by_key(|pick| pick.rank);
+    if only.is_empty() {
+        picks.truncate(15);
+    }
+    Ok(picks)
+}
+
+/// Mayhem's own items and augments for the champion, replacing the ARAM ones of `build`. When OP.GG's Mayhem pages
+/// cannot be read the ARAM items stay (and `source` stays empty, so the page says so).
+fn apply_mayhem(build: &mut ChampionBuild) {
+    let Ok(list) = mayhem_list() else { return };
+    let Some(key) = list.iter().find(|entry| entry.id == build.champion_id).map(|entry| entry.key.clone()) else { return };
+    let _one_at_a_time = MAYHEM_FETCH.lock().unwrap_or_else(|poison| poison.into_inner());
+    let items = cached_page(&format!("{MAYHEM_PAGES}/{key}/items"), &format!("mayhem-{}-items.json", build.champion_id), MAYHEM_TTL, crate::mayhem::parse_items);
+    let augments = cached_page(&format!("{MAYHEM_PAGES}/{key}/augments"), &format!("mayhem-{}-augments.json", build.champion_id), MAYHEM_TTL, |html| {
+        Some(crate::mayhem::parse_augments(html)).filter(|list| !list.is_empty())
+    });
+    if let Ok(items) = items {
+        let sets = |rows: &[crate::mayhem::ItemRow], limit: usize| -> Vec<IdSet> {
+            rows.iter().take(limit).map(|row| IdSet { ids: row.ids.clone(), rates: Rates { games: row.games, win_rate: row.win_rate, pick_rate: row.pick_rate } }).collect()
+        };
+        build.core_items = sets(&items.core, 8);
+        build.boots = sets(&items.boots, 4);
+        if !items.starter.is_empty() {
+            build.starter_items = sets(&items.starter, 5);
+        }
+        let taken: Vec<i64> = build.core_items.iter().take(1).chain(build.boots.iter().take(1)).flat_map(|set| set.ids.clone()).collect();
+        build.situational = sets(&items.items, 24).into_iter().filter(|set| set.ids.iter().all(|id| !taken.contains(id))).take(12).collect();
+        build.source = "OP.GG".to_owned();
+    }
+    if let Ok(augments) = augments {
+        build.augments = augments;
+        build.source = "OP.GG".to_owned();
+    }
+}
+
+/// Each champion's lanes, most played first.
+fn main_positions(champion_id: i64) -> Vec<String> {
+    let Ok(list) = tier_list() else { return Vec::new() };
+    let champion = list["data"].as_array().into_iter().flatten().find(|champion| champion["id"].as_i64() == Some(champion_id));
+    let Some(positions) = champion.and_then(|champion| champion["positions"].as_array()) else { return Vec::new() };
+    let mut lanes: Vec<(f64, String)> = positions
+        .iter()
+        .map(|entry| (entry["stats"]["role_rate"].as_f64().unwrap_or(0.0), opgg_position(entry["name"].as_str().unwrap_or_default()).to_owned()))
+        .filter(|(_, lane)| !lane.is_empty())
+        .collect();
+    lanes.sort_by(|left, right| right.0.total_cmp(&left.0));
+    lanes.into_iter().map(|(_, lane)| lane).collect()
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -345,26 +611,15 @@ pub struct Suggestion {
     pub champion_id: i64,
     pub tier: i64,
     pub rank: i64,
+    pub games: u64,
     pub win_rate: f64,
     pub pick_rate: f64,
 }
 
-static TIER_LIST: LazyLock<Mutex<Option<(Instant, Value)>>> = LazyLock::new(Default::default);
-
 /// The strongest champions in a lane right now, from OP.GG's tier list.
 pub fn lane_suggestions(position: &str) -> Result<Vec<Suggestion>, Reason> {
     let lane = opgg_position(position);
-    let cached = TIER_LIST.lock().ok().and_then(|cache| cache.as_ref().filter(|(at, _)| at.elapsed() < Duration::from_secs(3600)).map(|(_, list)| list.clone()));
-    let list = match cached {
-        Some(list) => list,
-        None => {
-            let list = get_json(&format!("{OPGG_API}/ranked"))?;
-            if let Ok(mut cache) = TIER_LIST.lock() {
-                *cache = Some((Instant::now(), list.clone()));
-            }
-            list
-        }
-    };
+    let list = tier_list()?;
     let mut picks: Vec<Suggestion> = list["data"]
         .as_array()
         .into_iter()
@@ -376,26 +631,30 @@ pub fn lane_suggestions(position: &str) -> Result<Vec<Suggestion>, Reason> {
                 champion_id: champion["id"].as_i64()?,
                 tier: stats["tier_data"]["tier"].as_i64().unwrap_or(5),
                 rank: stats["tier_data"]["rank"].as_i64().unwrap_or(999),
+                games: stats["play"].as_u64().unwrap_or(0),
                 win_rate: stats["win_rate"].as_f64().unwrap_or(0.0),
                 pick_rate: stats["pick_rate"].as_f64().unwrap_or(0.0),
             })
         })
         .collect();
     picks.sort_by_key(|pick| pick.rank);
-    picks.truncate(12);
+    picks.truncate(15);
     Ok(picks)
 }
 
-/// The build for a champion in a lane (or its main lane when `position` is empty).
-pub fn champion_build(champion_id: i64, mode: Mode, position: &str) -> Result<ChampionBuild, Reason> {
+/// The build for a champion in a lane (or its main lane when `position` is
+/// empty), optionally against one opposing champion (`target`, 0 = none).
+pub fn champion_build(champion_id: i64, mode: Mode, position: &str, target: i64) -> Result<ChampionBuild, Reason> {
     let position = match mode {
-        Mode::Aram => "none".to_owned(),
+        Mode::Aram | Mode::Mayhem => "none".to_owned(),
         Mode::Ranked => match opgg_position(position) {
             "" => main_positions(champion_id).into_iter().next().unwrap_or_else(|| "mid".to_owned()),
             lane => lane.to_owned(),
         },
     };
-    let key = (champion_id, mode, position.clone());
+    // OP.GG has no matchups for ARAM, and a champion is not its own opponent.
+    let target = if mode.is_aram() || target == champion_id || !(0..100_000).contains(&target) { 0 } else { target };
+    let key = (champion_id, mode, position.clone(), target);
     if let Ok(cache) = BUILDS.lock() {
         if let Some((at, build)) = cache.get(&key) {
             if at.elapsed() < BUILD_TTL {
@@ -403,10 +662,22 @@ pub fn champion_build(champion_id: i64, mode: Mode, position: &str) -> Result<Ch
             }
         }
     }
-    let result = get_json(&format!("{OPGG_API}/{}/{champion_id}/{position}", mode.path()))
-        .and_then(|body| parse_build(champion_id, mode, if mode == Mode::Aram { "" } else { &position }, &body["data"]).ok_or(Reason::ResponseBody));
+    let (url, name) = if target > 0 {
+        (format!("{OPGG_API}/{}/{champion_id}/{position}?target_champion={target}", mode.path()), format!("{}-{champion_id}-{position}-vs{target}.json", mode.path()))
+    } else {
+        (format!("{OPGG_API}/{}/{champion_id}/{position}", mode.path()), format!("{}-{champion_id}-{position}.json", mode.path()))
+    };
+    let result = get_json_cached(&url, &name, DISK_TTL)
+        .and_then(|body| parse_build(champion_id, mode, if mode.is_aram() { "" } else { &position }, target, &body["data"]).ok_or(Reason::ResponseBody));
     match result {
-        Ok(build) => {
+        Ok(mut build) => {
+            if mode == Mode::Mayhem {
+                apply_mayhem(&mut build);
+            }
+            // The matchup's own numbers come from the plain build's list (the answer repeats it).
+            if target > 0 && build.matchup.is_none() {
+                build.matchup = champion_build(champion_id, mode, &position, 0).ok().and_then(|plain| plain.opponents.into_iter().find(|entry| entry.champion_id == target));
+            }
             if let Ok(mut cache) = BUILDS.lock() {
                 cache.insert(key, (Instant::now(), build.clone()));
             }
@@ -432,15 +703,30 @@ pub struct Threats {
     pub healers: u32,
 }
 
-/// A single build to follow: one start, six items in buying order, and swaps.
+/// Which of the build's options the player picked (indexes into the lists as
+/// OP.GG ordered them, most played first).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Selection {
+    pub starter: usize,
+    pub core: usize,
+    pub boots: usize,
+}
+
+/// One build to follow: a start, the core in buying order, six items to
+/// finish, and what to swap in.
 #[derive(Clone, Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FinalBuild {
     pub starter: Vec<i64>,
+    /// The chosen core items in the order OP.GG lists them (the order players buy them).
+    pub core: Vec<i64>,
     /// Six items in the order to buy them (boots second, like most players).
     pub order: Vec<i64>,
     /// Good replacements, best first.
-    pub swaps: Vec<i64>,
+    pub situational: Vec<i64>,
+    /// The boots players take, the chosen ones first.
+    pub boots: Vec<i64>,
     /// Items picked because of the enemy team.
     pub adapted: Vec<Adaptation>,
 }
@@ -460,20 +746,22 @@ type ItemTest = fn(&ItemInfo) -> bool;
 /// team), then finished items by popularity, with resistances and anti-heal
 /// moved up when the enemy team calls for them. Only items this champion's
 /// players actually build are used.
-pub fn final_build(build: &ChampionBuild, items: &HashMap<i64, ItemInfo>, threats: Threats) -> FinalBuild {
+pub fn final_build(build: &ChampionBuild, items: &HashMap<i64, ItemInfo>, threats: Threats, pick: Selection) -> FinalBuild {
     let finished = |id: &i64| items.get(id).is_none_or(|info| info.finished && info.price >= 2000 && !info.has("Boots") && !info.has("Consumable"));
     let enemies = f64::from((threats.magic + threats.physical).max(1));
     let magic_heavy = threats.magic >= 3 && f64::from(threats.magic) / enemies >= 0.6;
     let physical_heavy = threats.physical >= 3 && f64::from(threats.physical) / enemies >= 0.6;
 
-    let starter = build.starter_items.first().map(|set| set.ids.clone()).unwrap_or_default();
-    let core: Vec<i64> = build.core_items.first().map(|set| set.ids.iter().copied().filter(finished).collect()).unwrap_or_default();
+    let starter = build.starter_items.get(pick.starter).or(build.starter_items.first()).map(|set| set.ids.clone()).unwrap_or_default();
+    let chosen = build.core_items.get(pick.core).or(build.core_items.first());
+    let core_order: Vec<i64> = chosen.map(|set| set.ids.clone()).unwrap_or_default();
+    let core: Vec<i64> = core_order.iter().copied().filter(finished).collect();
     let mut adapted = Vec::new();
 
     // Boots: the most played, or the defensive pair this champion's players also buy.
     let boot_options: Vec<i64> = build.boots.iter().filter_map(|set| set.ids.first().copied()).collect();
     let defensive_boots = |category: &str| boot_options.iter().copied().find(|id| items.get(id).is_some_and(|info| info.has(category)));
-    let mut boots = boot_options.first().copied();
+    let mut boots = boot_options.get(pick.boots).or(boot_options.first()).copied();
     let wanted_boots = if magic_heavy { Some(("SpellBlock", "magicResist")) } else if physical_heavy { Some(("Armor", "armor")) } else { None };
     if let Some((category, reason)) = wanted_boots {
         if let Some(id) = defensive_boots(category) {
@@ -494,7 +782,10 @@ pub fn final_build(build: &ChampionBuild, items: &HashMap<i64, ItemInfo>, threat
             push(*id, set.rates.pick_rate);
         }
     }
-    for set in build.core_items.iter().skip(1) {
+    for (index, set) in build.core_items.iter().enumerate() {
+        if index == pick.core.min(build.core_items.len().saturating_sub(1)) {
+            continue;
+        }
         for id in &set.ids {
             push(*id, set.rates.pick_rate * 0.5);
         }
@@ -550,8 +841,15 @@ pub fn final_build(build: &ChampionBuild, items: &HashMap<i64, ItemInfo>, threat
             order.push(*id);
         }
     }
-    let swaps = candidates.iter().map(|(id, _)| *id).filter(|id| !order.contains(id)).take(5).collect();
-    FinalBuild { starter, order, swaps, adapted }
+    let situational = candidates.iter().map(|(id, _)| *id).filter(|id| !order.contains(id)).take(8).collect();
+    let mut boot_list: Vec<i64> = boots.into_iter().collect();
+    for id in &boot_options {
+        if !boot_list.contains(id) {
+            boot_list.push(*id);
+        }
+    }
+    boot_list.truncate(4);
+    FinalBuild { starter, core: core_order, order, situational, boots: boot_list, adapted }
 }
 
 // ---------------------------------------------------------------- game data (names and icons)
@@ -568,6 +866,9 @@ pub struct Asset {
     /// Runes: what the end-of-game screen shows ("Total Damage Dealt: @eogvar1@").
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub stats: Vec<String>,
+    /// Summoner spells only: the cooldown in seconds the client lists (0 otherwise and then left out).
+    #[serde(skip_serializing_if = "is_zero")]
+    pub cooldown: i64,
 }
 
 fn is_zero(value: &i64) -> bool {
@@ -593,6 +894,15 @@ pub struct GameAssets {
     /// What each item gives, for choosing items against the enemy team.
     #[serde(skip)]
     pub item_info: HashMap<i64, ItemInfo>,
+    /// Items that give summoner spell haste (Ionian Boots of Lucidity ...): item id to the haste its text states.
+    #[serde(skip_serializing_if = "HashMap::is_empty")]
+    pub summoner_haste: HashMap<i64, i64>,
+    /// Runes that give summoner spell haste (Cosmic Insight): rune id to the haste its text states.
+    #[serde(skip_serializing_if = "HashMap::is_empty")]
+    pub rune_haste: HashMap<i64, i64>,
+    /// The rune trees holding such a rune: a player with one of them as a tree might have it.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub haste_trees: Vec<i64>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -621,12 +931,36 @@ fn icon_path(path: &str) -> String {
     path.to_ascii_lowercase()
 }
 
+/// The summoner spell haste an item's text states ("Gain 10 Summoner Spell Haste."), if any.
+fn summoner_haste_of(text: &str) -> Option<i64> {
+    let at = text.find("Summoner Spell Haste")?;
+    let before = text[..at].trim_end();
+    let digits: String = before.chars().rev().take_while(char::is_ascii_digit).collect::<Vec<_>>().into_iter().rev().collect();
+    digits.parse().ok().filter(|haste| (1..=100).contains(haste))
+}
+
+/// A description without its tags (`+<attention>18</attention> Summoner Spell Haste` -> `+18 Summoner Spell Haste`).
+fn plain(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut inside = false;
+    for ch in text.chars() {
+        match ch {
+            '<' => inside = true,
+            '>' => inside = false,
+            _ if !inside => out.push(ch),
+            _ => {}
+        }
+    }
+    out
+}
+
 fn assets_from(perks: &Value, styles: &Value, items: &Value, spells: &Value) -> GameAssets {
     let asset = |entry: &Value| Asset {
         name: entry["name"].as_str().unwrap_or_default().to_owned(),
         icon: icon_path(entry["iconPath"].as_str().unwrap_or_default()),
         price: entry["priceTotal"].as_i64().unwrap_or(0),
         stats: entry["endOfGameStatDescs"].as_array().into_iter().flatten().filter_map(|text| text.as_str().map(str::to_owned)).collect(),
+        cooldown: entry["cooldown"].as_f64().map_or(0, |seconds| seconds.round() as i64),
     };
     let by_id = |list: &Value| -> HashMap<i64, Asset> {
         list.as_array()
@@ -652,8 +986,32 @@ fn assets_from(perks: &Value, styles: &Value, items: &Value, spells: &Value) -> 
             ))
         })
         .collect();
+    let summoner_haste = items
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| Some((entry["id"].as_i64()?, summoner_haste_of(entry["description"].as_str()?)?)))
+        .collect();
+    let rune_haste: HashMap<i64, i64> = perks
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| Some((entry["id"].as_i64()?, summoner_haste_of(&plain(entry["shortDesc"].as_str()?))?)))
+        .collect();
+    let haste_trees = styles["styles"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|style| {
+            style["slots"].as_array().into_iter().flatten().any(|slot| slot["perks"].as_array().into_iter().flatten().any(|perk| perk.as_i64().is_some_and(|id| rune_haste.contains_key(&id))))
+        })
+        .filter_map(|style| style["id"].as_i64())
+        .collect();
     GameAssets {
         item_info,
+        summoner_haste,
+        rune_haste,
+        haste_trees,
         perks: by_id(perks),
         items: by_id(items),
         spells: by_id(spells),
@@ -865,6 +1223,11 @@ fn failed(error: ApplyError) -> ApplyError {
     error
 }
 
+/// A rune page or item set name this app wrote (current or older prefix).
+pub fn is_ours(name: &str) -> bool {
+    name.starts_with(PREFIX) || name.starts_with(OLD_PREFIX)
+}
+
 /// Save `page` as this app's rune page and select it.
 pub fn apply_runes(client: &LeagueApi, name: &str, page: &RunePage) -> Result<RuneOutcome, ApplyError> {
     let body = json!({
@@ -875,12 +1238,11 @@ pub fn apply_runes(client: &LeagueApi, name: &str, page: &RunePage) -> Result<Ru
         "current": true,
     });
     let pages = client.get_json("/lol-perks/v1/pages").ok_or_else(|| failed(ApplyError::NoClient))?;
-    let ours = pages.as_array().into_iter().flatten().find(|existing| {
-        existing["isDeletable"].as_bool() == Some(true)
-            && existing["name"].as_str().is_some_and(|existing| existing.starts_with(PREFIX))
-    });
-    // Our own page: replace it (delete + create keeps the client's page order valid).
-    if let Some(id) = ours.and_then(|existing| existing["id"].as_i64()) {
+    // Our own page, under the current or the older name: replace it (delete + create keeps the client's page
+    // order valid), and never leave a second one of ours behind.
+    for id in pages.as_array().into_iter().flatten().filter(|existing| {
+        existing["isDeletable"].as_bool() == Some(true) && existing["name"].as_str().is_some_and(is_ours)
+    }).filter_map(|existing| existing["id"].as_i64()) {
         let _ = client.send("DELETE", &format!("/lol-perks/v1/pages/{id}"), None);
     }
     match client.send("POST", "/lol-perks/v1/pages", Some(&body)) {
@@ -945,13 +1307,16 @@ fn block(title: String, ids: &[i64]) -> Value {
 
 /// Titles of an item set's blocks, translated by the caller.
 pub struct ItemSetText {
-    /// "Start"
+    /// "Starting items"
     pub starter: String,
-    /// "Build order"
+    /// "Core build order"
     pub core: String,
-    /// "Swaps"
+    /// "Core final build"
+    pub final_build: String,
+    /// "Situational items"
     pub situational: String,
-    pub consumables: String,
+    /// "Boots options"
+    pub boots: String,
 }
 
 /// The item-set file this app writes in `Config/Global/Recommended`. The shop
@@ -1056,19 +1421,37 @@ pub fn remove_other_item_sets(client: &LeagueApi, champion_id: i64) {
 /// Save the build as an item set file at the top of
 /// `Config/Global/Recommended`, tagged with the champion and map, so the shop
 /// lists it first and opens on it. Applying again replaces it.
-pub fn apply_item_set(client: &LeagueApi, title: &str, build: &ChampionBuild, items: &HashMap<i64, ItemInfo>, threats: Threats, text: &ItemSetText) -> Result<(), ApplyError> {
+pub fn apply_item_set(client: &LeagueApi, title: &str, build: &ChampionBuild, items: &HashMap<i64, ItemInfo>, threats: Threats, pick: Selection, text: &ItemSetText) -> Result<(), ApplyError> {
     let config = crate::game_settings::config_dir().ok_or_else(|| failed(ApplyError::NoClient))?;
     let alias = champion_alias(client, build.champion_id).ok_or_else(|| failed(ApplyError::NoClient))?;
-    let plan = final_build(build, items, threats);
-    let mut blocks = vec![block(text.starter.clone(), &plan.starter), block(text.core.clone(), &plan.order)];
-    if !plan.swaps.is_empty() {
-        blocks.push(block(text.situational.clone(), &plan.swaps));
+    let plan = final_build(build, items, threats, pick);
+    let mut blocks = vec![
+        block(text.starter.clone(), &plan.starter),
+        block(text.core.clone(), &plan.core),
+        block(text.final_build.clone(), &plan.order),
+    ];
+    if !plan.situational.is_empty() {
+        blocks.push(block(text.situational.clone(), &plan.situational));
     }
-    // Health potion, control ward.
-    blocks.push(block(text.consumables.clone(), &[2003, 2055]));
-    let map = match build.mode {
+    if !plan.boots.is_empty() {
+        blocks.push(block(text.boots.clone(), &plan.boots));
+    }
+    write_item_set(client, title, build.champion_id, build.mode, &alias, config, blocks)
+}
+
+/// Save a set of titled item lists as this app's item set for a champion (the common end of every build source).
+pub fn apply_item_blocks(client: &LeagueApi, title: &str, champion_id: i64, mode: Mode, blocks: &[(String, Vec<i64>)]) -> Result<(), ApplyError> {
+    let config = crate::game_settings::config_dir().ok_or_else(|| failed(ApplyError::NoClient))?;
+    let alias = champion_alias(client, champion_id).ok_or_else(|| failed(ApplyError::NoClient))?;
+    let blocks = blocks.iter().map(|(name, ids)| block(name.clone(), ids)).collect();
+    write_item_set(client, title, champion_id, mode, &alias, config, blocks)
+}
+
+fn write_item_set(client: &LeagueApi, title: &str, champion_id: i64, mode: Mode, alias: &str, config: std::path::PathBuf, mut blocks: Vec<Value>) -> Result<(), ApplyError> {
+    blocks.retain(|block| block["items"].as_array().is_some_and(|items| !items.is_empty()));
+    let map = match mode {
         Mode::Ranked => "SR",
-        Mode::Aram => "HA",
+        Mode::Aram | Mode::Mayhem => "HA",
     };
     let set = json!({
         "title": title,
@@ -1078,8 +1461,8 @@ pub fn apply_item_set(client: &LeagueApi, title: &str, build: &ChampionBuild, it
         "priority": true,
         "sortrank": 0,
         "champion": alias,
-        "associatedChampions": [build.champion_id],
-        "associatedMaps": [if build.mode == Mode::Aram { 12 } else { 11 }],
+        "associatedChampions": [champion_id],
+        "associatedMaps": [if mode.is_aram() { 12 } else { 11 }],
         "blocks": blocks,
     });
     // Earlier builds of this app wrote into the champion's folder.
@@ -1097,7 +1480,7 @@ pub fn apply_item_set(client: &LeagueApi, title: &str, build: &ChampionBuild, it
     let file = directory.join(format!("{ITEM_SET_FILE}.json"));
     let body = serde_json::to_vec_pretty(&set).map_err(|_| failed(ApplyError::Rejected))?;
     std::fs::write(&file, body).map_err(|_| failed(ApplyError::Rejected))?;
-    remove_other_item_sets(client, build.champion_id);
+    remove_other_item_sets(client, champion_id);
     logging::record(Event::BuildApplied, Reason::Other);
     Ok(())
 }
@@ -1117,6 +1500,34 @@ pub struct ChampSelect {
     pub queue_id: i64,
     /// Enemy champions shown so far (picked or revealed), in pick order.
     pub enemies: Vec<i64>,
+    /// The enemy picked for the same lane as the player, 0 when not known yet.
+    pub opponent: i64,
+    /// ARAM: Mayhem (OP.GG's ARAM numbers are used for it).
+    pub mayhem: bool,
+    /// ARAM: the champions on the bench anyone may take.
+    pub bench: Vec<i64>,
+    /// ARAM: Mayhem: the champions offered to the player to pick from.
+    pub choices: Vec<i64>,
+    /// ARAM: rerolls left.
+    pub rerolls: i64,
+    /// Your team's slots as the client lists them: the pick (or hover) and the assigned lane. Nothing else about a
+    /// teammate is read in champ select (their names can be hidden there and are never looked up).
+    pub allies: Vec<PickSlot>,
+}
+
+/// One slot of your team in champ select.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PickSlot {
+    pub champion_id: i64,
+    /// OP.GG lane for the assigned position, empty when none was assigned.
+    pub position: String,
+    pub is_me: bool,
+}
+
+/// ARAM: Mayhem is queue 2400 (3270 too), game mode KIWI.
+pub fn is_mayhem(queue_id: i64, game_mode: &str) -> bool {
+    matches!(queue_id, 2400 | 3270) || game_mode == "KIWI"
 }
 
 /// Read champ select from the client (`active: false` outside it).
@@ -1130,31 +1541,75 @@ pub fn champ_select(client: &LeagueApi) -> ChampSelect {
     let me = session["myTeam"].as_array().into_iter().flatten().find(|player| player["cellId"].as_i64() == cell);
     let locked_id = me.and_then(|player| player["championId"].as_i64()).unwrap_or(0);
     let hovered_id = me.and_then(|player| player["championPickIntent"].as_i64()).unwrap_or(0);
-    // A pick action of ours that is completed means the champion is locked in.
-    let completed = session["actions"].as_array().into_iter().flatten().flat_map(|turn| turn.as_array().into_iter().flatten()).any(|action| {
-        action["actorCellId"].as_i64() == cell && action["type"].as_str() == Some("pick") && action["completed"].as_bool() == Some(true)
-    });
+    // A pick action of ours that is completed means the champion is locked in; a mode with no pick action of ours
+    // (ARAM hands the champion out) is locked as soon as there is one, and stays so through bench swaps.
+    let my_picks: Vec<&Value> = session["actions"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .flat_map(|turn| turn.as_array().into_iter().flatten())
+        .filter(|action| action["actorCellId"].as_i64() == cell && action["type"].as_str() == Some("pick"))
+        .collect();
+    let completed = my_picks.iter().any(|action| action["completed"].as_bool() == Some(true));
     let flow = client.get_json("/lol-gameflow/v1/session").unwrap_or_default();
     let queue = &flow["gameData"]["queue"];
     let game_mode = queue["gameMode"].as_str().unwrap_or_default();
+    let queue_id = queue["id"].as_i64().unwrap_or(0);
+    let mayhem = is_mayhem(queue_id, game_mode);
     let mode = match game_mode {
-        "ARAM" => Some(Mode::Aram),
-        "CLASSIC" | "" => Some(Mode::Ranked),
+        // Mayhem (queue 2400/3270, game mode KIWI): OP.GG's Mayhem pages, no runes.
+        "KIWI" => Some(Mode::Mayhem),
+        "ARAM" => Some(if mayhem { Mode::Mayhem } else { Mode::Aram }),
+        "CLASSIC" | "" => Some(if mayhem { Mode::Mayhem } else { Mode::Ranked }),
         // Arena and rotating modes have no OP.GG build of this kind.
         _ => None,
     };
+    let list_ids = |value: Option<Value>| -> Vec<i64> {
+        value.as_ref().and_then(Value::as_array).into_iter().flatten().filter_map(|id| id.as_i64().filter(|id| *id > 0)).collect()
+    };
+    let bench: Vec<i64> = if session["benchEnabled"].as_bool() == Some(true) {
+        session["benchChampions"].as_array().into_iter().flatten().filter_map(|champion| champion["championId"].as_i64().filter(|id| *id > 0)).collect()
+    } else {
+        Vec::new()
+    };
+    // Mayhem's cards: only while the player still has to choose.
+    let choices = if mayhem && !completed { list_ids(client.get_json("/lol-lobby-team-builder/champ-select/v1/subset-champion-list")) } else { Vec::new() };
     ChampSelect {
         active: true,
         champion_id: if locked_id > 0 { locked_id } else { hovered_id },
-        locked: locked_id > 0 && (completed || session["actions"].as_array().is_none_or(Vec::is_empty)),
+        locked: locked_id > 0 && (completed || my_picks.is_empty()),
         position: opgg_position(me.and_then(|player| player["assignedPosition"].as_str()).unwrap_or_default()).to_owned(),
         mode,
-        queue_id: queue["id"].as_i64().unwrap_or(0),
+        queue_id,
+        mayhem,
+        bench,
+        choices,
+        rerolls: session["rerollsRemaining"].as_i64().unwrap_or(0),
+        allies: session["myTeam"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|player| PickSlot {
+                champion_id: player["championId"].as_i64().filter(|id| *id > 0).or_else(|| player["championPickIntent"].as_i64().filter(|id| *id > 0)).unwrap_or(0),
+                position: opgg_position(player["assignedPosition"].as_str().unwrap_or_default()).to_owned(),
+                is_me: player["cellId"].as_i64() == cell,
+            })
+            .collect(),
         enemies: session["theirTeam"]
             .as_array()
             .into_iter()
             .flatten()
             .filter_map(|player| player["championId"].as_i64().filter(|id| *id > 0))
             .collect(),
+        opponent: {
+            let lane = opgg_position(me.and_then(|player| player["assignedPosition"].as_str()).unwrap_or_default());
+            session["theirTeam"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|player| !lane.is_empty() && opgg_position(player["assignedPosition"].as_str().unwrap_or_default()) == lane)
+                .find_map(|player| player["championId"].as_i64().filter(|id| *id > 0))
+                .unwrap_or(0)
+        },
     }
 }

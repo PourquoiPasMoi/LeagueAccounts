@@ -1,4 +1,5 @@
 // Stats computed from an account's game archive (League client + OP.GG games).
+import { roleIcon } from "./roleicon";
 import { championIcon, type MatchRecord, type Profile } from "./api";
 import { localeTag, t, type MessageKey } from "./i18n";
 import { esc } from "./dom";
@@ -407,15 +408,7 @@ const ROLE_COLORS: Record<string, string> = {
 };
 
 /** Lane glyphs drawn in the client's thin-line style (24px box). */
-const ROLE_GLYPHS: Record<string, string> = {
-  TOP: '<path d="M4 4h13l-3 3H7v7l-3 3z"/><rect x="10" y="10" width="4" height="4"/><path d="M20 7v13H7l3-3h7V10z" opacity=".35"/>',
-  JUNGLE: '<path d="M7 3c1 5 3 8 5 10-1-4-1-7 0-10 1 3 1 6 0 10 2-2 4-5 5-10 0 6-2 11-5 18C9 14 7 9 7 3z"/>',
-  MIDDLE: '<path d="M4 4h6L4 10zM20 20h-6l6-6z" opacity=".35"/><path d="M17 4h3v3L7 20H4v-3z"/>',
-  BOTTOM: '<path d="M20 20H7l3-3h7v-7l3-3z"/><rect x="10" y="10" width="4" height="4"/><path d="M4 17V4h13l-3 3H7v7z" opacity=".35"/>',
-  UTILITY: '<path d="M12 7l2.5 3-2.5 9-2.5-9zM3 7h6l1.5 2-2.5 3-2-1zM21 7h-6l-1.5 2 2.5 3 2-1zM10 4h4l-2 2z"/>',
-};
-const roleGlyph = (role: string, size = 22): string =>
-  `<svg class="role-glyph" viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true" fill="currentColor">${ROLE_GLYPHS[role] ?? ""}</svg>`;
+const roleGlyph = (role: string, size = 22): string => roleIcon(role, size);
 
 const clamp = (value: number): number => Math.max(0, Math.min(1, value));
 const clock = (seconds: number): string => {

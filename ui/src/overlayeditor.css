@@ -1,0 +1,70 @@
+/* Game overlay editor page (Settings > Experimental > Edit the overlay): the look in a side column, a large stage with the
+   real panels on a picture of the game's screen on the right. Same framed page as Game settings and Recordings. */
+
+.modal.gov-modal {
+  width: 100%;
+  max-width: none;
+  height: calc(100dvh - var(--titlebar) - 64px);
+  max-height: none;
+}
+.gov-page { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); border-top: 1px solid var(--line); margin-top: 10px; }
+.gov-side { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 20px; padding: 18px 20px 24px 26px; border-right: 1px solid var(--line); }
+.gov-work { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 14px 22px 16px; }
+.gov-work-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 26px; }
+.gov-bar-group, .gov-tool-group { display: flex; align-items: center; gap: 10px; }
+.gov-bar-label { font: 500 12px/1 var(--font-text); color: var(--text-3); white-space: nowrap; }
+.gov-stage-box { position: relative; flex: 1 1 auto; min-height: 0; display: grid; place-items: center; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--s2); animation: gov-stage-in .5s var(--spring) both; }
+.gov-stage-host { border: 1px solid var(--line-2); box-shadow: 0 14px 40px -18px rgb(0 0 0 / .6); }
+@keyframes gov-stage-in { from { opacity: 0; transform: translateY(8px) scale(.99); } }
+.gov-tools { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; }
+.gov-align { display: flex; gap: 4px; }
+.gov-tool-group .btn, .gov-align .btn { height: 28px; padding: 0 10px; font-size: 12px; }
+.gov-tool-group .segmented button { height: 26px; font-size: 12px; }
+.gov-guides { padding: 0; width: auto; gap: 10px; }
+.gov-guides .toggle-text strong { font: 500 12px/1.2 var(--font-text); color: var(--text-2); }
+.gov-tool-note { flex: 1 0 100%; margin: 0; font-size: 11.5px; line-height: 1.5; color: var(--text-3); }
+.gov-work-bar .segmented button { height: 28px; font-size: 12px; }
+
+.gov-side .field.inline { display: grid; gap: 8px; justify-content: stretch; align-items: stretch; padding: 4px 0; }
+.gov-side .ov-opacity-input { width: auto; }
+.gov-tools .toggle-row, .gov-tool-group .toggle-row { padding: 0; flex: none; width: auto; }
+.gov-tools .toggle-row:hover { background: none; }
+
+@media (max-width: 980px) {
+  .gov-page { grid-template-columns: 1fr; overflow-y: auto; }
+  .gov-side { overflow: visible; border-right: 0; border-bottom: 1px solid var(--line); }
+  .gov-stage-box { min-height: 320px; }
+}
+@media (prefers-reduced-motion: reduce) { .gov-stage-box { animation: none; } }
+
+.gov-ed-section { display: grid; gap: 8px; align-content: start; }
+.gov-ed-section .segmented { width: 100%; }
+.gov-ed-section .segmented button { flex: 1 1 0; min-width: 0; }
+
+.gov-ed-styles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.gov-ed-style {
+  display: grid; justify-items: center; gap: 6px; padding: 10px 6px 8px;
+  border: 1px solid var(--line); border-radius: var(--r); background: var(--fill-1); color: var(--text-3);
+  font: 500 12px/1.2 var(--font-text); cursor: pointer;
+  transition: border-color .2s var(--ease), background .2s var(--ease), color .2s var(--ease), transform .25s var(--spring);
+}
+.gov-ed-style svg { width: 56px; height: 38px; fill: currentColor; }
+.gov-ed-style:hover { background: var(--fill-2); color: var(--text); }
+.gov-ed-style:active { transform: scale(.97); }
+.gov-ed-style[aria-pressed="true"] { border-color: var(--accent); color: var(--text); background: rgb(var(--accent-rgb) / .1); }
+
+.gov-ed-cols { display: grid; gap: 2px; }
+.gov-ed-col { display: flex; align-items: center; gap: 6px; border-radius: var(--r-sm); }
+.gov-ed-col .toggle-row { flex: 1 1 auto; min-width: 0; padding-top: 5px; padding-bottom: 5px; }
+.gov-ed-col.is-off .toggle-text strong { color: var(--text-3); font-weight: 500; }
+.gov-ed-move { flex: none; display: flex; gap: 2px; }
+.gov-ed-move .btn { width: 26px; height: 26px; padding: 0; display: grid; place-items: center; }
+.gov-ed-move .btn:disabled { opacity: .25; }
+.gov-ed-move .icon { fill: currentColor; }
+
+/* Settings > Experimental: the overlay block */
+.gov-keys-title { margin-top: 18px; }
+
+/* Top bar: Back on the left, the title, the X on the right (it closes Settings too). */
+.gov-head { display: flex; align-items: center; gap: 14px; }
+.gov-back { height: 30px; padding: 0 12px 0 10px; gap: 6px; font-size: 12.5px; }

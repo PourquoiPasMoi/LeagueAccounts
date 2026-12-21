@@ -454,6 +454,21 @@ pub fn find_game_window() -> Option<HWND> {
     find_window_by_class(GAME_WINDOW_CLASS)
 }
 
+/// The game window's client area on the screen (x, y, width, height), when a game window is open and not minimised.
+pub fn game_area() -> Option<(i32, i32, i32, i32)> {
+    let window = find_game_window()?;
+    if unsafe { IsIconic(window).as_bool() } {
+        return None;
+    }
+    let mut client = RECT::default();
+    let mut corner = POINT::default();
+    unsafe {
+        GetClientRect(window, &mut client).ok()?;
+        ClientToScreen(window, &mut corner).ok().ok()?;
+    }
+    (client.right >= 200 && client.bottom >= 200).then_some((corner.x, corner.y, client.right, client.bottom))
+}
+
 /// The League client's visible main window (where champ select happens).
 pub fn find_client_window() -> Option<HWND> {
     struct Search {

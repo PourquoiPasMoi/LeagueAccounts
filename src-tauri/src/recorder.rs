@@ -754,8 +754,13 @@ fn bookmark(app: &AppHandle) {
     }
 }
 
-/// The bookmark key's number in the global key watcher (the overlay has 1-7).
+/// The bookmark key's number in the global key watcher (the music overlay has 1-7, the game overlay 8-9).
 const BOOKMARK_KEY: u32 = 0;
+
+/// The bookmark key as saved (empty when none), for settings that must not share it.
+pub(crate) fn bookmark_key() -> String {
+    prefs().bookmark_key
+}
 
 pub fn spawn(app: AppHandle) {
     {
@@ -768,6 +773,7 @@ pub fn spawn(app: AppHandle) {
                 let prefs = prefs();
                 let recording = ACTIVE.lock().is_ok_and(|active| active.is_some());
                 let mut keys = crate::overlay::keys();
+                keys.extend(crate::gameoverlay::keys());
                 if prefs.enabled && recording && !prefs.bookmark_key.is_empty() {
                     keys.push((BOOKMARK_KEY, prefs.bookmark_key));
                 }
@@ -776,6 +782,8 @@ pub fn spawn(app: AppHandle) {
             move |id| {
                 if id == BOOKMARK_KEY {
                     bookmark(&app);
+                } else if id >= 8 {
+                    crate::gameoverlay::key(&app, id);
                 } else {
                     crate::overlay::key(&app, id);
                 }

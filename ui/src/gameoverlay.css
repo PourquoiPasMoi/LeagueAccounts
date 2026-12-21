@@ -1,0 +1,29 @@
+/* Game overlay window page: a see-through window; the box inside is the panel (gameoverlay-panel.css, shared with the
+   preview in Settings). Sizes are measured by the script (fit). */
+
+html, body { height: 100%; background: transparent !important; }
+.gov-body {
+  --scale: 1;
+  margin: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-family: var(--font-text);
+  font-size: 12px;
+  user-select: none;
+  cursor: default;
+}
+button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; padding: 0; }
+.gov-scale { position: absolute; left: 0; top: 0; transform: scale(var(--scale)); transform-origin: 0 0; width: max-content; }
+
+/* In and out with the app's easing: it rises while it fades; hidden, it sinks a little. */
+.gov { transition: opacity .28s var(--ease), transform .34s var(--spring), box-shadow .25s var(--ease); }
+.is-hidden .gov { opacity: 0; transform: translateY(-8px); transition-duration: .2s; }
+.gov-body:not(.is-hidden) .gov { animation: gov-in .38s var(--spring) both; }
+@keyframes gov-in { from { opacity: 0; transform: translateY(-8px); } }
+.is-unlocked .gov { box-shadow: 0 0 0 1px rgb(var(--accent-rgb) / .9), 0 10px 30px -12px rgb(0 0 0 / .55); cursor: grab; }
+.is-unlocked .gov-style-text { background: rgb(var(--bg-rgb) / .55); }
+.is-dragging .gov { cursor: grabbing; }
+
+@media (prefers-reduced-motion: reduce) {
+  .gov, .is-hidden .gov, .gov-body:not(.is-hidden) .gov { animation: none; transition: opacity .2s; transform: none; }
+}

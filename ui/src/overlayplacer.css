@@ -1,0 +1,91 @@
+/* The overlay placer: a picture of the game's screen with the real panels on it (overlayplacer.ts). Shared by the
+   editor page and the positioning window. The scene itself is an illustration of the game, so its colours are its own;
+   everything that is interface (guides, selection, readout) uses the app's tokens. */
+
+.gp-view { position: relative; overflow: hidden; background: #0b0f12; user-select: none; touch-action: none; --gp-k: 1; }
+.gp-bg { position: absolute; inset: 0; overflow: hidden; container-type: size; }
+.gp-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.gp-bg.is-dark .gp-art { filter: brightness(.62) saturate(.95); }
+.gp-bg.is-bright .gp-art { filter: brightness(1.02); }
+
+/* The drawn scene: terrain with a river and a lane. */
+.gp-drawn { position: absolute; inset: 0; background: radial-gradient(120% 95% at 28% 38%, #2f4636 0%, #1d2d24 48%, #101a15 100%); }
+.gp-bg.is-bright .gp-drawn { background: radial-gradient(120% 95% at 28% 38%, #4f7a58 0%, #35573f 50%, #1f3626 100%); }
+.gp-river { position: absolute; left: -10%; top: 38%; width: 120%; height: 16%; transform: rotate(-32deg); background: linear-gradient(180deg, transparent, rgb(58 110 140 / .5) 40%, rgb(58 110 140 / .5) 60%, transparent); filter: blur(.5cqw); }
+.gp-lane { position: absolute; left: 8%; top: 8%; width: 84%; height: 84%; border-top: .6cqw solid rgb(176 160 120 / .22); border-right: .6cqw solid rgb(176 160 120 / .22); filter: blur(.25cqw); }
+.gp-shade { position: absolute; inset: 0; background: radial-gradient(90% 90% at 50% 45%, transparent 55%, rgb(0 0 0 / .45)); }
+.gp-bg.is-dark .gp-shade { background: radial-gradient(90% 90% at 50% 45%, rgb(0 0 0 / .12) 40%, rgb(0 0 0 / .55)); }
+.gp-bg.is-loading .gp-drawn { background: radial-gradient(110% 100% at 50% 40%, #1b2530 0%, #0d131a 70%, #080b0f 100%); }
+.gp-bg.is-loading.is-bright .gp-drawn { background: radial-gradient(110% 100% at 50% 40%, #35495e 0%, #1b2836 75%, #101820 100%); }
+
+/* The game's own interface, outlined where it really is (fractions from overlaysnap HUD). */
+.gp-hud > * { position: absolute; border: 1px solid rgb(255 255 255 / .28); background: rgb(8 12 16 / .55); box-sizing: border-box; }
+.gp-hud-score { display: flex; align-items: center; justify-content: space-evenly; padding: 0 .5cqw; }
+.gp-hud-score i, .gp-hud-chat i { display: block; height: .55cqw; border-radius: 1px; background: rgb(255 255 255 / .3); }
+.gp-hud-score i { width: 22%; }
+.gp-hud-chat { display: flex; flex-direction: column; justify-content: flex-end; gap: .8cqw; padding: .9cqw; background: rgb(8 12 16 / .3); }
+.gp-hud-chat i:nth-child(1) { width: 70%; } .gp-hud-chat i:nth-child(2) { width: 90%; } .gp-hud-chat i:nth-child(3) { width: 55%; }
+.gp-hud-map { background: linear-gradient(135deg, rgb(40 78 52 / .7), rgb(14 28 24 / .7) 55%, rgb(40 60 90 / .55)); }
+.gp-hud-map span { position: absolute; inset: 8%; border-left: 1px solid rgb(255 255 255 / .22); border-bottom: 1px solid rgb(255 255 255 / .22); }
+.gp-hud-bar { display: grid; grid-template-rows: 1fr auto auto; gap: .35cqw; padding: .5cqw .8cqw; }
+.gp-hud-slots { display: grid; grid-template-columns: repeat(6, 1fr); gap: .5cqw; }
+.gp-hud-slots i { border: 1px solid rgb(255 255 255 / .3); background: rgb(255 255 255 / .08); aspect-ratio: 1; }
+.gp-hud-hp, .gp-hud-mana { height: .75cqw; background: rgb(255 255 255 / .1); }
+.gp-hud-hp i, .gp-hud-mana i { display: block; height: 100%; }
+.gp-hud-hp i { width: 78%; background: rgb(86 190 112 / .8); }
+.gp-hud-mana i { width: 52%; background: rgb(70 130 220 / .8); }
+
+/* Loading screen: ten champion cards in two rows, the player's team on top. */
+.gp-loading { position: absolute; inset: 0; }
+.gp-cards { position: absolute; display: flex; }
+.gp-card { position: relative; aspect-ratio: 258 / 464; overflow: hidden; box-sizing: border-box; border: 2px solid rgb(255 255 255 / .2); background: linear-gradient(160deg, #2a3544, #151b24); container-type: inline-size; }
+.gp-cards.is-ally .gp-card { border-color: rgb(var(--accent-rgb) / .8); }
+.gp-cards.is-enemy .gp-card { border-color: var(--loss); }
+.gp-card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.gp-card-letter { position: absolute; inset: 0; display: grid; place-items: center; font: 600 30cqw/1 var(--font-display); color: rgb(255 255 255 / .35); }
+/* The game's own card, drawn small: the champion's name over the splash, then a dark plate with the runes, the
+   champion's round icon and the spells in one row, the player's name and a title. Positions are shares of the
+   measured 258 x 464 card, so the blocks can be placed against the real thing. */
+.gp-card-champ { position: absolute; left: 0; right: 0; top: 73.4%; text-align: center; font: 600 6.2cqw/1.2 var(--font-display); color: #f1e7d0; text-shadow: 0 1px 3px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 4cqw; }
+.gp-card-plate { position: absolute; left: 0; right: 0; top: 79.7%; bottom: 0; background: linear-gradient(180deg, rgb(8 12 16 / .55), #0a0d11 18%); }
+.gp-card-row { position: absolute; left: 0; right: 0; top: 0; height: 0; }
+.gp-card-row i { position: absolute; top: -5cqw; width: 11cqw; height: 11cqw; box-sizing: border-box; border-radius: 50%; border: .6cqw solid #a98a4f; background: #1a1f28; }
+.gp-card-row .is-rune { left: 7.5cqw; background: radial-gradient(circle, #d3a64a 0 22%, #1a1f28 26%); }
+.gp-card-row .is-rune2 { left: 15cqw; width: 7cqw; height: 7cqw; top: -1cqw; border-color: #3a4450; background: #2a2f4a; }
+.gp-card-row .is-icon { left: 50%; width: 19cqw; height: 19cqw; top: -9.5cqw; margin-left: -9.5cqw; border-width: .9cqw; background: linear-gradient(145deg, #6a3d8a, #25193a); }
+.gp-card-row .is-spell { width: 8.6cqw; height: 8.6cqw; border-radius: 1cqw; top: -4.3cqw; border: .5cqw solid #8d7440; background: linear-gradient(145deg, #d6c95a, #6d6a22); }
+.gp-card-row .is-spell1 { left: 69.5%; }
+.gp-card-row .is-spell2 { left: 80%; }
+.gp-card-name { position: absolute; left: 0; right: 0; top: 11.6%; text-align: center; font: 600 6.2cqw/1.2 var(--font-display); color: #f1e7d0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 4cqw; }
+.gp-card-title { position: absolute; left: 0; right: 0; top: 41%; text-align: center; font: 400 4.6cqw/1.2 var(--font-text); color: rgb(241 231 208 / .55); }
+.gp-card-crest { position: absolute; left: 50%; top: -1.4cqw; width: 6cqw; height: 6cqw; margin-left: -3cqw; transform: rotate(45deg); background: #c98c3a; border: .6cqw solid #f0c677; }
+.gp-cards.is-enemy .gp-card-crest { background: #2a9a78; border-color: #7be3bd; }
+.gp-loadbar { position: absolute; left: 22cqw; right: 22cqw; bottom: 4.4cqh; height: .5cqw; background: rgb(255 255 255 / .14); }
+.gp-loadbar i { display: block; width: 64%; height: 100%; background: rgb(255 255 255 / .6); }
+
+/* The panels. */
+.gp-stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.gp-panel { position: absolute; cursor: grab; touch-action: none; }
+.gp-panel * { user-select: none; -webkit-user-drag: none; }
+.gp-scale { position: absolute; left: 0; top: 0; width: max-content; transform-origin: 0 0; font-family: var(--font-text); font-size: 12px; color: var(--text); }
+.gp-panel::after { content: ""; position: absolute; inset: calc(-4px / var(--gp-k)); border: calc(1px / var(--gp-k)) solid transparent; border-radius: var(--r-lg); pointer-events: none; transition: border-color .2s var(--ease), box-shadow .2s var(--ease); }
+.gp-panel:hover::after { border-color: rgb(var(--accent-rgb) / .5); }
+.gp-panel.is-selected::after { border-color: var(--accent); box-shadow: 0 0 0 calc(3px / var(--gp-k)) rgb(var(--accent-rgb) / .22); }
+.gp-panel.is-dragging { cursor: grabbing; }
+.gp-view.is-readonly .gp-panel { cursor: default; }
+
+/* Guides and the readout live in screen pixels, over everything. */
+.gp-guides { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.gp-guide { position: absolute; background: var(--accent); }
+.gp-guide.is-x { top: 0; bottom: 0; width: 1px; margin-left: -.5px; }
+.gp-guide.is-y { left: 0; right: 0; height: 1px; margin-top: -.5px; }
+.gp-guide.is-third { background: rgb(var(--tint-rgb) / .6); }
+.gp-guide.is-panel { background: var(--success); }
+.gp-guide.is-hud { background: var(--warning); }
+.gp-guide.is-card { background: repeating-linear-gradient(var(--gp-dash, 90deg), var(--accent) 0 6px, transparent 6px 10px); }
+.gp-guide.is-card.is-y { --gp-dash: 90deg; }
+.gp-guide.is-card.is-x { --gp-dash: 180deg; }
+.gp-readout { position: absolute; z-index: 3; display: flex; flex-direction: column; gap: 2px; padding: 6px 9px; border: 1px solid var(--line-2); border-radius: var(--r-sm); background: var(--s3); color: var(--text); font: 11px/1.3 var(--font-text); white-space: nowrap; pointer-events: none; }
+.gp-readout b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.gp-readout span { color: var(--text-3); font-variant-numeric: tabular-nums; }
+.gp-readout[hidden] { display: none; }

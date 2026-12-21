@@ -10,6 +10,7 @@ mod champselect;
 mod companion;
 mod history;
 mod login_control;
+mod gameoverlay;
 mod live;
 mod music;
 mod notify;
@@ -1712,12 +1713,19 @@ fn main() {
             champselect::champ_select_state,
             champselect::build_prefs,
             champselect::set_build_prefs,
+            champselect::last_pick_get,
+            champselect::last_pick_set,
             champselect::build_assets,
             champselect::champion_build,
+            champselect::build_plan,
             champselect::lane_suggestions,
             champselect::apply_build,
+            champselect::pro_builds,
+            champselect::pro_detail,
+            champselect::apply_pro_build,
             live::live_game_state,
             live::live_stats,
+            live::champion_summary,
             recorder::recorder_prefs,
             recorder::convert_info,
             recorder::save_highlights,
@@ -1798,6 +1806,28 @@ fn main() {
             overlay::overlay_drag,
             overlay::overlay_unlock,
             overlay::overlay_reset,
+            gameoverlay::game_overlay_prefs,
+            gameoverlay::set_game_overlay_general,
+            gameoverlay::set_game_overlay_stage,
+            gameoverlay::set_game_overlay_positions,
+            gameoverlay::game_overlay_state,
+            gameoverlay::game_overlay_data,
+            gameoverlay::game_overlay_fit,
+            gameoverlay::game_overlay_drag,
+            gameoverlay::game_overlay_unlock,
+            gameoverlay::game_overlay_timers,
+            gameoverlay::game_overlay_spell_click,
+            gameoverlay::game_overlay_haste_mark,
+            gameoverlay::game_overlay_spell_zones,
+            gameoverlay::game_overlay_reset,
+            gameoverlay::game_overlay_profile,
+            gameoverlay::game_overlay_monitors,
+            gameoverlay::game_overlay_place_info,
+            gameoverlay::game_overlay_place_open,
+            gameoverlay::game_overlay_place_close,
+            gameoverlay::game_overlay_background,
+            gameoverlay::game_overlay_background_choose,
+            gameoverlay::game_overlay_background_clear,
             companion::accounts_overview,
             replays::replays_list,
             replays::replay_set_keep,
@@ -1873,6 +1903,17 @@ fn main() {
                             .header("Cache-Control", "max-age=604800")
                             .header("Access-Control-Allow-Origin", "*")
                             .body(bytes),
+                        None => tauri::http::Response::builder().status(404).body(Vec::new()),
+                    };
+                    if let Ok(response) = response {
+                        responder.respond(response);
+                    }
+                    return;
+                }
+                // The picture the user chose for the overlay editor's background (kept in the app's data folder).
+                if path == "/x-ovbg/background" {
+                    let response = match gameoverlay::background_bytes() {
+                        Some((bytes, mime)) => tauri::http::Response::builder().header("Content-Type", mime).header("Cache-Control", "max-age=604800").body(bytes),
                         None => tauri::http::Response::builder().status(404).body(Vec::new()),
                     };
                     if let Ok(response) = response {
@@ -1964,6 +2005,7 @@ fn main() {
             updater::spawn(app.handle().clone(), Arc::clone(&shared));
             champselect::spawn_watcher(app.handle().clone());
             live::spawn(app.handle().clone());
+            gameoverlay::spawn(app.handle().clone());
             recorder::spawn(app.handle().clone());
             notify::spawn(app.handle().clone(), Arc::clone(&shared));
             autoaccept::spawn(app.handle().clone());
