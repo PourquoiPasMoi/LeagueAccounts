@@ -3,7 +3,7 @@
 //! sound sessions of our own WebView2 are labelled here instead. Sessions of
 //! other apps are never touched.
 
-use crate::recorder::audio::process_list;
+use crate::recorder::audio::{process_list, webview_process};
 use std::collections::HashSet;
 use std::time::Duration;
 use windows::core::{Interface, Result, HSTRING, PWSTR};
@@ -32,7 +32,7 @@ pub fn spawn() {
     });
 }
 
-/// Labels the new sessions of our process tree; returns how many. `others`
+/// Labels the new sessions of our processes; returns how many. `others`
 /// remembers the processes that are not ours, so that the process list is
 /// read only when an unknown one plays sound.
 pub fn label(icon: &HSTRING, others: &mut HashSet<u32>) -> Result<usize> {
@@ -59,10 +59,12 @@ pub fn label(icon: &HSTRING, others: &mut HashSet<u32>) -> Result<usize> {
     if unknown.is_empty() {
         return Ok(0);
     }
+    // Nothing is judged before our WebView2 is known.
+    let Some(webview) = webview_process() else { return Ok(0) };
     let Some(processes) = process_list() else { return Ok(0) };
     let mut labelled = 0;
     for (pid, session) in unknown {
-        if !is_ours(pid, &processes) {
+        if !is_ours(pid, webview, &processes) {
             others.insert(pid);
             continue;
         }
@@ -84,11 +86,11 @@ fn is_empty(text: PWSTR) -> bool {
     }
 }
 
-/// This process or one it started, directly or not.
-fn is_ours(mut pid: u32, processes: &[(u32, u32, String)]) -> bool {
+/// This process, our WebView2, or one they started, directly or not.
+fn is_ours(mut pid: u32, webview: u32, processes: &[(u32, u32, String)]) -> bool {
     let me = std::process::id();
     for _ in 0..8 {
-        if pid == me {
+        if pid == me || pid == webview {
             return true;
         }
         match processes.iter().find(|(id, _, _)| *id == pid) {

@@ -15,6 +15,7 @@ use super::encoder::{AUDIO_CHANNELS, AUDIO_RATE};
 use super::gate::{self, NoiseGate};
 use std::collections::VecDeque;
 use std::mem::ManuallyDrop;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Instant;
 use windows::core::{implement, Interface, Ref, Result, HRESULT, PCWSTR};
 use windows::Win32::Foundation::{CloseHandle, E_FAIL, HANDLE};
@@ -203,8 +204,20 @@ pub fn music_sound() -> Result<AudioSource> {
     process_sound("music", webview_process().ok_or_else(fail)?)
 }
 
-/// This app's WebView2 browser process: an msedgewebview2.exe whose parent is us.
-fn webview_process() -> Option<u32> {
+/// Our WebView2 browser process, as the window reports it (0 = not known yet).
+static WEBVIEW: AtomicU32 = AtomicU32::new(0);
+
+pub fn set_webview_process(pid: u32) {
+    WEBVIEW.store(pid, Ordering::Relaxed);
+}
+
+/// This app's WebView2 browser process. Its parent is not always us: after an
+/// update the new app takes over the browser process the old one started.
+pub(crate) fn webview_process() -> Option<u32> {
+    let known = WEBVIEW.load(Ordering::Relaxed);
+    if known != 0 {
+        return Some(known);
+    }
     let me = std::process::id();
     process_list()?.into_iter().find(|(_, parent, name)| *parent == me && name == "msedgewebview2.exe").map(|(pid, _, _)| pid)
 }

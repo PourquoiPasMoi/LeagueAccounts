@@ -1,5 +1,35 @@
 [
  {
+  "version": "5.31.2",
+  "date": "2026-12-22",
+  "items": {
+   "en": [
+    "Fixed: after the app updated itself, the Windows volume mixer still showed \"Microsoft Edge WebView2\", and the music wave and the music recording track could miss the sound until the next start."
+   ],
+   "tr": [
+    "Düzeltildi: uygulama kendini güncelledikten sonra Windows ses karıştırıcısı hâlâ \"Microsoft Edge WebView2\" gösteriyordu; müzik dalgası ve müzik kayıt parçası da bir sonraki başlatmaya kadar sesi alamayabiliyordu."
+   ],
+   "de": [
+    "Behoben: Nach einem Update der App zeigte der Windows-Lautstärkemixer weiterhin „Microsoft Edge WebView2“, und die Musikwelle und die Musikspur der Aufnahme konnten bis zum nächsten Start ohne Ton bleiben."
+   ],
+   "es": [
+    "Corregido: tras actualizarse la app, el mezclador de volumen de Windows seguía mostrando «Microsoft Edge WebView2», y la onda de música y la pista de música de la grabación podían quedarse sin sonido hasta el siguiente inicio."
+   ],
+   "fr": [
+    "Corrigé : après une mise à jour de l'application, le mélangeur de volume de Windows affichait encore « Microsoft Edge WebView2 », et l'onde musicale et la piste musique des enregistrements pouvaient rester sans son jusqu'au prochain démarrage."
+   ],
+   "pt": [
+    "Corrigido: depois de o app se atualizar, o misturador de volume do Windows ainda mostrava \"Microsoft Edge WebView2\", e a onda da música e a faixa de música da gravação podiam ficar sem som até o próximo início."
+   ],
+   "zh": [
+    "已修复：应用自我更新后，Windows 音量合成器仍显示“Microsoft Edge WebView2”，并且音乐波形和录制的音乐音轨可能在下次启动前没有声音。"
+   ],
+   "zhTw": [
+    "已修正：應用程式自我更新後，Windows 音量混合程式仍顯示「Microsoft Edge WebView2」，且音樂波形與錄製的音樂音軌可能在下次啟動前沒有聲音。"
+   ]
+  }
+ },
+ {
   "version": "5.31.1",
   "date": "2026-12-22",
   "items": {

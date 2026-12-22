@@ -1986,6 +1986,13 @@ fn main() {
             if let Some(window) = app.get_webview_window("main") {
                 round_corners(&window);
                 music::gentle::setup(&window);
+                let _ = window.with_webview(|webview| {
+                    let mut pid = 0;
+                    // SAFETY: WebView thread; the number is written before the call returns.
+                    if unsafe { webview.controller().CoreWebView2().and_then(|core| core.BrowserProcessId(&mut pid)) }.is_ok() {
+                        leagueaccounts::recorder::audio::set_webview_process(pid);
+                    }
+                });
                 // The window opens at its configured size, which is 100%.
                 scale::apply(&window, 100, ui_scale);
                 // Started with Windows and "start minimized": only the tray icon
