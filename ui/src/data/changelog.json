@@ -1,5 +1,35 @@
 [
  {
+  "version": "5.31.1",
+  "date": "2026-12-22",
+  "items": {
+   "en": [
+    "Windows' volume mixer now shows the app's sound as \"League Companion\" with its icon, instead of \"Microsoft Edge WebView2\"."
+   ],
+   "tr": [
+    "Windows ses karıştırıcısı artık uygulamanın sesini \"Microsoft Edge WebView2\" yerine simgesiyle birlikte \"League Companion\" olarak gösteriyor."
+   ],
+   "de": [
+    "Der Windows-Lautstärkemixer zeigt den Ton der App jetzt als „League Companion“ mit ihrem Symbol statt als „Microsoft Edge WebView2“."
+   ],
+   "es": [
+    "El mezclador de volumen de Windows ahora muestra el sonido de la app como «League Companion» con su icono, en lugar de «Microsoft Edge WebView2»."
+   ],
+   "fr": [
+    "Le mélangeur de volume de Windows affiche désormais le son de l'application sous le nom « League Companion » avec son icône, au lieu de « Microsoft Edge WebView2 »."
+   ],
+   "pt": [
+    "O misturador de volume do Windows agora mostra o som do app como \"League Companion\" com o seu ícone, em vez de \"Microsoft Edge WebView2\"."
+   ],
+   "zh": [
+    "Windows 音量合成器现在以“League Companion”及其图标显示本应用的声音，而不再是“Microsoft Edge WebView2”。"
+   ],
+   "zhTw": [
+    "Windows 音量混合程式現在以「League Companion」及其圖示顯示本應用程式的聲音，而不再是「Microsoft Edge WebView2」。"
+   ]
+  }
+ },
+ {
   "version": "5.31.0",
   "date": "2026-12-21",
   "items": {

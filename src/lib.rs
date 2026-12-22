@@ -44,6 +44,8 @@ pub mod rank_fetcher;
 pub mod riot_client;
 pub mod self_update;
 #[cfg(windows)]
+pub mod sound_name;
+#[cfg(windows)]
 pub mod toast;
 pub mod updates;
 pub mod vn_hosts;

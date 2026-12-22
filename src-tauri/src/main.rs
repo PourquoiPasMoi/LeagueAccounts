@@ -2012,6 +2012,7 @@ fn main() {
             replays::spawn(app.handle().clone());
             history::spawn(app.handle().clone());
             remote::spawn(app.handle().clone());
+            leagueaccounts::sound_name::spawn();
             let handle = app.handle().clone();
             thread::spawn(move || migrate_autostart(&handle));
             Ok(())

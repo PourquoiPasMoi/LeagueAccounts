@@ -169,7 +169,7 @@ pub fn discord_sound() -> Result<AudioSource> {
 }
 
 /// Every process as (pid, parent pid, lowercase exe name). Only listed, never opened.
-fn process_list() -> Option<Vec<(u32, u32, String)>> {
+pub(crate) fn process_list() -> Option<Vec<(u32, u32, String)>> {
     use windows::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS};
     let snapshot = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) }.ok()?;
     let mut processes: Vec<(u32, u32, String)> = Vec::new();
