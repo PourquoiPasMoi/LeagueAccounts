@@ -1,5 +1,35 @@
 [
  {
+  "version": "5.31.3",
+  "date": "2026-12-22",
+  "items": {
+   "en": [
+    "Fixed: with the Windows volume mixer already open, the app's sound still appeared as \"Microsoft Edge WebView2\". The name is now set the moment the sound starts, and the app takes one line in the mixer instead of two."
+   ],
+   "tr": [
+    "Düzeltildi: Windows ses karıştırıcısı zaten açıkken uygulamanın sesi hâlâ \"Microsoft Edge WebView2\" olarak görünüyordu. Ad artık ses başladığı anda ayarlanıyor ve uygulama karıştırıcıda iki yerine tek satır kaplıyor."
+   ],
+   "de": [
+    "Behoben: Bei bereits geöffnetem Windows-Lautstärkemixer erschien der Ton der App weiterhin als „Microsoft Edge WebView2“. Der Name wird jetzt gesetzt, sobald der Ton beginnt, und die App belegt im Mixer eine Zeile statt zwei."
+   ],
+   "es": [
+    "Corregido: con el mezclador de volumen de Windows ya abierto, el sonido de la app seguía apareciendo como «Microsoft Edge WebView2». Ahora el nombre se pone en cuanto empieza el sonido, y la app ocupa una sola línea en el mezclador en lugar de dos."
+   ],
+   "fr": [
+    "Corrigé : lorsque le mélangeur de volume de Windows était déjà ouvert, le son de l'application apparaissait encore comme « Microsoft Edge WebView2 ». Le nom est maintenant défini dès le début du son, et l'application n'occupe plus qu'une ligne au lieu de deux."
+   ],
+   "pt": [
+    "Corrigido: com o misturador de volume do Windows já aberto, o som do app ainda aparecia como \"Microsoft Edge WebView2\". Agora o nome é definido assim que o som começa, e o app ocupa uma linha no misturador em vez de duas."
+   ],
+   "zh": [
+    "已修复：当 Windows 音量合成器已打开时，本应用的声音仍显示为“Microsoft Edge WebView2”。现在声音一开始就会设置名称，并且本应用在合成器中只占一行，而不是两行。"
+   ],
+   "zhTw": [
+    "已修正：當 Windows 音量混合程式已開啟時，本應用程式的聲音仍顯示為「Microsoft Edge WebView2」。現在聲音一開始就會設定名稱，且本應用程式在混合程式中只佔一行，而不是兩行。"
+   ]
+  }
+ },
+ {
   "version": "5.31.2",
   "date": "2026-12-22",
   "items": {

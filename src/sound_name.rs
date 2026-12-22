@@ -3,17 +3,21 @@
 //! sound sessions of our own WebView2 are labelled here instead. Sessions of
 //! other apps are never touched.
 
-use crate::recorder::audio::{process_list, webview_process};
-use std::collections::HashSet;
+use crate::recorder::audio::{device_id, process_list, webview_process};
+use std::collections::{HashMap, HashSet};
 use std::time::Duration;
-use windows::core::{Interface, Result, HSTRING, PWSTR};
+use windows::core::{implement, Interface, Ref, Result, GUID, HSTRING, PWSTR};
 use windows::Win32::Media::Audio::{
-    eRender, IAudioSessionControl, IAudioSessionControl2, IAudioSessionManager2, IMMDeviceEnumerator, MMDeviceEnumerator, DEVICE_STATE_ACTIVE,
+    eRender, IAudioSessionControl, IAudioSessionControl2, IAudioSessionManager2, IAudioSessionNotification,
+    IAudioSessionNotification_Impl, IMMDeviceEnumerator, MMDeviceEnumerator, DEVICE_STATE_ACTIVE,
 };
 use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CoTaskMemFree, CLSCTX_ALL, COINIT_MULTITHREADED};
 
 const NAME: &str = "League Companion";
-/// A session appears when sound first plays, or moves to another device.
+const GROUP: GUID = GUID::from_u128(0x6c1f0b52_9d0e_4b7a_a3c4_5e2d81f7a960);
+/// Sessions are labelled the moment Windows creates them: an open volume mixer
+/// reads the name once and never again. The slow round finds new output
+/// devices and anything the notification missed.
 const EVERY: Duration = Duration::from_secs(3);
 
 /// Keeps our sessions labelled for as long as the app runs.
@@ -25,11 +29,111 @@ pub fn spawn() {
             let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
         }
         let mut others = HashSet::new();
+        let mut watched: HashMap<String, Watch> = HashMap::new();
         loop {
+            let _ = watch_devices(&icon, &mut watched);
             let _ = label(&icon, &mut others);
             std::thread::sleep(EVERY);
         }
     });
+}
+
+/// Told by Windows about every new session of one output device.
+#[implement(IAudioSessionNotification)]
+struct Created {
+    icon: HSTRING,
+}
+
+impl IAudioSessionNotification_Impl for Created_Impl {
+    fn OnSessionCreated(&self, session: Ref<IAudioSessionControl>) -> Result<()> {
+        let Some(session) = session.as_ref() else { return Ok(()) };
+        let details = session.cast::<IAudioSessionControl2>()?;
+        let pid = unsafe { details.GetProcessId()? };
+        // An open mixer reads the name at the same moment: this has to be
+        // quicker than listing the processes. Only WebView2 is looked at,
+        // never the process of another program or a game.
+        if pid == std::process::id() || (is_webview(&details) && parent(pid).is_some_and(|parent| Some(parent) == webview_process())) {
+            set_label(session, &self.icon)?;
+        }
+        Ok(())
+    }
+}
+
+/// Whether the session belongs to a WebView2 process; its identifier holds the exe's path.
+fn is_webview(session: &IAudioSessionControl2) -> bool {
+    unsafe {
+        let Ok(text) = session.GetSessionIdentifier() else { return false };
+        let found = text.to_string().is_ok_and(|text| text.to_ascii_lowercase().contains("\\msedgewebview2.exe"));
+        CoTaskMemFree(Some(text.0 as *const _));
+        found
+    }
+}
+
+/// The process that started this one.
+fn parent(pid: u32) -> Option<u32> {
+    use windows_sys::Wdk::System::Threading::{NtQueryInformationProcess, ProcessBasicInformation};
+    use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
+    // SAFETY: a query-only handle, closed below; the structure has the size given.
+    unsafe {
+        let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if handle.is_null() {
+            return None;
+        }
+        // PROCESS_BASIC_INFORMATION: six pointer-sized fields, the last one is the parent's id.
+        let mut info = [0usize; 6];
+        let status = NtQueryInformationProcess(handle, ProcessBasicInformation, (&raw mut info).cast(), std::mem::size_of_val(&info) as u32, std::ptr::null_mut());
+        CloseHandle(handle);
+        (status >= 0).then_some(info[5] as u32)
+    }
+}
+
+/// One device's notification, registered for as long as this lives.
+struct Watch {
+    manager: IAudioSessionManager2,
+    created: IAudioSessionNotification,
+}
+
+impl Drop for Watch {
+    fn drop(&mut self) {
+        let _ = unsafe { self.manager.UnregisterSessionNotification(&self.created) };
+    }
+}
+
+/// Registers the output devices that are not watched yet, forgets the gone ones.
+fn watch_devices(icon: &HSTRING, watched: &mut HashMap<String, Watch>) -> Result<()> {
+    unsafe {
+        let enumerator: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;
+        let devices = enumerator.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE)?;
+        let mut present = HashSet::new();
+        for index in 0..devices.GetCount()? {
+            let Ok(device) = devices.Item(index) else { continue };
+            let id = device_id(&device);
+            present.insert(id.clone());
+            // A manager that stopped answering (the sound service restarted) is replaced.
+            if watched.get(&id).is_some_and(|watch| watch.manager.GetSessionEnumerator().is_ok()) {
+                continue;
+            }
+            watched.remove(&id);
+            let Ok(manager) = device.Activate::<IAudioSessionManager2>(CLSCTX_ALL, None) else { continue };
+            let created: IAudioSessionNotification = Created { icon: icon.clone() }.into();
+            // Windows sends nothing before the sessions were listed once.
+            if manager.RegisterSessionNotification(&created).is_ok() && manager.GetSessionEnumerator().and_then(|sessions| sessions.GetCount()).is_ok() {
+                watched.insert(id, Watch { manager, created });
+            }
+        }
+        watched.retain(|id, _| present.contains(id));
+    }
+    Ok(())
+}
+
+fn set_label(session: &IAudioSessionControl, icon: &HSTRING) -> Result<()> {
+    unsafe {
+        session.SetDisplayName(&HSTRING::from(NAME), std::ptr::null())?;
+        session.SetIconPath(icon, std::ptr::null())?;
+        // One line in the mixer, not one per process of ours.
+        session.SetGroupingParam(&GROUP, std::ptr::null())
+    }
 }
 
 /// Labels the new sessions of our processes; returns how many. `others`
@@ -68,10 +172,7 @@ pub fn label(icon: &HSTRING, others: &mut HashSet<u32>) -> Result<usize> {
             others.insert(pid);
             continue;
         }
-        unsafe {
-            session.SetDisplayName(&HSTRING::from(NAME), std::ptr::null())?;
-            session.SetIconPath(icon, std::ptr::null())?;
-        }
+        set_label(&session, icon)?;
         labelled += 1;
     }
     Ok(labelled)

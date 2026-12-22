@@ -292,7 +292,7 @@ pub struct CaptureDevice {
     pub communications: bool,
 }
 
-fn device_id(device: &IMMDevice) -> String {
+pub(crate) fn device_id(device: &IMMDevice) -> String {
     unsafe { device.GetId().ok().and_then(|id| { let text = id.to_string().ok(); windows::Win32::System::Com::CoTaskMemFree(Some(id.0 as *const _)); text }) }.unwrap_or_default()
 }
 
