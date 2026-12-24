@@ -1,5 +1,35 @@
 [
  {
+  "version": "5.32.0",
+  "date": "2026-12-24",
+  "items": {
+   "en": [
+    "New: League cursors. In Settings › Theme, under Mouse pointer, choose League's current pointers or the legacy ones for this window. Off by default; League of Legends must be installed on this PC."
+   ],
+   "tr": [
+    "Yeni: League imleçleri. Ayarlar › Tema içinde Fare imleci bölümünden bu pencere için League'in güncel ya da eski imleçlerini seç. Varsayılan olarak kapalıdır; League of Legends bu bilgisayarda kurulu olmalı."
+   ],
+   "de": [
+    "Neu: League-Mauszeiger. Unter Einstellungen › Design bei Mauszeiger wählst du für dieses Fenster die aktuellen oder die klassischen Zeiger von League. Standardmäßig aus; League of Legends muss auf diesem PC installiert sein."
+   ],
+   "es": [
+    "Novedad: punteros de League. En Ajustes › Tema, en Puntero del ratón, elige para esta ventana los punteros actuales de League o los clásicos. Desactivado por defecto; League of Legends debe estar instalado en este PC."
+   ],
+   "fr": [
+    "Nouveau : les pointeurs de League. Dans Paramètres › Thème, sous Pointeur de la souris, choisissez pour cette fenêtre les pointeurs actuels de League ou les anciens. Désactivé par défaut ; League of Legends doit être installé sur ce PC."
+   ],
+   "pt": [
+    "Novidade: ponteiros do League. Em Definições › Tema, em Ponteiro do rato, escolhe para esta janela os ponteiros atuais do League ou os antigos. Desligado por predefinição; o League of Legends tem de estar instalado neste PC."
+   ],
+   "zh": [
+    "新增：《英雄联盟》指针。在“设置 › 主题”的“鼠标指针”中，可为本窗口选择游戏当前的指针或经典指针。默认关闭；需要在本机安装《英雄联盟》。"
+   ],
+   "zhTw": [
+    "新增：《英雄聯盟》游標。在「設定 › 主題」的「滑鼠游標」中，可為本視窗選擇遊戲目前的游標或經典游標。預設關閉；需要在這台電腦上安裝《英雄聯盟》。"
+   ]
+  }
+ },
+ {
   "version": "5.31.3",
   "date": "2026-12-22",
   "items": {

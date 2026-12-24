@@ -233,6 +233,12 @@ async fn blocking<T: Send + 'static>(work: impl FnOnce() -> CommandResult<T> + S
     tauri::async_runtime::spawn_blocking(work).await.map_err(|_| fail("operation_failed"))?
 }
 
+/// Whether League's mouse pointers can be shown: the game is installed and its art was found.
+#[tauri::command]
+async fn cursors_available() -> CommandResult<bool> {
+    blocking(|| Ok(leagueaccounts::cursors::available())).await
+}
+
 #[tauri::command]
 async fn bootstrap(app: AppHandle, state: AppState<'_>) -> CommandResult<Bootstrap> {
     let state = Arc::clone(&state);
@@ -1665,6 +1671,7 @@ fn main() {
         ))
         .invoke_handler(tauri::generate_handler![
             bootstrap,
+            cursors_available,
             history::archive_insights,
             history::full_history_start,
             history::full_history_stop,
@@ -1903,6 +1910,17 @@ fn main() {
                             .header("Cache-Control", "max-age=604800")
                             .header("Access-Control-Allow-Origin", "*")
                             .body(bytes),
+                        None => tauri::http::Response::builder().status(404).body(Vec::new()),
+                    };
+                    if let Ok(response) = response {
+                        responder.respond(response);
+                    }
+                    return;
+                }
+                // League's mouse pointers: x-cursor/<design>/<shape>-<size>.png, from the game on this PC.
+                if let Some(name) = path.trim_start_matches('/').strip_prefix("x-cursor/") {
+                    let response = match leagueaccounts::cursors::picture(name) {
+                        Some(bytes) => tauri::http::Response::builder().header("Content-Type", "image/png").header("Cache-Control", "max-age=604800").body(bytes),
                         None => tauri::http::Response::builder().status(404).body(Vec::new()),
                     };
                     if let Ok(response) = response {

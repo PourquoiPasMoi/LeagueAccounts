@@ -1,0 +1,45 @@
+/* League cursors (Settings > Theme; cursor.ts). `html[data-cursor="new|legacy"]` swaps the Windows pointer for the
+   game's own art over this window only. The pictures come from `lacache` x-cursor/<design>/<shape>-<size>.png; when
+   one cannot be read, the Windows pointer named after the comma is used.
+   Every `cursor: pointer` and `cursor: default` of the app's style sheets is turned into var(--cursor-pointer) and
+   var(--cursor-default) at build time (vite.config.ts). Text fields, resize, drag and "not allowed" pointers stay
+   Windows' own. The two numbers after a picture are its tip, measured on the art at 32 px.
+   Imported by main.ts only: the tray and overlay pages keep the Windows pointer. */
+
+:root {
+  --lc-new-arrow: image-set(url("http://lacache.localhost/x-cursor/new/arrow-32.png") 1x, url("http://lacache.localhost/x-cursor/new/arrow-48.png") 1.5x, url("http://lacache.localhost/x-cursor/new/arrow-64.png") 2x);
+  --lc-new-hand: image-set(url("http://lacache.localhost/x-cursor/new/hand-32.png") 1x, url("http://lacache.localhost/x-cursor/new/hand-48.png") 1.5x, url("http://lacache.localhost/x-cursor/new/hand-64.png") 2x);
+  --lc-legacy-arrow: image-set(url("http://lacache.localhost/x-cursor/legacy/arrow-32.png") 1x, url("http://lacache.localhost/x-cursor/legacy/arrow-48.png") 1.5x, url("http://lacache.localhost/x-cursor/legacy/arrow-64.png") 2x);
+  --lc-legacy-hand: image-set(url("http://lacache.localhost/x-cursor/legacy/hand-32.png") 1x, url("http://lacache.localhost/x-cursor/legacy/hand-48.png") 1.5x, url("http://lacache.localhost/x-cursor/legacy/hand-64.png") 2x);
+}
+
+html[data-cursor="new"] { --cursor-default: var(--lc-new-arrow) 1 1, default; --cursor-pointer: var(--lc-new-hand) 1 1, pointer; }
+html[data-cursor="legacy"] { --cursor-default: var(--lc-legacy-arrow) 5 7, default; --cursor-pointer: var(--lc-legacy-hand) 5 7, pointer; }
+html[data-cursor] { cursor: var(--cursor-default, default); }
+
+/* The browser gives these their own Windows pointer. No specificity: any rule of the app still wins. */
+:where(html[data-cursor]) :where(button, label, select, input[type="checkbox"], input[type="radio"], input[type="range"], input[type="file"], input[type="button"], input[type="submit"], input[type="reset"], input[type="color"]) { cursor: var(--cursor-default, default); }
+:where(html[data-cursor]) :where(a[href]) { cursor: var(--cursor-pointer, pointer); }
+:where(html[data-cursor]) :where([contenteditable]:not([contenteditable="false"])) { cursor: text; }
+
+/* Theme page: each choice shows its two pointers; over the pictures the arrow can be tried, around them the hand. */
+.cursor-pick { display: inline-flex; justify-self: start; width: fit-content; margin: 8px 0 4px; }
+.cursor-pick button { display: grid; justify-items: center; gap: 6px; min-width: 112px; padding: 10px 14px 8px; }
+.cursor-pick button:disabled { opacity: .45; }
+.cursor-pick button:not(:disabled):active .cursor-sample { transform: scale(.94); }
+.cursor-pick button:not(:disabled):hover .cursor-sample { transform: translateY(-2px); }
+.cursor-sample { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 76px; height: 32px; transition: transform .25s var(--spring); }
+.cursor-sample i { width: 32px; height: 32px; background: center / 32px 32px no-repeat; }
+.cursor-sample.is-new .cs-arrow { background-image: var(--lc-new-arrow); }
+.cursor-sample.is-new .cs-hand { background-image: var(--lc-new-hand); }
+.cursor-sample.is-legacy .cs-arrow { background-image: var(--lc-legacy-arrow); }
+.cursor-sample.is-legacy .cs-hand { background-image: var(--lc-legacy-hand); }
+.cursor-pick button:disabled .cursor-sample i { visibility: hidden; }
+.cursor-pick [data-cursor-pick="off"]:not(:disabled) { cursor: var(--cursor-windows, pointer); }
+.cursor-pick [data-cursor-pick="off"] .cursor-sample { cursor: var(--cursor-windows, default); }
+.cursor-pick [data-cursor-pick="new"]:not(:disabled) { cursor: var(--lc-new-hand) 1 1, pointer; }
+.cursor-pick [data-cursor-pick="new"]:not(:disabled) .cursor-sample { cursor: var(--lc-new-arrow) 1 1, default; }
+.cursor-pick [data-cursor-pick="legacy"]:not(:disabled) { cursor: var(--lc-legacy-hand) 5 7, pointer; }
+.cursor-pick [data-cursor-pick="legacy"]:not(:disabled) .cursor-sample { cursor: var(--lc-legacy-arrow) 5 7, default; }
+:root[data-design="clean"] .settings-page > .theme-cursor { column-span: all; }
+@media (prefers-reduced-motion: reduce) { .cursor-sample { transition: none; } .cursor-pick button:hover .cursor-sample, .cursor-pick button:active .cursor-sample { transform: none !important; } }

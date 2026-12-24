@@ -22,6 +22,7 @@ import "./companion.css";
 import "./patchnotes.css";
 import "./teamview.css";
 import "./themepage.css";
+import "./cursor.css";
 // Final layer of the design: must stay the last stylesheet.
 import "./polish.css";
 import "./dock.css";
@@ -48,6 +49,7 @@ import { wireGameOverlaySettings } from "./gameoverlaysettings";
 import { BACKGROUNDS, OPACITY_MAX, OPACITY_MIN, opacityOf, readBackground, type BackgroundId } from "./bg/prefs";
 import { DESIGNS, TONES, design, setDesign, setTone, tone, type Design, type Tone } from "./design";
 import { wireTooltips } from "./tooltips";
+import { cursorGroup, wireCursorSettings } from "./cursor";
 import { failStartup, revealApp } from "./startup";
 import { availableRelease, checkUpdateNow, installUpdate, launchUpdate, wireUpdates } from "./update";
 import { openChangelog, showChangelogAfterUpdate } from "./changelog";
@@ -1109,6 +1111,7 @@ async function openSettings(): Promise<void> {
               ).join("")}</div>
             </div>
           </div>
+          ${cursorGroup()}
           <div class="settings-group theme-bg" data-theme-bg>
             <h4 class="settings-group-title">${esc(t("theme.background"))}</h4>
             <p class="settings-note">${esc(t("theme.backgroundHint"))}</p>
@@ -1541,6 +1544,7 @@ async function openSettings(): Promise<void> {
         root.querySelectorAll<HTMLElement>("[data-design-pick]").forEach((other) => other.setAttribute("aria-checked", String(other === tile)));
         root.querySelector<HTMLElement>("[data-design-tone]")!.hidden = design() !== "clean";
       });
+      wireCursorSettings(root);
       const themeBox = root.querySelector<HTMLElement>("[data-theme-bg]");
       if (themeBox) {
         const range = themeBox.querySelector<HTMLInputElement>('[name="themeOpacity"]')!;

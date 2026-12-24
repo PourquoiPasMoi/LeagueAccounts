@@ -832,6 +832,8 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
 export const api = {
   bootstrap: () => call<Bootstrap>("bootstrap"),
   appReady: () => call<boolean>("app_ready"),
+  /** True when League is installed and its pointer art can be read (the League cursors). */
+  cursorsAvailable: () => call<boolean>("cursors_available"),
   listAccounts: () => call<AccountView[]>("list_accounts"),
   addAccount: (input: NewAccount) => call<AccountView>("add_account", { input }),
   multiAdd: (text: string, region: string, locale: string | null) =>

@@ -53,6 +53,8 @@ import {
   Bug,
   Layers,
   type IconNode,
+  MousePointer2,
+  Pointer,
 } from "lucide";
 
 const ICONS: Record<string, IconNode> = {
@@ -109,6 +111,8 @@ const ICONS: Record<string, IconNode> = {
   trophy: Trophy,
   bug: Bug,
   layers: Layers,
+  "mouse-pointer": MousePointer2,
+  pointer: Pointer,
 };
 
 const attrs = (values: Record<string, string | number | undefined>): string =>

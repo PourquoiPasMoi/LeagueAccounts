@@ -2,12 +2,13 @@
 //! from the installed client's archive on this PC. Nothing is downloaded and
 //! nothing is shipped with the app: without League installed there are none.
 //!
-//! The client keeps its page files in `.wad` archives. Each entry is found by
-//! the xxHash64 of its lower-case path; the videos are stored uncompressed.
+//! The client and the game keep their files in `.wad` archives. Each entry is
+//! found by the xxHash64 of its lower-case path; the videos are stored
+//! uncompressed, the game's pictures (see `cursors`) zstd-packed.
 
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
-use std::path::PathBuf;
+use std::path::Path;
 
 const ARCHIVE: &str = r"Plugins\rcp-fe-lol-static-assets\assets.wad";
 const FOLDER: &str = "plugins/rcp-fe-lol-static-assets/global/default/videos/ranked/";
@@ -31,11 +32,14 @@ pub fn ranked_clip(name: &str) -> Option<Vec<u8>> {
         return None;
     }
     let archive = crate::game_settings::install_dir()?.join(ARCHIVE);
-    entry(&archive, xxh64(format!("{FOLDER}{name}").as_bytes()))
+    let bytes = entry(&archive, xxh64(format!("{FOLDER}{name}").as_bytes()), MAX_BYTES)?;
+    // A WebM (Matroska) file starts with this mark.
+    bytes.starts_with(&[0x1a, 0x45, 0xdf, 0xa3]).then_some(bytes)
 }
 
-/// One uncompressed entry of a version 3 archive.
-fn entry(archive: &PathBuf, wanted: u64) -> Option<Vec<u8>> {
+/// One entry of a version 3 archive, unpacked: stored as it is (type 0) or
+/// zstd-packed (type 3). `max` bounds both its packed and unpacked size.
+pub(crate) fn entry(archive: &Path, wanted: u64, max: u32) -> Option<Vec<u8>> {
     let mut file = File::open(archive).ok()?;
     let mut head = [0u8; 272];
     file.read_exact(&mut head).ok()?;
@@ -52,19 +56,23 @@ fn entry(archive: &PathBuf, wanted: u64) -> Option<Vec<u8>> {
     let at = u32::from_le_bytes(row[8..12].try_into().ok()?);
     let stored = u32::from_le_bytes(row[12..16].try_into().ok()?);
     let size = u32::from_le_bytes(row[16..20].try_into().ok()?);
-    // Type 0 = stored as it is; the videos always are.
-    if row[20] & 0x0f != 0 || stored != size || size == 0 || size > MAX_BYTES {
+    let kind = row[20] & 0x0f;
+    if size == 0 || size > max || stored == 0 || stored > max || !(kind == 3 || (kind == 0 && stored == size)) {
         return None;
     }
     file.seek(SeekFrom::Start(u64::from(at))).ok()?;
-    let mut bytes = vec![0u8; size as usize];
+    let mut bytes = vec![0u8; stored as usize];
     file.read_exact(&mut bytes).ok()?;
-    // A WebM (Matroska) file starts with this mark.
-    bytes.starts_with(&[0x1a, 0x45, 0xdf, 0xa3]).then_some(bytes)
+    if kind == 0 {
+        return Some(bytes);
+    }
+    let mut unpacked = vec![0u8; size as usize];
+    let written = zstd_safe::decompress(&mut unpacked[..], &bytes).ok()?;
+    (written == size as usize).then_some(unpacked)
 }
 
 /// xxHash64 with seed 0, as the client names its archive entries.
-fn xxh64(input: &[u8]) -> u64 {
+pub(crate) fn xxh64(input: &[u8]) -> u64 {
     const P1: u64 = 11400714785074694791;
     const P2: u64 = 14029467366897019727;
     const P3: u64 = 1609587929392839161;

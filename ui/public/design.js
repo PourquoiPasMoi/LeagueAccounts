@@ -4,13 +4,17 @@
   var root = document.documentElement;
   var design = "dark";
   var tone = "white";
+  var cursor = null;
   try {
     var saved = localStorage.getItem("appDesign");
     if (saved === "clean" || saved === "light") design = "clean";
     if (localStorage.getItem("appTone") === "black") tone = "black";
+    cursor = localStorage.getItem("appCursor");
   } catch (error) {
     /* no storage: the Classic design */
   }
   root.dataset.design = design;
   root.dataset.tone = tone;
+  // League cursors (cursor.css, the main window only).
+  if (cursor === "new" || cursor === "legacy") root.dataset.cursor = cursor;
 })();
