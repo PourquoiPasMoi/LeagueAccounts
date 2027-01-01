@@ -4,6 +4,7 @@ import {
   ChartLine,
   Gamepad2,
   Gem,
+  HardDrive,
   Lock,
   LockOpen,
   Monitor,
@@ -52,9 +53,14 @@ import {
   Trophy,
   Bug,
   Layers,
+  Boxes,
   type IconNode,
   MousePointer2,
   Pointer,
+  Tag,
+  CalendarDays,
+  NotebookPen,
+  Send,
 } from "lucide";
 
 const ICONS: Record<string, IconNode> = {
@@ -111,8 +117,14 @@ const ICONS: Record<string, IconNode> = {
   trophy: Trophy,
   bug: Bug,
   layers: Layers,
+  boxes: Boxes,
+  drive: HardDrive,
   "mouse-pointer": MousePointer2,
   pointer: Pointer,
+  tag: Tag,
+  calendar: CalendarDays,
+  notes: NotebookPen,
+  send: Send,
 };
 
 const attrs = (values: Record<string, string | number | undefined>): string =>

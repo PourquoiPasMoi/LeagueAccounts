@@ -475,6 +475,13 @@ pub fn archive(key: &AccountKey) -> Vec<MatchRecord> {
     store::load(&directory, &file_stem(key))
 }
 
+/// The account's games since `since` (unix ms), newest first.
+pub fn games_since(key: &AccountKey, since: u64) -> Vec<MatchRecord> {
+    let _lock = WRITE_LOCK.lock();
+    let Ok(directory) = directory() else { return Vec::new() };
+    store::load_since(&directory, &file_stem(key), since)
+}
+
 /// The same game reported twice: by id, or (across sources) by a close start
 /// time with the same K/D/A.
 fn same_game(a: &MatchRecord, b: &MatchRecord) -> bool {
@@ -625,20 +632,35 @@ pub fn has_detailed(archive: &[MatchRecord], game: &MatchRecord) -> bool {
     archive.iter().any(|existing| existing.detailed() && same_game(existing, game))
 }
 
-fn read_json<T: for<'de> Deserialize<'de> + Default>(path: &Path) -> T {
+pub(crate) fn read_json<T: for<'de> Deserialize<'de> + Default>(path: &Path) -> T {
     std::fs::read(path)
         .ok()
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())
         .unwrap_or_default()
 }
 
-fn write_json(path: &Path, value: &impl Serialize) -> std::io::Result<()> {
+pub(crate) fn write_json(path: &Path, value: &impl Serialize) -> std::io::Result<()> {
     let parent = path.parent().ok_or_else(|| std::io::Error::other("no parent directory"))?;
     let mut file = tempfile::NamedTempFile::new_in(parent)?;
     serde_json::to_writer(&mut file, value).map_err(std::io::Error::other)?;
     file.flush()?;
     file.persist(path).map_err(|error| error.error)?;
     Ok(())
+}
+
+fn extra_path(directory: &Path, key: &AccountKey) -> PathBuf {
+    directory.join(format!("{}.extra.json", file_stem(key)))
+}
+
+/// Loot, mastery, challenges and shops of one account (see `collection`).
+pub(crate) fn load_extra(key: &AccountKey) -> Option<crate::collection::Extra> {
+    let path = extra_path(&directory().ok()?, key);
+    path.exists().then(|| read_json(&path))
+}
+
+pub(crate) fn save_extra(key: &AccountKey, extra: &crate::collection::Extra) -> std::io::Result<()> {
+    let _lock = WRITE_LOCK.lock();
+    write_json(&extra_path(&directory()?, key), extra)
 }
 
 pub fn load(key: &AccountKey) -> Option<Profile> {
@@ -670,6 +692,7 @@ pub fn remove(key: &AccountKey) {
         store::remove(&directory, &file_stem(key));
         let _ = std::fs::remove_file(seasons_path(&directory, key));
         let _ = std::fs::remove_file(opgg_sync_path(&directory, key));
+        let _ = std::fs::remove_file(extra_path(&directory, key));
     }
 }
 
@@ -922,7 +945,7 @@ pub fn parse_matches(history: &Value) -> Vec<MatchSummary> {
 }
 
 /// The player's lane from the client's legacy `timeline` fields.
-fn position(lane: &str, role: &str) -> String {
+pub(crate) fn position(lane: &str, role: &str) -> String {
     match (lane, role) {
         ("TOP", _) => "TOP",
         ("JUNGLE", _) => "JUNGLE",

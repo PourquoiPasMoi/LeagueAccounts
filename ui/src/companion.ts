@@ -3,6 +3,7 @@
 import { ApiError, api, championIcon, events, type AccountOverview, type BackupView, type ChampionOverview, type Key, type NotifyView, type Overview, type RemoteView } from "./api";
 import { errorText, localeTag, t, tierName, type MessageKey } from "./i18n";
 import { $, esc, modal, toast } from "./dom";
+import { openRecap } from "./recap";
 import { icon } from "./icons";
 import { emblem, normalizeTier } from "./ranks";
 import championIds from "./data/champion-ids.json";
@@ -30,14 +31,14 @@ function store(key: string, value: string): void {
 
 /** Give Windows notifications their texts in the interface language. */
 export function sendNotifyTexts(): void {
-  const keys = ["decayTitle", "decayBody", "decayNowBody", "banTitle", "banBody", "recordingTitle", "recoveredTitle", "recoveredBody", "backupFailedTitle", "backupFailedBody", "testTitle", "testBody"];
+  const keys = ["decayTitle", "decayBody", "decayNowBody", "banTitle", "banBody", "recordingTitle", "recoveredTitle", "recoveredBody", "backupFailedTitle", "backupFailedBody", "lossTitle", "lossBody", "wishTitle", "wishSaleBody", "wishMythicBody", "wishFeaturedBody", "wishYourBody", "wishManyBody", "checkShopTitle", "checkShopBody", "recapTitle", "recapBody", "testTitle", "testBody"];
   const texts = Object.fromEntries(keys.map((key) => [key, t(`notify.${key}` as MessageKey)]));
   void api.setNotifyTexts(texts).catch(() => undefined);
 }
 
 /** Give the phone page its texts in the interface language. */
 export function sendRemoteTexts(): void {
-  const keys = ["waiting", "waitingText", "found", "accept", "decline", "accepted", "declined", "ban", "pick", "soon", "wait", "done", "planning", "champions", "runes", "search", "lockBan", "lockPick", "pages", "spells", "auto", "autoDone", "failed", "pin", "pinWrong", "pinLocked", "pair", "none", "noPages", "autoOn", "acceptedAuto", "acceptNow", "primary", "secondary", "shards", "keep", "inLobby", "inQueue", "flowText", "cards", "yours", "bench", "benchEmpty", "reroll", "rerollsLeft", "back"];
+  const keys = ["waiting", "waitingText", "found", "accept", "decline", "accepted", "declined", "ban", "pick", "soon", "wait", "done", "planning", "champions", "runes", "search", "lockBan", "lockPick", "pages", "spells", "auto", "autoDone", "failed", "pin", "pinWrong", "pinLocked", "pair", "none", "noPages", "autoOn", "acceptedAuto", "acceptNow", "primary", "secondary", "shards", "keep", "inLobby", "inQueue", "flowText", "cards", "yours", "bench", "benchEmpty", "reroll", "rerollsLeft", "back", "notes", "noteVs", "noteTop", "noteJungle", "noteMiddle", "noteBottom", "noteUtility"];
   const texts = Object.fromEntries(keys.map((key) => [key, t(`remote.p.${key}` as MessageKey)]));
   void api.setRemoteTexts(texts).catch(() => undefined);
 }
@@ -114,6 +115,13 @@ const switchRow = (name: string, label: string, hint: string) => `
     <span class="switch"></span>
   </label>`;
 
+/** 1 = Monday … 7 = Sunday, in the interface language. */
+const weekdayName = (day: number): string => {
+  // 1 January 2024 was a Monday.
+  const name = new Intl.DateTimeFormat(localeTag(), { weekday: "long" }).format(new Date(2024, 0, day));
+  return name.charAt(0).toLocaleUpperCase(localeTag()) + name.slice(1);
+};
+
 /** Both pages. They save at once (not with the Save button): `data-settings-ignore`. */
 export function companionPages(current: string): string {
   const everyOptions: [number, MessageKey][] = [
@@ -128,6 +136,11 @@ export function companionPages(current: string): string {
       ${switchRow("notifyDecay", t("notify.decay"), t("notify.decayHint"))}
       ${switchRow("notifyBan", t("notify.ban"), t("notify.banHint"))}
       ${switchRow("notifyRecording", t("notify.recording"), t("notify.recordingHint"))}
+      ${switchRow("notifyWishlist", t("notify.wishlist"), t("notify.wishlistHint"))}
+      <label class="field inline field-note"><span class="toggle-text"><strong>${esc(t("notify.loss"))}</strong><span>${esc(t("notify.lossHint"))}</span></span>
+        <div class="select-wrap"><select name="notifyLoss">${[0, 2, 3].map((count) => `<option value="${count}">${esc(count ? t("notify.lossAfter", { count }) : t("notify.lossOff"))}</option>`).join("")}</select></div></label>
+      <label class="field inline field-note"><span class="toggle-text"><strong>${esc(t("notify.recap"))}</strong><span>${esc(t("notify.recapHint"))}</span></span>
+        <div class="select-wrap"><select name="notifyRecap">${[0, 1, 2, 3, 4, 5, 6, 7].map((day) => `<option value="${day}">${esc(day ? weekdayName(day) : t("notify.lossOff"))}</option>`).join("")}</select></div></label>
       <div class="companion-row">
         <span></span>
         <button type="button" class="btn btn-ghost" data-notify-test>${esc(t("notify.test"))}</button>
@@ -290,19 +303,39 @@ export function wireCompanionSettings(root: HTMLElement): void {
   const notifyInputs: [keyof NotifyView, string][] = [
     ["decay", "notifyDecay"],
     ["ban", "notifyBan"],
-    ["recording", "notifyRecording"],
+    ["recording", "notifyRecording"], ["wishlist", "notifyWishlist"],
   ];
   const notifyField = (name: string) => field<HTMLInputElement>(`[name="${name}"]`);
+  const loss = field<HTMLSelectElement>('[name="notifyLoss"]');
+  const recapDay = field<HTMLSelectElement>('[name="notifyRecap"]');
+  /** Filling the fields is not the player changing them. */
+  let loading = true;
   void api
     .notifyPrefs()
-    .then((view) => notifyInputs.forEach(([key, name]) => notifyField(name) && (notifyField(name)!.checked = view[key])))
-    .catch(() => undefined);
-  notifyInputs.forEach(([, name]) =>
-    notifyField(name)?.addEventListener("change", () => {
-      const view = Object.fromEntries(notifyInputs.map(([key, input]) => [key, notifyField(input)?.checked ?? true])) as unknown as NotifyView;
-      void api.setNotifyPrefs(view).catch(failed);
-    }),
-  );
+    .then((view) => {
+      notifyInputs.forEach(([key, name]) => notifyField(name) && (notifyField(name)!.checked = view[key] === true));
+      if (loss) {
+        loss.value = String(view.lossStreak);
+        loss.dispatchEvent(new Event("change"));
+      }
+      if (recapDay) {
+        recapDay.value = String(view.recapDay ?? 0);
+        recapDay.dispatchEvent(new Event("change"));
+      }
+    })
+    .catch(() => undefined)
+    .finally(() => (loading = false));
+  const saveNotify = () => {
+    if (loading) return;
+    const view = {
+      ...Object.fromEntries(notifyInputs.map(([key, input]) => [key, notifyField(input)?.checked ?? true])),
+      lossStreak: Number(loss?.value ?? 0),
+      recapDay: Number(recapDay?.value ?? 0),
+    } as unknown as NotifyView;
+    void api.setNotifyPrefs(view).catch(failed);
+  };
+  notifyInputs.forEach(([, name]) => notifyField(name)?.addEventListener("change", saveNotify));
+  loss?.addEventListener("change", saveNotify);
   field("[data-notify-test]")?.addEventListener("click", () => {
     sendNotifyTexts();
     void api.testNotification().catch(failed);
@@ -458,7 +491,7 @@ export async function openOverview(openAccount: (key: Key) => void): Promise<voi
         const decay =
           row.decayLeft === null
             ? `<span class="ov-none">–</span>`
-            : `<span class="${row.decayLeft <= 3 ? "ov-down" : row.decayLeft <= 7 ? "ov-warn" : ""}" data-tooltip="${esc(t(row.decayQueue === "RANKED_FLEX_SR" ? "card.decayFlex" : "card.decaySolo"))}">${esc(row.decayLeft <= 0 ? t("card.decaying") : t("card.decay", { days: String(row.decayLeft) }))}</span>`;
+            : `<span class="${row.decayLeft <= 3 ? "ov-down" : row.decayLeft <= 7 ? "ov-warn" : ""}" data-tooltip="${esc(t(row.decayQueue === "RANKED_FLEX_SR" ? "card.decayFlex" : "card.decaySolo"))}">${esc(t(row.decayLeft <= 0 ? "card.decaying" : "card.decay", { queue: t(row.decayQueue === "RANKED_FLEX_SR" ? "card.decayShortFlex" : "card.decayShortSolo"), days: String(row.decayLeft) }))}</span>`;
         return `
           <tr tabindex="0" role="button" data-ov-account="${esc(row.accountId)}" data-ov-region="${esc(row.region)}">
             <td class="ov-name"><strong>${esc(row.name || row.accountId)}</strong><span>${esc(row.regionDisplay)}</span></td>
@@ -472,6 +505,10 @@ export async function openOverview(openAccount: (key: Key) => void): Promise<voi
       .join("");
     const most = view.champions[0]?.games ?? 0;
     return `
+      <div class="ov-recap">
+        <span class="toggle-text"><strong>${esc(t("recap.title"))}</strong><span>${esc(t("recap.intro"))}</span></span>
+        <button type="button" class="btn btn-ghost" data-ov-recap>${icon("calendar", 14)}<span>${esc(t("recap.open"))}</span></button>
+      </div>
       <div class="ov-tiles">
         ${tile(t("overview.today"), lpChange(lpSum((row) => row.lpDay)), gamesLine(sum((row) => row.winsDay), sum((row) => row.gamesDay)))}
         ${tile(t("overview.week"), lpChange(lpSum((row) => row.lpWeek)), gamesLine(sum((row) => row.winsWeek), sum((row) => row.gamesWeek)))}
@@ -515,6 +552,7 @@ export async function openOverview(openAccount: (key: Key) => void): Promise<voi
       };
       box.addEventListener("click", (event) => {
         const target = event.target as HTMLElement;
+        if (target.closest("[data-ov-recap]")) return void openRecap();
         const chosen = target.closest<HTMLElement>("[data-ov-pool]")?.dataset.ovPool as Pool | undefined;
         if (chosen && chosen !== pool) {
           pool = chosen;

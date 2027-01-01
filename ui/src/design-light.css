@@ -49,6 +49,10 @@
   --danger: #e5484d;
   --success: #2f9467;
   --warning: #c77a14;
+  --cur-mythic: #8531bd;
+  --cur-rp: #805b00;
+  --cur-blue: #00668f;
+  --cur-orange: #b04004;
 
   --titlebar: 64px;
   --gutter: 12px;
@@ -100,6 +104,10 @@
   --danger: #f0595e;
   --success: #3fb37f;
   --warning: #e09a35;
+  --cur-mythic: #d392fa;
+  --cur-rp: #eec550;
+  --cur-blue: #55c3ee;
+  --cur-orange: #fb8b52;
 
   --shadow-1: 0 1px 1px rgb(0 0 0 / .3), 0 8px 18px -10px rgb(0 0 0 / .7);
   --shadow-2: 0 18px 44px -16px rgb(0 0 0 / .8), 0 2px 6px rgb(0 0 0 / .35);
@@ -254,9 +262,9 @@
   .framed-dropdown-option.is-active { background: var(--s3); color: var(--text); }
 
   /* Pages opened from the navigation fill the space under it, like the main page does. */
-  .overlay:is(.rec-overlay, .music-overlay, .pn-overlay, .gs-overlay, .gov-overlay),
+  .overlay:is(.rec-overlay, .music-overlay, .pn-overlay, .gs-overlay, .gov-overlay, .col-overlay),
   .overlay:has(> :is(.settings-modal, .overview-modal)) { place-items: stretch; padding: 0 var(--gutter) var(--gutter); background: var(--bg); animation-duration: .15s; }
-  .overlay:is(.rec-overlay, .music-overlay, .pn-overlay, .gs-overlay, .gov-overlay) > .modal,
+  .overlay:is(.rec-overlay, .music-overlay, .pn-overlay, .gs-overlay, .gov-overlay, .col-overlay) > .modal,
   .overlay > :is(.settings-modal, .overview-modal) { width: 100%; max-width: none; height: calc(100dvh - var(--titlebar) - var(--gutter)); min-height: 0; max-height: none; border-color: var(--line); background: var(--s1); box-shadow: none; }
   .profile-overlay:not(.finder-overlay) { inset: var(--titlebar) var(--gutter) var(--gutter); border: 1px solid var(--line); border-radius: var(--r-xl); background: var(--s1); overflow: hidden; }
 
@@ -271,7 +279,7 @@
   .finder-owners .btn-play { height: 30px; border-width: 0 0 0 1px; border-color: var(--line); border-radius: 0; }
 
   /* Page chrome: a small title row; the navigation closes a page, so its own close button goes. */
-  :is(.rec-modal, .music-modal, .pn-modal, .gs-modal, .gov-modal, .settings-modal, .overview-modal) > .modal-close-mount { display: none; }
+  :is(.rec-modal, .music-modal, .pn-modal, .gs-modal, .gov-modal, .col-modal, .settings-modal, .overview-modal) > .modal-close-mount { display: none; }
   :is(.rec-modal, .music-modal, .gs-modal, .gov-modal, .settings-modal, .overview-modal) > .modal-head { padding: 14px 20px 12px; }
   :is(.rec-modal, .music-modal, .gs-modal, .gov-modal, .settings-modal, .overview-modal) > .modal-head h2 { font-size: 16px; line-height: 34px; font-weight: 600; letter-spacing: -.01em; }
   .overview-modal > .modal-foot { display: none; }
@@ -284,6 +292,12 @@
   .ov-tile, .rec-row, .value-stat, .side-value { border: 1px solid var(--line); background: var(--s2); background-image: none; box-shadow: 0 1px 1px rgb(30 30 28 / .025); }
   .rec-row:hover { background: var(--s2); border-color: var(--line-3); }
   .settings-note { background: var(--s3); }
+  .gi-review { border-color: var(--line); background: var(--s2); box-shadow: 0 1px 1px rgb(30 30 28 / .025); }
+  .rec-row-why > * { background: var(--s3); }
+  .rec-row-why > button { background: var(--s1); }
+  .rec-row-why > button:is(:hover, :focus-visible) { background: rgb(var(--accent-rgb) / .12); }
+  .storage-figures > div { background: var(--s1); }
+  .storage-bar { background: var(--s3); }
   .toggle-row:hover, .radio-row:hover { background: var(--s3); }
 
   /* ---------------------------------------------------------------- settings */
@@ -339,7 +353,7 @@
      panels; the main page steps aside while another page is open. */
   .backdrop::before { content: ""; position: absolute; inset: var(--titlebar) var(--gutter) var(--gutter); border: 1px solid var(--line); border-radius: var(--r-xl); background: var(--s1); }
   .shell { background: none; }
-  .overlay:is(.rec-overlay, .music-overlay, .pn-overlay, .gs-overlay, .gov-overlay), .overlay:has(> :is(.settings-modal, .overview-modal)) { background: none; }
+  .overlay:is(.rec-overlay, .music-overlay, .pn-overlay, .gs-overlay, .gov-overlay, .col-overlay), .overlay:has(> :is(.settings-modal, .overview-modal)) { background: none; }
   /* Pages full of text stay solid: the pattern shows around them, never behind their words. */
   .overlay.theme-peek .settings-modal { background: none; }
   .overlay.theme-peek .settings-modal :is(.modal-head, .settings-nav, .modal-foot) { background: var(--s1); }
@@ -348,10 +362,10 @@
   .client-tooltip { border-color: transparent; background: var(--ink); box-shadow: 0 6px 18px -6px rgb(30 30 28 / .35); color: var(--on-ink); }
 
   /* Pages change in place: the new one settles up into view, the old one just leaves. */
-  :is(.rec-modal, .music-modal, .pn-modal, .gs-modal, .gov-modal, .settings-modal, .overview-modal, .profile-page):is(.modal, .profile-page, .morph-in) { animation: page-in .3s cubic-bezier(.2, .7, .2, 1) both !important; }
-  :is(.rec-modal, .music-modal, .pn-modal, .gs-modal, .gov-modal, .settings-modal, .overview-modal, .profile-page).morph-out { animation: page-out .12s ease forwards !important; }
-  .overlay:is(.rec-overlay, .music-overlay, .pn-overlay, .gs-overlay, .gov-overlay), .overlay:has(> :is(.settings-modal, .overview-modal)), .profile-overlay:not(.finder-overlay) { animation: none; }
-  .overlay.is-morphing.overlay-out:is(.rec-overlay, .music-overlay, .pn-overlay, .gs-overlay, .gov-overlay), .overlay.is-morphing.overlay-out:has(> :is(.settings-modal, .overview-modal)),
+  :is(.rec-modal, .music-modal, .pn-modal, .gs-modal, .gov-modal, .col-modal, .settings-modal, .overview-modal, .profile-page):is(.modal, .profile-page, .morph-in) { animation: page-in .3s cubic-bezier(.2, .7, .2, 1) both !important; }
+  :is(.rec-modal, .music-modal, .pn-modal, .gs-modal, .gov-modal, .col-modal, .settings-modal, .overview-modal, .profile-page).morph-out { animation: page-out .12s ease forwards !important; }
+  .overlay:is(.rec-overlay, .music-overlay, .pn-overlay, .gs-overlay, .gov-overlay, .col-overlay), .overlay:has(> :is(.settings-modal, .overview-modal)), .profile-overlay:not(.finder-overlay) { animation: none; }
+  .overlay.is-morphing.overlay-out:is(.rec-overlay, .music-overlay, .pn-overlay, .gs-overlay, .gov-overlay, .col-overlay), .overlay.is-morphing.overlay-out:has(> :is(.settings-modal, .overview-modal)),
   .profile-overlay.is-morphing.profile-out:not(.finder-overlay) { animation: fade-out .12s ease forwards; }
 }
 @keyframes page-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }

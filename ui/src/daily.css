@@ -1,0 +1,99 @@
+/* The strip above the accounts (play next + today), account tags, the old
+   password note and the today box of the account page. Tokens only, so the
+   Classic and both Clean designs share these rules. */
+
+.daily { margin: 0 0 14px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--panel); }
+.daily[hidden] { display: none; }
+
+.daily-head { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 0 14px; border: 0; border-radius: var(--r-lg); background: none; color: var(--text-2); font: inherit; text-align: left; cursor: pointer; }
+.daily-head h2 { margin: 0; font: 600 14px/1.2 var(--font-display); color: var(--text); white-space: nowrap; }
+.daily-brief { display: flex; flex: 1; flex-wrap: wrap; gap: 4px 14px; min-width: 0; font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.daily-head .icon { flex: none; transition: transform .35s var(--spring); }
+.daily.is-folded .daily-head .icon { transform: rotate(-90deg); }
+.daily-head:hover .icon { color: var(--text); }
+.daily-head:focus-visible { outline: 2px solid rgb(var(--accent-rgb) / .7); outline-offset: -2px; }
+
+.daily-fold { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .4s var(--ease), opacity .3s; }
+.daily.is-folded .daily-fold { grid-template-rows: 0fr; opacity: 0; }
+.daily-inner { min-height: 0; overflow: hidden; }
+.daily-body { display: flex; flex-wrap: wrap; border-top: 1px solid var(--line); }
+.daily-next { flex: 3 1 400px; min-width: 0; padding: 6px; }
+.daily-today { flex: 2 1 280px; min-width: 0; padding: 10px 14px 12px; }
+.daily-next + .daily-today { border-left: 1px solid var(--line); }
+.daily ul { margin: 0; padding: 0; list-style: none; }
+
+.daily-row { display: flex; align-items: center; gap: 10px; padding: 0 6px 0 0; border-radius: var(--r); transition: background .2s; }
+.daily-row:hover { background: var(--fill-1); }
+.daily-pick { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; padding: 6px 8px; border: 0; border-radius: var(--r); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.daily-pick:focus-visible { outline: 2px solid rgb(var(--accent-rgb) / .7); outline-offset: -2px; }
+.daily-crest { display: grid; flex: none; place-items: center; width: 34px; height: 34px; overflow: hidden; }
+.daily-crest .emblem { --emblem-size: 34px !important; }
+.daily-text { display: grid; gap: 2px; min-width: 0; }
+.daily-name { overflow: hidden; font: 600 13px/1.3 var(--font-display); color: var(--text); white-space: nowrap; text-overflow: ellipsis; }
+.daily-name em { margin-left: 8px; font: 500 11px/1 var(--font-text); font-style: normal; color: var(--text-3); }
+.daily-why { overflow: hidden; font-size: 12px; line-height: 1.35; color: var(--text-2); white-space: nowrap; text-overflow: ellipsis; }
+.daily-row.is-decay .daily-why { color: var(--warning); }
+.daily .daily-row .btn.btn-play { flex: none; width: auto; min-width: 92px; height: 30px; min-height: 0; margin: 0; padding: 0 12px; font-size: 12px; }
+.daily-more { display: block; margin: 2px 0 0 8px; padding: 4px 6px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text-3); font: 500 12px/1.3 var(--font-text); cursor: pointer; transition: color .2s, background .2s; }
+.daily-more:hover, .daily-more:focus-visible { color: var(--text); background: var(--fill-1); }
+
+.daily-today h3 { margin: 0 0 6px; font: 600 12px/1.3 var(--font-text); color: var(--text-3); }
+/* When the strip only has today, its title is already in the header. */
+.daily-today:first-child h3 { display: none; }
+.daily-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: 0; font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.daily-total strong { font: 600 18px/1.2 var(--font-display); color: var(--text); }
+.daily-today ul { display: grid; gap: 1px; max-height: 108px; margin-top: 8px; overflow-y: auto; }
+.daily-today li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 2px 0; font-size: 12px; }
+.daily-account { overflow: hidden; min-width: 0; padding: 0; border: 0; background: none; color: var(--text-2); font: inherit; text-align: left; white-space: nowrap; text-overflow: ellipsis; cursor: pointer; transition: color .2s; }
+.daily-account:hover, .daily-account:focus-visible { color: var(--text); }
+.daily-figures { display: flex; flex: none; align-items: baseline; gap: 10px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.daily-figures b { font-weight: 600; color: var(--text); }
+.daily-lp { color: var(--text-2); font-weight: 600; }
+.daily-lp.is-up { color: var(--win); }
+.daily-lp.is-down { color: var(--loss); }
+.daily-streak { color: var(--text-3); }
+
+.daily.is-entering .daily-row { animation: daily-in .45s var(--spring) both; animation-delay: calc(var(--k) * 60ms); }
+.daily.is-entering .daily-today { animation: daily-in .45s var(--ease) .12s both; }
+@keyframes daily-in { from { opacity: 0; transform: translateY(6px); } }
+
+/* The card a row points at lights up for a moment. */
+.card.is-called { animation: card-called 1.4s var(--ease); }
+@keyframes card-called {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(var(--accent-rgb) / 0); }
+  18% { box-shadow: 0 0 0 5px rgb(var(--accent-rgb) / .4); }
+}
+
+/* Tags and the password note on cards. */
+.card .meta .chip.chip-tag { max-width: 150px; overflow: hidden; border: 1px solid var(--line-2); background: none; white-space: nowrap; text-overflow: ellipsis; }
+.card .meta .chip.chip-password { color: var(--warning); }
+
+.tag-field { display: grid; gap: 8px; }
+.tag-field .field, .tag-field .hint { margin: 0; }
+.tag-picks { display: flex; flex-wrap: wrap; gap: 6px; }
+.tag-pick { padding: 4px 10px; border: 1px solid var(--line-2); border-radius: var(--r); background: none; color: var(--text-2); font: 500 12px/1.3 var(--font-text); cursor: pointer; transition: background .2s, border-color .2s, color .2s, transform .2s var(--spring); }
+.tag-pick:hover { color: var(--text); border-color: var(--line-3); }
+.tag-pick:active { transform: scale(.95); }
+.tag-pick[aria-pressed="true"] { border-color: rgb(var(--accent-rgb) / .7); background: rgb(var(--accent-rgb) / .16); color: var(--text); }
+
+/* Settings › Login: password age and accounts that share a password. */
+.password-settings { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.password-settings h4 { margin: 0 0 8px; font: 600 13px/1.3 var(--font-display); color: var(--text-2); }
+.password-settings .field.inline .btn { flex: none; }
+.field.field-note .toggle-text > span { font-weight: 400; }
+.shared-result { display: grid; gap: 8px; margin: 8px 0 0; }
+.shared-result[hidden] { display: none; }
+.shared-group { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--fill-1); }
+.shared-group p { margin: 0 0 6px; font-size: 12px; color: var(--text-3); }
+.shared-group ul { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; padding: 0; list-style: none; font-size: 12.5px; color: var(--text); }
+.shared-group em { margin-left: 6px; font-style: normal; font-size: 11px; color: var(--text-3); }
+.shared-none { margin: 0; font-size: 12.5px; color: var(--success); }
+
+/* Account page: today's figures above the rank boxes. */
+.today-slot:empty { display: none; }
+.today-panel h3 { margin-bottom: 8px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .daily-fold, .daily-head .icon { transition: none; }
+  .daily.is-entering .daily-row, .daily.is-entering .daily-today, .card.is-called { animation: none; }
+}

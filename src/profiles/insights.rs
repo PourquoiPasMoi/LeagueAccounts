@@ -192,7 +192,7 @@ fn consider<'a>(best: &mut HashMap<&'static str, (u64, &'a MatchRecord)>, kind: 
 }
 
 /// When the game started: OP.GG's time is about when it ended.
-fn start(game: &MatchRecord) -> u64 {
+pub fn start(game: &MatchRecord) -> u64 {
     if game.source == "opgg" {
         game.created.saturating_sub(game.duration_seconds * 1000)
     } else {

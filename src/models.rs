@@ -50,6 +50,33 @@ pub struct Account {
     /// League suspension Riot reported at the last sign-in through the app.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ban: Option<Ban>,
+    /// The user's own labels for the account ("main", "smurf"), see [`clean_tags`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
+    /// Unix ms the password was last set or changed in the app; `None` for
+    /// passwords saved before this was recorded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub password_changed_at: Option<u64>,
+}
+
+/// Longest tag, in characters.
+pub const TAG_LENGTH: usize = 24;
+/// Most tags an account can carry.
+pub const TAG_LIMIT: usize = 8;
+
+/// Tags as they are stored: trimmed, on one line, not repeated (case does not
+/// count) and within [`TAG_LENGTH`] and [`TAG_LIMIT`].
+pub fn clean_tags(tags: &[String]) -> Vec<String> {
+    let mut clean: Vec<String> = Vec::new();
+    for tag in tags {
+        let text: String = tag.split_whitespace().collect::<Vec<_>>().join(" ").chars().filter(|c| !c.is_control()).take(TAG_LENGTH).collect();
+        let text = text.trim_end().to_owned();
+        if !text.is_empty() && !clean.iter().any(|seen| seen.to_lowercase() == text.to_lowercase()) {
+            clean.push(text);
+        }
+    }
+    clean.truncate(TAG_LIMIT);
+    clean
 }
 
 /// A League suspension read from Riot's account information.

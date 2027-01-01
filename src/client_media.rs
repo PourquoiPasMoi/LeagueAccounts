@@ -37,6 +37,14 @@ pub fn ranked_clip(name: &str) -> Option<Vec<u8>> {
     bytes.starts_with(&[0x1a, 0x45, 0xdf, 0xa3]).then_some(bytes)
 }
 
+/// The client's loot screen keeps its own item pictures (keys, fragments, logos),
+/// which its API does not serve. `name` is the path below the screen's folder.
+pub(crate) fn loot_picture(name: &str) -> Option<Vec<u8>> {
+    let archive = crate::game_settings::install_dir()?.join(r"Plugins\rcp-fe-lol-loot\assets.wad");
+    let path = format!("plugins/rcp-fe-lol-loot/global/default/{name}");
+    entry(&archive, xxh64(path.as_bytes()), MAX_BYTES)
+}
+
 /// One entry of a version 3 archive, unpacked: stored as it is (type 0) or
 /// zstd-packed (type 3). `max` bounds both its packed and unpacked size.
 pub(crate) fn entry(archive: &Path, wanted: u64, max: u32) -> Option<Vec<u8>> {

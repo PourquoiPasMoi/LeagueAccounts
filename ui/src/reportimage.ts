@@ -1,7 +1,8 @@
 // Draws a patch notes report as one tall image, with the app's own colours and
 // font (read from the page's design tokens), on a canvas. The same code lays
 // the cards out (measuring) and paints them, at any pixel scale, so the live
-// preview and the saved high-resolution file are the same picture.
+// preview and the saved high-resolution file are the same picture. The weekly
+// recap (`recapimage.ts`) draws with the same theme, painter and file sizing.
 import { gameImage, type PatchBlock, type PatchNode, type PatchSpan } from "./api";
 
 export interface ReportSection {
@@ -41,7 +42,7 @@ const INSET = 20;
 const MAX_SIDE = 16000;
 const MAX_AREA = 150e6;
 
-interface Theme {
+export interface Theme {
   bg: string;
   text: string;
   text2: string;
@@ -50,12 +51,19 @@ interface Theme {
   accentRgb: string;
   line: string;
   card: string;
+  /** The hairline around pictures. */
+  edge: string;
+  win: string;
+  loss: string;
+  success: string;
   family: string;
 }
 
-function theme(): Theme {
+export function theme(): Theme {
   const css = getComputedStyle(document.documentElement);
   const token = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
+  // The Clean design has its own surfaces: white washes would not show on its white.
+  const clean = document.documentElement.dataset.design === "clean";
   return {
     bg: token("--bg", "#0b0b0d"),
     text: token("--text", "#f5f5f7"),
@@ -63,8 +71,12 @@ function theme(): Theme {
     text3: token("--text-3", "#7d7d86"),
     accent: token("--accent", "#0a84ff"),
     accentRgb: token("--accent-rgb", "10 132 255").replace(/\s+/g, ", "),
-    line: "rgba(255, 255, 255, 0.09)",
-    card: "rgba(255, 255, 255, 0.04)",
+    line: clean ? token("--line", "#d9d9d4") : "rgba(255, 255, 255, 0.09)",
+    card: clean ? token("--s2", "#f7f7f5") : "rgba(255, 255, 255, 0.04)",
+    edge: clean ? token("--line", "#d9d9d4") : "rgba(255, 255, 255, 0.14)",
+    win: token("--win", "#3b9dff"),
+    loss: token("--loss", "#ff5a52"),
+    success: token("--success", "#30d158"),
     family: token("--font-text", "Chillax, 'Segoe UI', sans-serif"),
   };
 }
@@ -74,7 +86,7 @@ function theme(): Theme {
 const pictures = new Map<string, Promise<HTMLImageElement | null>>();
 
 /** A picture ready to draw (null when it cannot load). Asked with CORS so the canvas can be saved. */
-function picture(source: string): Promise<HTMLImageElement | null> {
+export function picture(source: string): Promise<HTMLImageElement | null> {
   let pending = pictures.get(source);
   if (!pending) {
     pending = new Promise((resolve) => {
@@ -117,7 +129,7 @@ const ARROW = /\s*(?:⇒|→|=>)\s*/;
 const TOKENS = /\n|\s+|[⺀-鿿가-힯＀-￯]|[^\s⺀-鿿가-힯＀-￯]+/g;
 const ARROW_WIDTH = 26;
 
-class Painter {
+export class Painter {
   private readonly widths = new Map<string, number>();
   constructor(
     readonly ctx: CanvasRenderingContext2D,
@@ -260,7 +272,7 @@ class Painter {
     ctx.restore();
     ctx.save();
     this.round(x + 0.5, y + 0.5, width - 1, height - 1, radius);
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
+    ctx.strokeStyle = this.look.edge;
     ctx.lineWidth = 1;
     ctx.stroke();
     ctx.restore();
@@ -341,7 +353,7 @@ class Painter {
       } else if (node.k === "q") {
         const used = this.text(this.plain(node.spans, look.text3), left + 14, top, inner - 14, 13, 1.5);
         if (this.draw) {
-          ctx.fillStyle = "rgba(255, 255, 255, 0.16)";
+          ctx.fillStyle = look.edge;
           ctx.fillRect(left, top + 2, 2, used - 4);
         }
         top += used + 8;
@@ -495,22 +507,11 @@ function allowed(scale: number, width: number, height: number): number {
   return Math.max(0.25, Math.min(scale, MAX_SIDE / height, MAX_SIDE / width, Math.sqrt(MAX_AREA / (width * height))));
 }
 
-/** Draw the report on `canvas` (or a new one) with `scale` pixels per layout unit. */
-export async function paintReport(options: ReportOptions, scale: number, canvas = document.createElement("canvas")): Promise<Painted> {
-  const look = theme();
-  await Promise.all([400, 500, 600, 700].map((weight) => document.fonts.load(`${weight} 16px ${look.family}`).catch(() => [])));
-  const keys = ["/icon.png", ...wanted(options)];
-  const loaded = await Promise.all(keys.map((key) => picture(key)));
-  const images = new Map(keys.map((key, index) => [key, loaded[index]]));
-  const scratch = document.createElement("canvas").getContext("2d")!;
-  const items: Item[] = [];
-  for (const section of options.sections) {
-    if (!section.blocks.length) continue;
-    if (section.title) items.push({ head: section.title, x: 0, y: 0, height: 0 });
-    for (const block of section.blocks) for (const piece of pieces(block)) items.push({ block: piece, x: 0, y: 0, height: 0 });
-  }
-  const width = reportWidth(Math.max(1, Math.min(5, options.columns)));
-  const height = Math.ceil(paint(new Painter(scratch, look, images, options, false), items));
+/**
+ * Size `canvas` for a picture of `width` x `height` layout units at `scale`
+ * pixels per unit (lowered when too big for a canvas) and paint the backdrop.
+ */
+export function backdrop(look: Theme, width: number, height: number, scale: number, canvas: HTMLCanvasElement): { ctx: CanvasRenderingContext2D; real: number } {
   const real = allowed(scale, width, height);
   canvas.width = Math.round(width * real);
   canvas.height = Math.round(height * real);
@@ -525,6 +526,31 @@ export async function paintReport(options: ReportOptions, scale: number, canvas 
   ctx.fillStyle = glow;
   // The whole picture: the light fades out on its own (a cut at 900 px drew a hard line on tall pictures).
   ctx.fillRect(0, 0, width, height);
+  return { ctx, real };
+}
+
+/** The chosen font, ready for canvas text. */
+export async function fontsReady(look: Theme): Promise<void> {
+  await Promise.all([400, 500, 600, 700].map((weight) => document.fonts.load(`${weight} 16px ${look.family}`).catch(() => [])));
+}
+
+/** Draw the report on `canvas` (or a new one) with `scale` pixels per layout unit. */
+export async function paintReport(options: ReportOptions, scale: number, canvas = document.createElement("canvas")): Promise<Painted> {
+  const look = theme();
+  await fontsReady(look);
+  const keys = ["/icon.png", ...wanted(options)];
+  const loaded = await Promise.all(keys.map((key) => picture(key)));
+  const images = new Map(keys.map((key, index) => [key, loaded[index]]));
+  const scratch = document.createElement("canvas").getContext("2d")!;
+  const items: Item[] = [];
+  for (const section of options.sections) {
+    if (!section.blocks.length) continue;
+    if (section.title) items.push({ head: section.title, x: 0, y: 0, height: 0 });
+    for (const block of section.blocks) for (const piece of pieces(block)) items.push({ block: piece, x: 0, y: 0, height: 0 });
+  }
+  const width = reportWidth(Math.max(1, Math.min(5, options.columns)));
+  const height = Math.ceil(paint(new Painter(scratch, look, images, options, false), items));
+  const { ctx, real } = backdrop(look, width, height, scale, canvas);
   paint(new Painter(ctx, look, images, options, true), items);
   return { canvas, width, height, scale: real, asked: scale };
 }
@@ -546,10 +572,15 @@ const encode = (canvas: HTMLCanvasElement, type: string, quality?: number): Prom
  * text), else the best JPEG that fits, else the same at a lower resolution.
  * `alive()` false = the options changed meanwhile: stop (returns null).
  */
-export async function exportReport(options: ReportOptions, scale: number, maxBytes: number, alive: () => boolean = () => true): Promise<Exported | null> {
+export function exportReport(options: ReportOptions, scale: number, maxBytes: number, alive: () => boolean = () => true): Promise<Exported | null> {
+  return exportPicture((wanted) => paintReport(options, wanted), scale, maxBytes, alive);
+}
+
+/** The same for any picture `paint` draws at a given scale. */
+export async function exportPicture(paint: (scale: number) => Promise<Painted>, scale: number, maxBytes: number, alive: () => boolean = () => true): Promise<Exported | null> {
   let wantedScale = scale;
   for (let attempt = 0; attempt < 8; attempt += 1) {
-    const painted = await paintReport(options, wantedScale);
+    const painted = await paint(wantedScale);
     if (!alive()) return null;
     const done = (blob: Blob, extension: "png" | "jpg"): Exported => ({ blob, extension, width: painted.canvas.width, height: painted.canvas.height, tall: attempt === 0 && painted.scale < scale * 0.98 });
     const png = await encode(painted.canvas, "image/png");

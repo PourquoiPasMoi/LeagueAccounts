@@ -17,7 +17,10 @@ pub mod metrics;
 pub mod moments;
 pub mod queues;
 pub mod relocate;
+pub mod review;
+pub mod search;
 pub mod session;
+pub mod storage;
 pub mod transition;
 
 use library::{Entry, RecordingMeta, CLIPS};

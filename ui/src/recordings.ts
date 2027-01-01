@@ -2,7 +2,10 @@
 // shows the key moments (click one to jump there), and a start/end range that
 // is saved as a clip in the account's Clips folder.
 import { cropMarkup, wireCrop, type CropChoice } from "./cropframe";
-import { ApiError, api, events, gameImage, type ConvertStatus, type Waves, type Moment, type RecorderStatus, type Recording, type RecordingMeta, type RecordingsView } from "./api";
+import { ApiError, api, events, gameImage, type ConvertStatus, type Waves, type Moment, type RecorderStatus, type Recording, type RecordingFound, type RecordingMeta, type RecordingsView, type CostlyDeath, type GameReview } from "./api";
+import { buildFacts, match, phrasesOf, terms, type Fact, type Hit } from "./recsearch";
+import { openStorage } from "./storage";
+import { objectiveList } from "./review";
 import { errorText, localeTag, t, type MessageKey } from "./i18n";
 import { $, esc, fragment, leave, modal, toast } from "./dom";
 import { icon } from "./icons";
@@ -20,8 +23,9 @@ const OBJECTIVES = new Set(["dragon", "baron", "herald", "grubs", "tower", "inhi
 type ClipMode = "fast" | "exact" | "discord";
 /** Moment filters of the viewer (side list and timeline). */
 type Filter = "all" | "kills" | "deaths" | "assists" | "objectives" | "bookmarks" | "notes";
-/** A key moment, or one of the player's notes (`note` = its place in the notes list). */
-type Mark = Moment & { note?: number };
+/** A key moment, or one of the player's notes (`note` = its place in the notes
+ * list). `costly`: what the enemy took right after this death. */
+type Mark = Moment & { note?: number; costly?: string[] };
 const FILTERS: [Filter, MessageKey][] = [
   ["all", "rec.filterAll"],
   ["kills", "rec.filterKills"],
@@ -37,6 +41,7 @@ const KILLS = new Set(["kill", "multikill", "firstBlood"]);
 const SHOW_GROUPS: [string, MessageKey, (moment: Moment & { note?: number }) => boolean][] = [
   ["kills", "rec.show.kills", (moment) => KILLS.has(moment.kind)],
   ["deaths", "rec.show.deaths", (moment) => moment.kind === "death"],
+  ["costlyDeaths", "rec.show.costlyDeaths", (moment) => moment.kind === "costlyDeath"],
   ["assists", "rec.show.assists", (moment) => moment.kind === "assist"],
   ["dragons", "rec.show.dragons", (moment) => moment.kind === "dragon"],
   ["baron", "rec.show.baron", (moment) => moment.kind === "baron"],
@@ -61,7 +66,7 @@ const hiddenMoments = new Set<string>((() => {
 const momentShown = (moment: Moment & { note?: number }) => !SHOW_GROUPS.some(([id, , test]) => hiddenMoments.has(id) && test(moment));
 function matches(moment: Moment, filter: Filter): boolean {
   if (filter === "kills") return KILLS.has(moment.kind);
-  if (filter === "deaths") return moment.kind === "death";
+  if (filter === "deaths") return moment.kind === "death" || moment.kind === "costlyDeath";
   if (filter === "assists") return moment.kind === "assist";
   if (filter === "objectives") return OBJECTIVES.has(moment.kind);
   if (filter === "bookmarks") return moment.kind === "bookmark";
@@ -288,6 +293,7 @@ const MOMENT_KEYS: Record<string, MessageKey> = {
   gameEnd: "moment.gameEnd",
   bookmark: "moment.bookmark",
   note: "moment.note",
+  costlyDeath: "moment.costlyDeath",
 };
 
 /** A time of this file in the full recording's time ("Key moments only" games keep parts of it). */
@@ -324,22 +330,35 @@ function gameClock(meta: RecordingMeta | null | undefined, time: number): number
   return zero == null ? null : fullTime(meta, time) - zero;
 }
 
-/** The recording's moments with the player's notes among them, by time. */
-function marksOf(entry: Recording | null): Mark[] {
-  const meta = entry?.meta;
-  const notes: Mark[] = (meta?.notes ?? []).map((note, index) => ({ kind: "note", time: note.time, gameTime: Math.max(0, gameClock(meta, note.time) ?? note.time), detail: note.text, ally: null, mine: true, note: index }));
-  return [...cleanMoments(entry?.meta?.moments ?? []), ...notes].sort((a, b) => a.time - b.time);
+/** The deaths the enemy turned into an objective become their own kind of
+ * moment (worked out from the game's details, never saved with the recording).
+ * With that kind hidden they stay ordinary deaths. */
+function markCostly(moments: Mark[], meta: RecordingMeta | null | undefined, costly: CostlyDeath[]): void {
+  if (hiddenMoments.has("costlyDeaths")) return;
+  const zero = gameZero(meta);
+  for (const death of costly) {
+    // The client's time of a death and the one recorded live differ by moments.
+    const at = moments.findIndex((moment) => moment.kind === "death" && Math.abs(moment.gameTime - death.time) <= 5);
+    if (at >= 0) {
+      moments[at] = { ...moments[at], kind: "costlyDeath", costly: death.objectives };
+      continue;
+    }
+    if (zero == null) continue;
+    const full = zero + death.time;
+    const time = fileTime(meta, full);
+    // Not in the kept parts of a "key moments only" game, or past the end.
+    if (Math.abs(fullTime(meta, time) - full) > 1 || (meta?.duration && time > meta.duration)) continue;
+    moments.push({ kind: "costlyDeath", time, gameTime: death.time, detail: "", ally: false, mine: true, costly: death.objectives });
+  }
 }
 
-/** Text a search looks through: name, champion, mode, result, score, notes. */
-function searchText(entry: Recording): string {
-  const meta = entry.meta;
-  const result = meta?.result === "Win" ? `win ${t("rec.win")}` : meta?.result === "Loss" ? `loss ${t("rec.loss")}` : "";
-  const score = kda(entry);
-  return [entry.name, meta?.title, meta?.champion, meta?.queue, result, score, score.replace(/\s+/g, ""), entry.account, ...(meta?.notes ?? []).map((note) => note.text)]
-    .filter(Boolean)
-    .join(" ")
-    .toLowerCase();
+/** The recording's moments with the player's notes among them, by time. */
+function marksOf(entry: Recording | null, costly: CostlyDeath[] = []): Mark[] {
+  const meta = entry?.meta;
+  const notes: Mark[] = (meta?.notes ?? []).map((note, index) => ({ kind: "note", time: note.time, gameTime: Math.max(0, gameClock(meta, note.time) ?? note.time), detail: note.text, ally: null, mine: true, note: index }));
+  const moments: Mark[] = cleanMoments(meta?.moments ?? []);
+  markCostly(moments, meta, costly);
+  return [...moments, ...notes].sort((a, b) => a.time - b.time);
 }
 
 /** A first blood or multikill is the same moment as the kill it comes with:
@@ -368,6 +387,7 @@ function momentTone(moment: Moment): string {
   if (moment.kind === "bookmark") return "bookmark";
   if (moment.kind === "note") return "note";
   if (moment.kind === "death") return "bad";
+  if (moment.kind === "costlyDeath") return "costly";
   if (moment.kind === "gameEnd") return moment.detail === "Win" ? "good" : "bad";
   if (moment.ally === false) return "bad";
   if (["kill", "multikill", "firstBlood"].includes(moment.kind)) return "mine";
@@ -375,14 +395,15 @@ function momentTone(moment: Moment): string {
   return "good";
 }
 
-function momentTooltip(moment: Moment): string {
+function momentTooltip(moment: Mark): string {
   if (moment.kind === "note") return `${t("moment.note")} · ${clock(moment.time)}\n${moment.detail}`;
   const parts = [momentLabel(moment), clock(moment.gameTime)];
   if (moment.took === true) parts.push(t("rec.tookIt"));
   else if (moment.took === false) parts.push(t("rec.objAssist"));
   else if (moment.ally === true) parts.push(t("rec.allyTeam"));
-  if (moment.ally === false) parts.push(t("rec.enemyTeam"));
+  if (moment.ally === false && !moment.costly) parts.push(t("rec.enemyTeam"));
   if (moment.detail && !["multikill", "gameEnd", "bookmark"].includes(moment.kind)) parts.push(moment.detail);
+  if (moment.costly) parts.push(t("rec.enemyTook", { list: objectiveList(moment.costly) }));
   return `${parts.join(" · ")}\n${t("rec.momentClipHint")}`;
 }
 
@@ -422,8 +443,15 @@ export async function openRecordings(focus?: string): Promise<void> {
   };
   let mode_ = stored("recMode", "");
   let order: "new" | "old" = stored("recOrder", "new") === "old" ? "old" : "new";
-  /** Library search (name, champion, mode, result, score, notes). */
+  /** Library search (champion, mode, result, moments, enemies, notes). */
   let query = "";
+  /** Who the enemies were, from the games' saved details. */
+  let found = new Map<string, RecordingFound>();
+  /** Each recording's searchable facts, built once until something changes. */
+  let docs: Map<string, Fact[]> | null = null;
+  let phrases: string[] = [];
+  /** The open game's post-game review. */
+  let review: { path: string; review: GameReview } | null = null;
   /** Select mode: cards are ticked instead of opened, then deleted together. */
   let selecting = false;
   const picked = new Set<string>();
@@ -546,7 +574,9 @@ export async function openRecordings(focus?: string): Promise<void> {
   let speed = 1;
   let keysShown = false;
 
-  const currentMoments = (): Mark[] => marksOf(selected).filter((moment) => momentShown(moment) && matches(moment, filter));
+  const reviewOf = (entry: Recording | null) => (entry && review?.path === entry.path ? review.review : null);
+  const allMarks = () => marksOf(selected, reviewOf(selected)?.costly);
+  const currentMoments = (): Mark[] => allMarks().filter((moment) => momentShown(moment) && matches(moment, filter));
   const isRecording = (entry: Recording) => status.recording && status.path === entry.path;
   const accounts = () => [...new Set(view.entries.map((entry) => entry.account))].sort((a, b) => (a === UNKNOWN ? 1 : b === UNKNOWN ? -1 : a.localeCompare(b)));
   const shown = () => view.entries.filter((entry) => entry.kind === kind && (!account || entry.account === account));
@@ -584,6 +614,7 @@ export async function openRecordings(focus?: string): Promise<void> {
     head.innerHTML = `${state}${failed}
       <span class="rec-usage">${esc(usage)}</span>
       ${convertButton()}
+      <button class="btn btn-ghost" data-rec="storage">${icon("drive", 14)}<span>${esc(t("storage.button"))}</span></button>
       <button class="btn btn-ghost" data-rec="folder" data-tooltip="${esc(view.root)}">${icon("folder-open", 14)}<span>${esc(t("rec.openFolder"))}</span></button>`;
   };
 
@@ -640,20 +671,58 @@ export async function openRecordings(focus?: string): Promise<void> {
         <div class="rec-row-main"><strong>${esc(meta?.title || (entry.kind === "game" && meta?.champion ? meta.champion : title(entry)))}</strong>${score ? `<span class="rec-kda">${esc(score)}</span>` : ""}${result}${live}</div>
         <div class="rec-row-tags">${tag}</div>
         <div class="rec-row-sub">${esc(details)}</div>
+        ${whyLine(entry)}
         ${meta?.locked ? `<span class="rec-row-lock" data-tooltip="${esc(t("rec.lockedHint"))}" aria-label="${esc(t("rec.locked"))}">${icon("lock", 12)}</span>` : selecting ? "" : `<button class="rec-row-delete" data-rec="delete" data-tooltip="${esc(t("menu.delete"))}" aria-label="${esc(t("menu.delete"))}">${icon("trash", 13)}</button>`}
       </div>`;
+  };
+
+  const factsOf = (): Map<string, Fact[]> => {
+    if (docs) return docs;
+    docs = new Map(
+      view.entries.map((entry) => [
+        entry.path,
+        buildFacts({ entry, found: found.get(entry.path), moments: cleanMoments(entry.meta?.moments ?? []), account: accountLabel(entry.account), score: kda(entry), lead: LEAD }),
+      ]),
+    );
+    phrases = phrasesOf(docs.values());
+    return docs;
+  };
+
+  /** The recordings the search finds, with why. */
+  const search = (entries: Recording[]): Map<string, Hit> => {
+    const result = new Map<string, Hit>();
+    const all = factsOf();
+    const wanted = terms(query, phrases);
+    for (const entry of entries) {
+      const hit = match(all.get(entry.path) ?? [], wanted);
+      if (hit) result.set(entry.path, hit);
+    }
+    return result;
+  };
+  let hits = new Map<string, Hit>();
+
+  /** The line under a found recording: why, with its moments to click. */
+  const whyLine = (entry: Recording) => {
+    const reasons = hits.get(entry.path)?.reasons;
+    if (!query.trim() || !reasons?.length) return "";
+    const moments = reasons.filter((fact) => fact.time !== null).sort((a, b) => a.time! - b.time!);
+    const rest = reasons.filter((fact) => fact.time === null);
+    const shownMoments = moments.slice(0, 4);
+    const parts = [
+      ...rest.slice(0, 3).map((fact) => `<span>${esc(fact.reason)}</span>`),
+      ...shownMoments.map((fact) => `<button class="rec-why-moment" data-rec-hit="${fact.time}" data-rec-lead="${fact.lead}" data-tooltip="${esc(t("search.open"))}">${esc(fact.reason)}</button>`),
+    ];
+    const more = moments.length - shownMoments.length;
+    return `<div class="rec-row-why">${parts.join("")}${more > 0 ? `<span>${esc(t("search.more", { count: more }))}</span>` : ""}</div>`;
   };
 
   let lastListKey = "";
   const renderList = () => {
     const inKind = (wanted: "game" | "clip") => view.entries.filter((entry) => entry.kind === wanted && (!account || entry.account === account));
-    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    const searching = Boolean(query.trim());
+    hits = searching ? search(shown()) : new Map();
     const entries = shown()
-      .filter((entry) => {
-        if (!words.length) return true;
-        const text = searchText(entry);
-        return words.every((word) => text.includes(word));
-      })
+      .filter((entry) => !searching || hits.has(entry.path))
       .sort((a, b) => (order === "new" ? started(b) - started(a) : started(a) - started(b)));
     // Ticks only for what is on screen (another tab or account keeps nothing ticked).
     const onScreen = new Set(entries.map((entry) => entry.path));
@@ -662,7 +731,7 @@ export async function openRecordings(focus?: string): Promise<void> {
     const modes = [...new Set(entries.map(modeOf))];
     if (mode_ && !modes.includes(mode_)) mode_ = "";
     const visible = mode_ ? entries.filter((entry) => modeOf(entry) === mode_) : entries;
-    const empty = `<p class="rec-empty">${esc(words.length ? t("rec.searchNone") : t(kind === "game" ? "rec.empty" : "rec.emptyClips"))}</p>`;
+    const empty = `<p class="rec-empty">${esc(searching ? t("rec.searchNone") : t(kind === "game" ? "rec.empty" : "rec.emptyClips"))}</p>`;
     const grouped = !mode_ && modes.length > 1;
     list.classList.toggle("is-selecting", selecting);
     const body = !visible.length
@@ -724,7 +793,7 @@ export async function openRecordings(focus?: string): Promise<void> {
     const moments = currentMoments();
     track.querySelectorAll(".rec-marker").forEach((marker) => marker.remove());
     track.querySelector("[data-rec-handle]")?.insertAdjacentHTML("beforebegin", moments.map(markerHtml).join(""));
-    const all = marksOf(selected).filter(momentShown);
+    const all = allMarks().filter(momentShown);
     side.querySelectorAll<HTMLElement>("[data-rec-filter]").forEach((button) => {
       button.setAttribute("aria-pressed", String(button.dataset.recFilter === filter));
       const count = all.filter((moment) => matches(moment, button.dataset.recFilter as Filter)).length;
@@ -736,6 +805,7 @@ export async function openRecordings(focus?: string): Promise<void> {
         const detail =
           moment.took === true ? t("rec.tookIt") + (moment.detail ? ` · ${moment.detail}` : "")
           : moment.took === false ? t("rec.objAssist") + (moment.detail ? ` · ${moment.detail}` : "")
+          : moment.costly ? objectiveList(moment.costly)
           : moment.detail && !["multikill", "gameEnd", "bookmark"].includes(moment.kind) ? moment.detail : moment.ally === true ? t("rec.allyTeam") : moment.ally === false ? t("rec.enemyTeam") : "";
         if (moment.kind === "note") {
           // A note: its text in full, and a pencil to change or delete it.
@@ -1025,7 +1095,7 @@ export async function openRecordings(focus?: string): Promise<void> {
     const bar = `<div class="rec-game-bar"><h3>${esc(t("gi.title"))}</h3><button class="btn btn-ghost" data-rec="game-hide">${icon("eye-off", 14)}<span>${esc(t("gi.hide"))}</span></button></div>`;
     if (gameState === "ready" && gameDetails) {
       if (!gamePanel.querySelector(".rec-game-bar")) gamePanel.innerHTML = `${bar}<div class="rec-game-content"></div>`;
-      renderGameInfo($(".rec-game-content", gamePanel), gameDetails);
+      renderGameInfo($(".rec-game-content", gamePanel), gameDetails, reviewOf(entry ?? null));
       return;
     }
     const message = gameState === "loading" ? t("gi.loading") : errorText(gameError);
@@ -1043,6 +1113,15 @@ export async function openRecordings(focus?: string): Promise<void> {
     if (video.paused) void video.play().catch(() => undefined);
   });
 
+  /** The post-game review of the open game: its card and the costly deaths. */
+  const loadReview = async (entry: Recording) => {
+    const answer = await api.recordingReview(entry.path).catch(() => null);
+    if (!answer || selected?.path !== entry.path) return;
+    review = { path: entry.path, review: answer };
+    renderGame();
+    renderMoments();
+  };
+
   const loadGame = async (entry: Recording, fetch: boolean) => {
     if (entry.kind !== "game") return;
     gameState = "loading";
@@ -1053,6 +1132,7 @@ export async function openRecordings(focus?: string): Promise<void> {
       gameDetails = details;
       gameState = details ? "ready" : "error";
       gameError = details ? "" : "game_not_found";
+      if (details) void loadReview(entry);
     } catch (error) {
       if (selected !== entry) return;
       gameState = "error";
@@ -1711,6 +1791,8 @@ export async function openRecordings(focus?: string): Promise<void> {
     } catch (error) {
       toast("error", t("rec.loadFailed"), describe(error), 6000);
     }
+    docs = null;
+    void loadIndex();
     const previous = selected?.path;
     const previousVersion = selected ? `${selected.size}:${selected.modified}` : "";
     const before = selected;
@@ -1734,6 +1816,39 @@ export async function openRecordings(focus?: string): Promise<void> {
       renderPlayer();
       video?.addEventListener("loadedmetadata", () => seek(time), { once: true });
     }
+  };
+
+  /** The enemies of every recording, for the search (after the list is up). */
+  const loadIndex = async () => {
+    const list = await api.recordingsIndex().catch(() => null);
+    if (!list) return;
+    found = new Map(list.map((item) => [item.path, item]));
+    docs = null;
+    if (query.trim()) redrawSearch();
+  };
+
+  const redrawSearch = () => {
+    const field = list.querySelector<HTMLInputElement>("[data-rec-search]");
+    const focused = field !== null && document.activeElement === field;
+    const caret = field?.selectionStart ?? query.length;
+    renderList();
+    if (!focused) return;
+    const again = list.querySelector<HTMLInputElement>("[data-rec-search]");
+    again?.focus();
+    again?.setSelectionRange(caret, caret);
+  };
+
+  /** Open a recording and play one of the moments a search found. */
+  const openAt = (path: string, time: number, lead: number) => {
+    select(path);
+    const opened = video;
+    if (!opened) return;
+    const play = () => {
+      seek(time - lead);
+      void opened.play().catch(() => undefined);
+    };
+    if (opened.readyState >= 1) play();
+    else opened.addEventListener("loadedmetadata", play, { once: true });
   };
 
   /** Open a recording in the full-window viewer. */
@@ -2173,6 +2288,7 @@ export async function openRecordings(focus?: string): Promise<void> {
     const noteButton = target.closest<HTMLElement>("[data-rec-note]");
     if (noteButton) return void editNote(Number(noteButton.dataset.recNote));
     if (action === "save-space") return void openConvert();
+    if (action === "storage") return openStorage({ bytes, accountLabel });
     if (action === "folder") {
       // The Games or Clips folder of the account shown (or of the only account).
       const names = accounts();
@@ -2344,6 +2460,8 @@ export async function openRecordings(focus?: string): Promise<void> {
       kind = kindButton;
       return renderList();
     }
+    const why = target.closest<HTMLElement>("[data-rec-hit]");
+    if (why && row) return openAt(row.dataset.recPath!, Number(why.dataset.recHit), Number(why.dataset.recLead));
     if (row) return select(row.dataset.recPath!);
   });
 
@@ -2352,11 +2470,7 @@ export async function openRecordings(focus?: string): Promise<void> {
     const field = (event.target as HTMLElement).closest<HTMLInputElement>("[data-rec-search]");
     if (!field) return;
     query = field.value;
-    const caret = field.selectionStart ?? query.length;
-    renderList();
-    const again = list.querySelector<HTMLInputElement>("[data-rec-search]");
-    again?.focus();
-    again?.setSelectionRange(caret, caret);
+    redrawSearch();
   });
 
   // Right-click on a moment (timeline or side list): a clip range around it to adjust and save.

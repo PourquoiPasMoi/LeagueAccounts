@@ -38,6 +38,8 @@ export interface Settings {
   uiLanguage: string;
   /** Riot Points per euro, for the account value estimate. */
   rpPerEuro: number;
+  /** Passwords older than this many days get a note on their card; 0 = off. */
+  passwordAgeDays?: number;
   riotClientFound: boolean;
   tftInstalled: boolean;
 }
@@ -202,6 +204,10 @@ export interface AccountView {
   tft: TftRank;
   /** League suspension reported at the last Riot sign-in; `until` is null when permanent. */
   ban?: Ban | null;
+  /** The user's own labels. */
+  tags?: string[];
+  /** Unix ms the password was last set in the app; null = not known. */
+  passwordChangedAt?: number | null;
 }
 
 export interface Ban {
@@ -664,6 +670,8 @@ export interface UpdateAccount {
   locale: string | null;
   password?: string;
   skipProfileUpdate?: boolean;
+  /** Omitted keeps the account's tags. */
+  tags?: string[];
 }
 
 export interface NewAccount {
@@ -829,6 +837,17 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
   }
 }
 
+/** A command whose payload is raw bytes, with small values in headers (percent-encoded). */
+async function callBytes<T>(command: string, bytes: Uint8Array, headers: Record<string, string> = {}): Promise<T> {
+  const encoded = Object.fromEntries(Object.entries(headers).map(([name, value]) => [name, encodeURIComponent(value)]));
+  try {
+    return await invoke<T>(command, bytes, { headers: encoded });
+  } catch (error) {
+    if (error && typeof error === "object" && "code" in error) throw new ApiError((error as ErrorPayload).code, (error as ErrorPayload).detail);
+    throw new ApiError("unknown", String(error));
+  }
+}
+
 export const api = {
   bootstrap: () => call<Bootstrap>("bootstrap"),
   appReady: () => call<boolean>("app_ready"),
@@ -861,6 +880,11 @@ export const api = {
   placeModelViewer: (x: number, y: number, width: number, height: number) => call<void>("place_model_viewer", { x, y, width, height }),
   closeModelViewer: () => call<void>("close_model_viewer"),
   championSkins: (championId: number) => call<SkinInfo[]>("champion_skins", { championId }),
+  collectionView: () => call<CollectionView>("collection_view"),
+  wishlistList: () => call<Wish[]>("wishlist_list"),
+  wishlistSet: (skinId: number, accounts: string[]) => call<Wish[]>("wishlist_set", { skinId, accounts }),
+  wishlistRemove: (skinId: number) => call<Wish[]>("wishlist_remove", { skinId }),
+  skinSearch: (query: string) => call<{ ready: boolean; skins: SkinEntry[] }>("skin_search", { query }),
   replaysList: () => call<ReplaysView>("replays_list"),
   replaySetKeep: (keep: boolean) => call<void>("replay_set_keep", { keep }),
   replayKeep: () => call<boolean>("replay_keep"),
@@ -890,8 +914,23 @@ export const api = {
     }
   },
   showReportImage: (path: string) => call<void>("show_report_image", { path }),
+  /** The week's figures of one account, or of all of them (null). */
+  weeklyRecap: (key: Key | null, period: RecapPeriod) => call<Recap>("weekly_recap", { accountId: key?.accountId ?? null, region: key?.region ?? null, period }),
+  /** Put a picture on the clipboard as a file. */
+  copyReportImage: (bytes: Uint8Array) => callBytes<void>("copy_report_image", bytes),
+  postReportImage: (bytes: Uint8Array, ids: string[], message: string) => callBytes<{ name: string; error: string | null }[]>("post_report_image", bytes, { "x-ids": ids.join(","), "x-message": message }),
+  notesList: () => call<Note[]>("notes_list"),
+  /** An empty text removes the note. Returns every note. */
+  notesSave: (champion: number, versus: number, lane: string, text: string) => call<Note[]>("notes_save", { champion, versus, lane, text }),
+  /** `champions`: those whose name matches the query. */
+  notesSearch: (query: string, champions: number[]) => call<Note[]>("notes_search", { query, champions }),
   getSettings: () => call<Settings>("get_settings"),
   updateSettings: (input: SettingsInput) => call<Settings>("update_settings", { input }),
+  /** Which accounts need a game and what was played today (read from the disk). */
+  dailyBoard: () => call<DailyBoard>("daily_board"),
+  /** Accounts that use the same password, as groups; never the passwords. */
+  sharedPasswords: () => call<Key[][]>("shared_passwords"),
+  setAccountTags: (key: Key, tags: string[]) => call<AccountView>("set_account_tags", { key, tags }),
   /** Durable copy of the interface language, for when the webview cache is lost. */
   setUiLanguage: (language: string) => call<void>("set_ui_language", { language }),
   exportData: (title: string) => call<string | null>("export_data", { title }),
@@ -1062,6 +1101,15 @@ export const api = {
     call<Recording>("save_clip", { path, parts, mode, name, sounds: sounds ?? null, gains: gains ?? null, crop: crop ?? null }),
   /** Each sound source of a recording as its own file (split the first time). */
   /** End-of-game details saved with a game recording; read from the League client first when `fetch`. */
+  /** Post-game review of a game recording; null without its end-of-game details. */
+  recordingReview: (path: string) => call<GameReview | null>("recording_review", { path }),
+  matchReview: (gameId: number, championId: number, kills: number, deaths: number, assists: number) =>
+    call<GameReview | null>("match_review", { gameId, championId, kills, deaths, assists }),
+  /** Who the enemies were in each recording with saved details (for the search). */
+  recordingsIndex: () => call<RecordingFound[]>("recordings_index"),
+  recordingsStorage: (offsetMinutes: number) => call<StorageReport>("recordings_storage", { offsetMinutes }),
+  /** Runs the keeping rules now; how many recordings were deleted. */
+  recordingsCleanUp: () => call<number>("recordings_clean_up"),
   matchDetails: (gameId: number, championId: number, kills: number, deaths: number, assists: number) =>
     call<import("./gameinfo").GameDetails>("match_details", { gameId, championId, kills, deaths, assists }),
   teamViews: (path: string) => call<TeamVideo[]>("team_views", { path }),
@@ -1934,6 +1982,285 @@ export interface NotifyView {
   decay: boolean;
   ban: boolean;
   recording: boolean;
+  /** Say something after this many losses in a row today; 0 = off. */
+  lossStreak: number;
+  /** Wished skins that can be had, and the Mythic Shop reminder. */
+  wishlist: boolean;
+  /** Weekday of the weekly recap reminder: 1 Monday to 7 Sunday, 0 = off. */
+  recapDay: number;
+}
+
+/** The last seven days, or the week from Monday to Sunday before this one. */
+export type RecapPeriod = "recent" | "last";
+
+export interface RecapStanding {
+  tier: string;
+  division: string;
+  lp: number;
+}
+
+/** One ranked queue of one account over the week. */
+export interface RecapQueue {
+  /** Position in `Recap.accounts`. */
+  account: number;
+  queue: "solo" | "flex";
+  games: number;
+  wins: number;
+  start: RecapStanding | null;
+  end: RecapStanding | null;
+  /** LP won or lost; null when unknown. */
+  change: number | null;
+}
+
+export interface RecapChampion {
+  /** 0 when only the name is known. */
+  championId: number;
+  champion: string;
+  games: number;
+  wins: number;
+  kills: number;
+  deaths: number;
+  assists: number;
+}
+
+export interface RecapGame {
+  account: number;
+  championId: number;
+  champion: string;
+  at: number;
+  win: boolean;
+  kills: number;
+  deaths: number;
+  assists: number;
+  cs: number;
+  damage: number;
+  durationSeconds: number;
+  queueId: number;
+  queue: string;
+  mode: string;
+}
+
+export interface Recap {
+  from: number;
+  /** The first moment after the period. */
+  to: number;
+  accounts: { accountId: string; region: string; games: number; wins: number }[];
+  games: number;
+  wins: number;
+  losses: number;
+  seconds: number;
+  days: { start: number; games: number; wins: number }[];
+  queues: RecapQueue[];
+  champions: RecapChampion[];
+  best: RecapGame | null;
+  winStreak: number;
+  lossStreak: number;
+}
+
+/** The player's own note about a champion, or about a matchup (`versus`). */
+export interface Note {
+  champion: number;
+  /** 0 for a note about the champion itself. */
+  versus: number;
+  /** "", top, jungle, middle, bottom or utility. */
+  lane: string;
+  text: string;
+  updated: number;
+}
+
+/** Part of an account's snapshot, with the time it was read. */
+export interface Part<T> {
+  at: number;
+  data: T;
+}
+
+export interface Balances {
+  rp: number | null;
+  blue: number | null;
+  orange: number | null;
+  mythic: number | null;
+}
+
+export interface LootItem {
+  id: string;
+  /** championShard, champion, skinShard, skin, chest, key, keyFragment, currency or other. */
+  kind: string;
+  clientType: string;
+  name: string;
+  count: number;
+  disenchant: number;
+  disenchantTo: string;
+  upgrade: number;
+  upgradeTo: string;
+  itemId: number;
+  owned: boolean;
+  parentOwned: boolean;
+  picture: string;
+  /** A shard of something already owned. */
+  spare: boolean;
+  /** The account can unlock it today. */
+  affordable: boolean;
+}
+
+export interface MasteryChampion {
+  id: number;
+  level: number;
+  points: number;
+  since: number;
+  until: number;
+  marksRequired: number;
+  tokens: number;
+  milestone: number;
+  grade: string;
+  grades: [string, number][];
+}
+
+export interface Challenge {
+  id: number;
+  name: string;
+  description: string;
+  level: string;
+  nextLevel: string;
+  value: number;
+  nextThreshold: number;
+  percent: number;
+}
+
+export interface YourOffer {
+  skinId: number;
+  name: string;
+  original: number;
+  price: number;
+  ends: number;
+  owned: boolean;
+  /** Not revealed in the client yet: nothing about the skin is known here. */
+  hidden: boolean;
+}
+
+export interface MythicOffer {
+  uuid: string;
+  name: string;
+  price: number;
+  row: string;
+  ends: number;
+  next: number;
+  owned: boolean;
+  itemId: number;
+  kind: string;
+  /** Picture path for offers that are not skins. */
+  picture: string;
+}
+
+export interface ShopSale {
+  itemId: number;
+  kind: string;
+  price: number;
+  normal: number;
+  starts: number;
+  ends: number;
+}
+
+export interface SkinEntry {
+  id: number;
+  name: string;
+  rarity: string;
+  tile: string;
+  /** A chroma's skin tile: shown if its own preview cannot be. */
+  baseTile: string;
+  /** The skin a chroma belongs to; 0 for a skin. */
+  chromaOf: number;
+}
+
+export interface CollectionAccount {
+  /** `region:account_id`. */
+  id: string;
+  accountId: string;
+  region: string;
+  name: string;
+  syncedAt: number;
+  /** Owned skin ids. */
+  owned: number[];
+  extra: {
+    wallet: Part<Balances> | null;
+    loot: Part<LootItem[]> | null;
+    mastery: Part<{ score: number; champions: MasteryChampion[] }> | null;
+    challenges: Part<{ level: string; score: number; list: Challenge[] }> | null;
+    yourShop: Part<YourOffer[]> | null;
+    mythic: Part<MythicOffer[]> | null;
+  };
+}
+
+export interface Wish {
+  skinId: number;
+  /** Empty = every account. */
+  accounts: string[];
+  addedAt: number;
+}
+
+export interface Chance {
+  place: "sale" | "mythic" | "yourShop";
+  account: string | null;
+  price: number;
+  normal: number;
+  ends: number;
+}
+
+export interface WishView extends Wish {
+  chances: Chance[];
+  owners: string[];
+  lacking: string[];
+  unread: string[];
+  stale: string[];
+  availability: { sold: boolean; rp: number; checkedAt: number } | null;
+}
+
+export interface CollectionView {
+  accounts: CollectionAccount[];
+  wishes: WishView[];
+  salesAt: number;
+  sales: ShopSale[];
+  featuredAt: number;
+  featured: MythicOffer[];
+  skins: Record<string, SkinEntry>;
+}
+
+export type UrgentWhy = "decay" | "banEnded" | "promotion" | "firstWin";
+
+export interface UrgentAccount {
+  accountId: string;
+  region: string;
+  why: UrgentWhy;
+  /** `solo` or `flex` for decay and promotion. */
+  queue: string;
+  /** Days left before decay. */
+  days: number;
+  tier: string;
+  division: string;
+  lp: number;
+  /** Unix ms: when the suspension ended, or the last game. */
+  at: number;
+  /** Games lost today. */
+  losses: number;
+}
+
+export interface AccountDay {
+  accountId: string;
+  region: string;
+  games: number;
+  wins: number;
+  losses: number;
+  /** Wins (positive) or losses (negative) in a row. */
+  streak: number;
+  lp: number | null;
+  flexLp: number | null;
+}
+
+export interface DailyBoard {
+  /** Unix ms of the start of the day (04:00 local time). */
+  dayStart: number;
+  urgent: UrgentAccount[];
+  days: AccountDay[];
+  total: AccountDay;
 }
 
 export interface DiscordPost {
@@ -2008,7 +2335,90 @@ export interface RecordingsView {
   replays: Record<string, string>;
 }
 
+/** A death shortly before the enemy took something. */
+export interface CostlyDeath {
+  /** Game seconds. */
+  time: number;
+  /** dragon, baron, herald, grubs, tower, inhibitor. */
+  objectives: string[];
+}
+
+export interface ReviewLine {
+  metric: "csPerMin" | "gold10" | "gold15" | "vision" | "killParticipation" | "deaths" | "costlyDeaths";
+  value: number;
+  /** null = not enough games. */
+  usual: number | null;
+  /** Games the usual value comes from (or how many there are, when too few). */
+  games: number;
+  /** The usual value covers the same kind of queue only (else every queue on the same map). */
+  sameQueue: boolean;
+  verdict: "better" | "worse" | "same" | "";
+}
+
+/** One game against the player's usual on the same champion. */
+export interface GameReview {
+  championId: number;
+  /** Lane opponent's champion (0 = unknown). */
+  opponent: number;
+  family: "ranked" | "normal" | "aram" | "arena" | "rotating" | "custom" | "other";
+  minSample: number;
+  windowSeconds: number;
+  lines: ReviewLine[];
+  costly: CostlyDeath[];
+}
+
+/** What the search knows about a recording beyond its own details. */
+export interface RecordingFound {
+  path: string;
+  /** Lane opponent's champion (0 = unknown). */
+  opponent: number;
+  enemies: number[];
+}
+
+export interface StorageSum {
+  bytes: number;
+  count: number;
+}
+
+export interface StorageShare {
+  /** Account folder, mode group or `YYYY-MM`. */
+  name: string;
+  games: StorageSum;
+  clips: StorageSum;
+}
+
+/** A recording the keeping rules would delete. */
+export interface StorageRemoval {
+  path: string;
+  name: string;
+  account: string;
+  bytes: number;
+  startedAt: number;
+  why: "age" | "limit";
+}
+
+export interface StorageReport {
+  root: string;
+  /** Free bytes on the recordings drive. */
+  free: number | null;
+  /** The disk limit (0 = none). */
+  limit: number;
+  games: StorageSum;
+  clips: StorageSum;
+  tracks: StorageSum;
+  other: StorageSum;
+  locked: StorageSum;
+  accounts: StorageShare[];
+  accountTracks: Record<string, number>;
+  modes: StorageShare[];
+  /** Newest first. */
+  months: StorageShare[];
+  removals: StorageRemoval[];
+}
+
 export const events = {
+  /** The weekly recap notification was clicked. */
+  onOpenRecap: (handler: () => void): Promise<UnlistenFn> => listen("open-recap", () => handler()),
   onReplaysChanged: (handler: () => void): Promise<UnlistenFn> => listen("replays-changed", () => handler()),
   onPatchNotesProgress: (handler: (progress: PatchProgress) => void): Promise<UnlistenFn> =>
     listen<PatchProgress>("patch-notes-progress", (event) => handler(event.payload)),
@@ -2033,6 +2443,7 @@ export const events = {
   /** A new profile snapshot was stored for this account. */
   onProfileUpdate: (handler: (key: Key) => void): Promise<UnlistenFn> =>
     listen<Key>("profile-update", (event) => handler(event.payload)),
+  onCollectionUpdate: (handler: () => void): Promise<UnlistenFn> => listen("collection-update", () => handler()),
   onFullHistory: (handler: (state: BackfillState) => void): Promise<UnlistenFn> =>
     listen<BackfillState>("full-history", (event) => handler(event.payload)),
   /** Champ select started, ended, or the local player's champion or lane changed. */

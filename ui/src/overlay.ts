@@ -7,6 +7,7 @@ import "./overlay.css";
 import { api, events, musicCover, type MusicNow, type OverlayState } from "./api";
 import { icon } from "./icons";
 import { t } from "./i18n";
+import { watchPictures } from "./pictures";
 import { coverTint, peaksFor } from "./wave";
 
 const find = <T extends HTMLElement>(selector: string): T => document.querySelector<T>(selector)!;
@@ -106,12 +107,14 @@ function applyState(state: OverlayState): void {
   document.body.classList.toggle("is-unlocked", state.unlocked);
 }
 
+watchPictures();
 cover.crossOrigin = "anonymous";
 cover.addEventListener("load", () => {
-  const tint = coverTint(cover);
+  // The stand-in of a cover that did not load gives no colour.
+  const tint = cover.dataset.broken ? null : coverTint(cover);
   if (tint) document.body.style.setProperty("--music-tint", tint);
+  else if (cover.dataset.broken) document.body.style.removeProperty("--music-tint");
 });
-cover.addEventListener("error", () => cover.removeAttribute("src"));
 
 label(find('[data-overlay="previous"]'), "skip-back", t("music.previous"), 13);
 label(find('[data-overlay="next"]'), "skip-forward", t("music.next"), 13);

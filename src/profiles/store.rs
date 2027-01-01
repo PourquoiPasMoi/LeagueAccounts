@@ -259,6 +259,26 @@ pub fn load(directory: &Path, stem: &str) -> Vec<MatchRecord> {
     games
 }
 
+/// The games since `since` (unix ms), newest first. Only the year files that
+/// can hold them are read.
+pub fn load_since(directory: &Path, stem: &str, since: u64) -> Vec<MatchRecord> {
+    let mut games = if legacy(directory, stem).exists() {
+        load(directory, stem)
+    } else {
+        let folder = folder(directory, stem);
+        let first = year_of(since);
+        let recent: Vec<i32> = years(&folder).into_iter().filter(|year| *year >= first).collect();
+        if recent.is_empty() {
+            return Vec::new();
+        }
+        let names = read_names(&folder);
+        recent.into_iter().filter_map(|year| read_year(&year_path(&folder, year), &names)).flatten().collect()
+    };
+    games.retain(|game| game.created >= since);
+    games.sort_by_key(|game| std::cmp::Reverse(game.created));
+    games
+}
+
 /// Write the merged games in the new layout, read them back, and retire the
 /// old file only when both agree.
 fn migrate(folder: &Path, old_path: &Path, stored: &[MatchRecord], games: &[MatchRecord]) -> bool {

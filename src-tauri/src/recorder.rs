@@ -10,6 +10,7 @@ use leagueaccounts::recorder::capture::{find_client_window, find_game_window};
 use leagueaccounts::recorder::encoder::{Codec, Rate};
 use leagueaccounts::recorder::gate::{self, GateSettings, NoiseGate};
 use leagueaccounts::recorder::library::{self, Entry, UNKNOWN};
+use leagueaccounts::recorder::{review, search, storage};
 use leagueaccounts::recorder::session::{self, Outcome, RecordRequest, RecordSettings, Recording};
 use leagueaccounts::riot_client;
 use leagueaccounts::utils::app_data_dir;
@@ -186,7 +187,17 @@ impl RecorderPrefs {
     fn tidy(&self, keep: Option<&std::path::Path>) -> usize {
         let root = self.root();
         let expired = library::apply_retention(&root, &|group| self.keep_hours(group), keep);
-        expired + library::enforce_limit_by(&root, u64::from(self.disk_limit_gb) * 1_000_000_000, keep, &|group| self.rank(group))
+        expired + library::enforce_limit_by(&root, self.limit_bytes(), keep, &|group| self.rank(group))
+    }
+
+    /// The disk limit in bytes (0 = none).
+    fn limit_bytes(&self) -> u64 {
+        u64::from(self.disk_limit_gb) * 1_000_000_000
+    }
+
+    /// The space the recordings use and what [`Self::tidy`] would delete now.
+    fn storage(&self, offset_minutes: i64, keep: Option<&std::path::Path>) -> storage::Report {
+        storage::report(&self.root(), offset_minutes, &|group| self.keep_hours(group), self.limit_bytes(), &|group| self.rank(group), keep)
     }
 
     /// (max height, fps, Mbps) for the chosen quality.
@@ -1671,6 +1682,99 @@ fn is_being_recorded(path: &std::path::Path) -> bool {
             std::fs::canonicalize(&active.recording.path).ok() == std::fs::canonicalize(path).ok()
         })
     })
+}
+
+// ------------------------------------------- post-game review, search, storage
+
+/// The review of one game from its saved details: its figures against the
+/// player's other games on the same champion (the matching account's archive
+/// and the games with a timeline on disk).
+fn build_review(details: &Value, riot_id: &str, live: impl FnOnce() -> Option<Value>, accounts: &[leagueaccounts::models::Account]) -> Option<review::Review> {
+    let current = review::figures(details, live)?;
+    let wanted = [current.riot_id.as_str(), riot_id].map(leagueaccounts::profiles::riot_id_key);
+    let archive = accounts
+        .iter()
+        .find(|account| {
+            let name = leagueaccounts::profiles::riot_id_key(&account.name);
+            !name.is_empty() && wanted.contains(&name)
+        })
+        .map(|account| leagueaccounts::profiles::archive(&account.key()))
+        .unwrap_or_default();
+    let cache = app_data_dir().ok().map(|directory| directory.join("cache").join("games"));
+    let timelines = review::timeline_games(&prefs().root(), cache.as_deref(), &current.puuid);
+    Some(review::review(&current, &archive, &timelines))
+}
+
+fn saved_accounts(app: &AppHandle) -> Vec<leagueaccounts::models::Account> {
+    app.try_state::<Arc<Shared>>().and_then(|state| state.manager.lock().ok().map(|manager| manager.accounts.clone())).unwrap_or_default()
+}
+
+/// The post-game review of a game recording (`None` without its details).
+#[tauri::command]
+pub async fn recording_review(app: AppHandle, path: String) -> CommandResult<Option<review::Review>> {
+    let accounts = saved_accounts(&app);
+    tauri::async_runtime::spawn_blocking(move || {
+        let file = library::resolve(&prefs().root(), &path).ok_or("recording_missing")?;
+        let Some(details) = leagueaccounts::recorder::gameinfo::load(&file) else { return Ok(None) };
+        let riot_id = library::read_meta(&file).map(|meta| meta.riot_id).unwrap_or_default();
+        Ok(build_review(&details, &riot_id, || leagueaccounts::recorder::gameinfo::load_live(&file), &accounts))
+    })
+    .await
+    .map_err(|_| fail("operation_failed"))?
+    .map_err(fail)
+}
+
+/// The post-game review of a game opened from an account's list (its details
+/// are the ones `match_details` keeps).
+#[tauri::command]
+pub async fn match_review(app: AppHandle, game_id: i64, champion_id: i64, kills: i64, deaths: i64, assists: i64) -> CommandResult<Option<review::Review>> {
+    let accounts = saved_accounts(&app);
+    tauri::async_runtime::spawn_blocking(move || {
+        let details = leagueaccounts::recorder::gameinfo::by_id(game_id, champion_id, (kills, deaths, assists))?;
+        Ok(build_review(&details, "", || None, &accounts))
+    })
+    .await
+    .map_err(|_| fail("operation_failed"))?
+    .map_err(fail)
+}
+
+/// Who the enemies were in each recording with saved details, for the search.
+#[tauri::command]
+pub async fn recordings_index() -> CommandResult<Vec<search::Found>> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let root = prefs().root();
+        search::index(&root, &library::list(&root))
+    })
+    .await
+    .map_err(|_| fail("operation_failed"))
+}
+
+fn active_path() -> Option<PathBuf> {
+    ACTIVE.lock().ok().and_then(|active| active.as_ref().map(|active| active.recording.path.clone()))
+}
+
+/// Where the recordings folder's space goes and what a clean-up would delete.
+#[tauri::command]
+pub async fn recordings_storage(offset_minutes: i64) -> CommandResult<storage::Report> {
+    tauri::async_runtime::spawn_blocking(move || prefs().storage(offset_minutes.clamp(-1440, 1440), active_path().as_deref()))
+        .await
+        .map_err(|_| fail("operation_failed"))
+}
+
+/// Run the keeping rules now (the same clean-up that runs after a game).
+/// Returns how many recordings were deleted.
+#[tauri::command]
+pub async fn recordings_clean_up(app: AppHandle) -> CommandResult<usize> {
+    if move_status().running {
+        return Err(fail("recordings_moving"));
+    }
+    let deleted = tauri::async_runtime::spawn_blocking(|| prefs().tidy(active_path().as_deref()))
+        .await
+        .map_err(|_| fail("operation_failed"))?;
+    if deleted > 0 {
+        let _ = app.emit("recordings-changed", ());
+    }
+    Ok(deleted)
 }
 
 // ---------------------------------------------------------------- team view

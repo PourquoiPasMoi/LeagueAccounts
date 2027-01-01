@@ -23,6 +23,7 @@ import {
 import { errorText, lang, localeTag, t, tierName, type MessageKey } from "./i18n";
 import { $, esc, fragment, leave, toast } from "./dom";
 import { blurIn, profileSkeleton } from "./anim";
+import { blankPicture } from "./pictures";
 import { icon } from "./icons";
 import { APEX, emblem, normalizeTier, palette, rankOf, type Mode } from "./ranks";
 import { accountValue, pricesUpdated, skinPrice } from "./prices";
@@ -35,6 +36,11 @@ import { itemImage, loadGameAssets, spellImage } from "./gameinfo";
 import { hideChartHover, pointsAttribute, wireChartHover, type HoverPoint } from "./charthover";
 import { chartFx, gradientId, notable, smoothArea, smoothPath, type Pt } from "./chartkit";
 import { activityHtml, mountSkyline } from "./skyline";
+import { todayPanel } from "./daily";
+import { accountLootHtml, accountProgressHtml, collectionData, loadCollection, onCollectionChange, openWishDialog, wishAccounts, wishButton } from "./collection";
+import { loadChampions } from "./champions";
+import { championNotesHtml, loadNotes, noteClick, notedChampions, onNotesChanged } from "./notes";
+import { openRecap } from "./recap";
 
 export interface ProfileContext {
   /** The latest view of the account (it may change while the page is open). */
@@ -47,7 +53,7 @@ export interface ProfileContext {
   connection: (account: AccountView) => "none" | "signedIn" | "playing";
 }
 
-type Tab = "overview" | "stats" | "champions" | "value";
+type Tab = "overview" | "stats" | "champions" | "value" | "loot" | "progress";
 
 /** Re-render the open page's header (e.g. the connection state changed). */
 let onHeadChange: (() => void) | null = null;
@@ -126,6 +132,8 @@ export function openProfile(context: ProfileContext): void {
           <button role="tab" data-tab="stats">${icon("swords", 15)}<span>${esc(t("stats.tab"))}</span></button>
           <button role="tab" data-tab="champions">${icon("users", 15)}<span>${esc(t("profile.champions"))}</span></button>
           <button role="tab" data-tab="value">${icon("gem", 15)}<span>${esc(t("profile.value"))}</span></button>
+          <button role="tab" data-tab="loot">${icon("boxes", 15)}<span>${esc(t("col.tabLoot"))}</span></button>
+          <button role="tab" data-tab="progress">${icon("trophy", 15)}<span>${esc(t("col.progress"))}</span></button>
         </nav>
         <div class="profile-body"></div>
       </div>
@@ -192,6 +200,7 @@ export function openProfile(context: ProfileContext): void {
       </div>
       <div class="profile-actions">
         <button class="btn btn-ghost" data-profile="sync" ${syncing ? "disabled" : ""}>${icon("refresh-cw", 14)}<span>${esc(t(syncing ? "profile.syncing" : "profile.sync"))}</span></button>
+        <button class="btn btn-ghost" data-profile="recap">${icon("calendar", 14)}<span>${esc(t("recap.title"))}</span></button>
         <button class="btn btn-ghost" data-profile="edit">${icon("pencil", 14)}<span>${esc(t("menu.edit"))}</span></button>
         ${loginButton(context.connection(current), "data-profile=\"login\"")}
         <button class="icon-btn profile-close" data-profile="close" aria-label="${esc(t("common.close"))}">${icon("x", 16)}</button>
@@ -209,6 +218,41 @@ export function openProfile(context: ProfileContext): void {
         blurIn(value, 40);
       });
     }
+  };
+
+  /** The Loot and Progress tabs: what was read when this account signed in. */
+  const collectionTab = () => {
+    const data = collectionData();
+    if (!data) {
+      body.innerHTML = `<p class="muted profile-note">${esc(t("profile.syncing"))}</p>`;
+      loadParts();
+      return;
+    }
+    const { accountId, region } = keyOf(account());
+    body.innerHTML = (tab === "loot" ? accountLootHtml : accountProgressHtml)(data, `${region}:${accountId}`);
+  };
+  const loadParts = () => {
+    void Promise.all([loadCollection(), loadChampions()]).then(
+      () => { if (overlay.isConnected && (tab === "loot" || tab === "progress")) collectionTab(); },
+      (error: unknown) => { if (overlay.isConnected) body.innerHTML = `<p class="muted profile-note">${esc(describe(error))}</p>`; },
+    );
+  };
+  const stopCollection = onCollectionChange(() => {
+    if (tab === "loot" || tab === "progress") loadParts();
+  });
+  // The player's notes show on the champion tiles and pages.
+  const stopNotes = onNotesChanged(() => {
+    if (overlay.isConnected && tab === "champions") renderBody();
+  });
+  void loadNotes().catch(() => undefined);
+  const wishStar = (star: HTMLElement) => {
+    const { accountId, region } = keyOf(account());
+    // A skin this account lacks starts as wanted on it.
+    const preselect = star.closest(".is-unowned") ? `${region}:${accountId}` : undefined;
+    void loadCollection().then(
+      (data) => openWishDialog(Number(star.dataset.wish), star.dataset.wishName ?? "", wishAccounts(data), preselect),
+      (error: unknown) => toast("error", describe(error)),
+    );
   };
 
   const renderBody = () => {
@@ -236,6 +280,7 @@ export function openProfile(context: ProfileContext): void {
       body.innerHTML = championsHtml(view.profile, { selectedChampion, championQuery, championSort, withSkins, allSkins, skinList: selectedChampion !== null ? skinLists.get(selectedChampion) ?? null : null });
     }
     if (tab === "value") body.innerHTML = valueHtml(view.profile, context.rpPerEuro);
+    if (tab === "loot" || tab === "progress") collectionTab();
     if (tab === "champions") {
       const search = body.querySelector<HTMLInputElement>("[data-champion-search]");
       if (search && document.activeElement !== search && championQuery) {
@@ -338,14 +383,23 @@ export function openProfile(context: ProfileContext): void {
     }
   };
 
+  // Today's figures arrive a moment after a game: only their box changes.
+  const onDailyBoard = () => {
+    const slot = overlay.querySelector<HTMLElement>("[data-today-slot]");
+    if (slot) slot.innerHTML = todayPanel(account().accountId, account().region);
+  };
+
   const close = () => {
     if (!closeActive) return;
     closeActive = null;
     onSnapshot = null;
     stopHistoryEvents?.();
     stopHistoryEvents = null;
+    stopCollection();
+    stopNotes();
     onHeadChange = null;
     hideChartHover();
+    window.removeEventListener("daily-board", onDailyBoard);
     document.removeEventListener("keydown", onKey, true);
     void leave(overlay, "profile-out");
     previousFocus?.focus?.();
@@ -374,6 +428,8 @@ export function openProfile(context: ProfileContext): void {
     if (action === "sync") return void sync();
     if (action === "login") return context.login(account());
     if (action === "edit") return context.edit(account());
+    if (action === "recap") return void openRecap(keyOf(account()));
+    if (noteClick(target)) return;
     const match = target.closest<HTMLElement>("[data-match]");
     if (match) {
       const [kills, deaths, assists] = (match.dataset.matchScore ?? "").split(",").map(Number);
@@ -433,6 +489,8 @@ export function openProfile(context: ProfileContext): void {
       championSort = sort as ChampionSort;
       return renderBody();
     }
+    const star = target.closest<HTMLElement>("[data-wish]");
+    if (star) return wishStar(star);
     const model = target.closest<HTMLElement>("[data-model]");
     if (model) return openModelView(Number(model.dataset.model), model.dataset.modelName ?? "");
     if (target.closest("[data-champion-back]")) {
@@ -489,11 +547,6 @@ export function openProfile(context: ProfileContext): void {
       renderBody();
     }
   });
-  // Pictures that fail to load (offline, unknown path) fall back to a blank tile.
-  overlay.addEventListener("error", (event) => {
-    const image = event.target as HTMLElement;
-    if (image instanceof HTMLImageElement) image.classList.add("is-missing");
-  }, true);
   overlay.addEventListener("keydown", (event) => {
     const card = (event.target as HTMLElement).closest<HTMLElement>(".ranked-card[data-chart-mode]");
     if (card && (event.key === "Enter" || event.key === " ")) {
@@ -503,6 +556,7 @@ export function openProfile(context: ProfileContext): void {
   });
   document.addEventListener("keydown", onKey, true);
   wireChartHover(overlay);
+  window.addEventListener("daily-board", onDailyBoard);
 
   closeActive = close;
   onSnapshot = (updated) => {
@@ -602,6 +656,7 @@ function overviewHtml(account: AccountView, view: ProfileView, chartMode: ChartQ
     ${profile ? "" : emptyNotice()}
     <div class="overview-grid">
     <aside class="overview-side">
+    <div class="today-slot" data-today-slot>${todayPanel(account.accountId, account.region)}</div>
     <div class="ranked-cards">${cards.join("")}</div>
     ${seasonHistory(view.seasons ?? [])}
     ${championPerformance(view.games, profile)}
@@ -1071,6 +1126,7 @@ function championsHtml(profile: Profile | null, filters: ChampionFilters): strin
   const compact = new Intl.NumberFormat(localeTag(), { notation: "compact", maximumFractionDigits: 1 });
   const levels = profile.champions.reduce((sum, champion) => sum + champion.masteryLevel, 0);
   const points = profile.champions.reduce((sum, champion) => sum + champion.masteryPoints, 0);
+  const noted = notedChampions();
   return `
     <div class="champion-toolbar">
       <label class="search">${icon("search", 15)}
@@ -1096,9 +1152,10 @@ function championsHtml(profile: Profile | null, filters: ChampionFilters): strin
             : champion.masteryPoints ? compact.format(champion.masteryPoints) : "";
         return `
         <button class="champion-tile${champion.skins.length ? " has-skins" : ""}" data-champion="${champion.id}" title="${esc(`${champion.name} — ${champion.title}`)}">
-          <span class="champion-art" style="background-image:url('${esc(championIcon(champion.id))}')"><img src="${esc(gameImage(`v1/champion-loadscreens/${champion.id}/${champion.id}000.jpg`))}" alt="" loading="lazy" draggable="false" /></span>
+          <span class="champion-art" style="background-image:url('${esc(championIcon(champion.id))}')"><img src="${esc(gameImage(`v1/champion-loadscreens/${champion.id}/${champion.id}000.jpg`))}" data-fallback="${esc(championIcon(champion.id))}" data-label="${esc(champion.name)}" alt="" loading="lazy" draggable="false" /></span>
           ${champion.skins.length ? `<span class="champion-skins">${icon("shirt", 12)}${champion.skins.length}</span>` : ""}
           ${champion.highestGrade ? `<span class="champion-grade">${esc(champion.highestGrade)}</span>` : ""}
+          ${noted.has(champion.id) ? `<span class="champion-noted" data-tooltip="${esc(t("notes.has"))}">${icon("notes", 12)}</span>` : ""}
           <span class="champion-info">
             <span class="champion-name">${esc(champion.name)}</span>
             <span class="champion-meta">${champion.masteryLevel ? `<b>${champion.masteryLevel}</b>` : ""}${meta ? `<em>${esc(meta)}</em>` : ""}</span>
@@ -1122,7 +1179,7 @@ function championSkins(champion: OwnedChampion, allSkins: boolean, list: SkinInf
     const price = skinPrice(skin);
     return `
           <figure class="skin-card rarity-${esc(skin.rarity || "none")}${unowned ? " is-unowned" : ""}" data-model="${skin.id}" data-model-name="${esc(skin.name)}" data-tooltip="${esc(t("profile.view3d"))}" tabindex="0" role="button">
-            <div class="skin-art">${skin.tile ? `<img src="${esc(gameImage(skin.tile))}" alt="" loading="lazy" draggable="false" />` : ""}${unowned ? `<span class="skin-tag">${esc(t("profile.notOwned"))}</span>` : ""}</div>
+            <div class="skin-art">${skin.tile ? `<img src="${esc(gameImage(skin.tile))}" data-label="${esc(skin.name)}" alt="" loading="lazy" draggable="false" />` : blankPicture(skin.name)}${unowned ? `<span class="skin-tag">${esc(t("profile.notOwned"))}</span>` : ""}${wishButton(skin.id, skin.name)}</div>
             <figcaption>
               <b>${esc(skin.name)}</b>
               <span class="skin-meta">
@@ -1148,6 +1205,7 @@ function championSkins(champion: OwnedChampion, allSkins: boolean, list: SkinInf
       </div>
       <label class="check-row skins-all"><input type="checkbox" data-all-skins ${allSkins ? "checked" : ""}/><span>${esc(t("profile.showUnowned"))}${allSkins && total !== null ? ` · ${esc(t("profile.skinsOf", { owned: champion.skins.length, total }))}` : ""}</span></label>
     </div>
+    ${championNotesHtml(champion.id)}
     ${cards.length ? `
       <div class="skin-grid">${cards.join("")}
       </div>` : `<p class="muted profile-note">${esc(t(allSkins && !list ? "profile.skinsLoading" : "profile.noSkins"))}</p>`}`;
@@ -1244,9 +1302,9 @@ export function openSkinFinder(options: {
       const first = owners[0];
       return `
         <article class="finder-item">
-          <div class="skin-art">${first.tile ? `<img src="${esc(gameImage(first.tile))}" alt="" loading="lazy" draggable="false" />` : ""}</div>
+          <div class="skin-art">${first.tile ? `<img src="${esc(gameImage(first.tile))}" data-label="${esc(first.skinName)}" alt="" loading="lazy" draggable="false" />` : blankPicture(first.skinName)}</div>
           <div class="finder-info">
-            <b>${esc(first.skinName)}</b>
+            <div class="finder-name"><b>${esc(first.skinName)}</b>${wishButton(first.skinId, first.skinName)}</div>
             <span class="muted">${esc(first.championName)} · ${esc(t("finder.owners", { count: owners.length }))}</span>
             <ul class="finder-owners">
               ${owners.map((owner) => {
@@ -1283,6 +1341,13 @@ export function openSkinFinder(options: {
   overlay.addEventListener("click", (event) => {
     const target = event.target as HTMLElement;
     if (target === overlay || target.closest('[data-profile="close"]')) return close();
+    const star = target.closest<HTMLElement>("[data-wish]");
+    if (star) {
+      return void loadCollection().then(
+        (data) => openWishDialog(Number(star.dataset.wish), star.dataset.wishName ?? "", wishAccounts(data)),
+        (error: unknown) => toast("error", describe(error)),
+      );
+    }
     const openId = target.closest<HTMLElement>("[data-finder-open]")?.dataset.finderOpen;
     const loginId = target.closest<HTMLElement>("[data-finder-login]")?.dataset.finderLogin;
     const account = find(openId ?? loginId);
@@ -1294,9 +1359,6 @@ export function openSkinFinder(options: {
       options.login(account);
     }
   });
-  overlay.addEventListener("error", (event) => {
-    if (event.target instanceof HTMLImageElement) event.target.classList.add("is-missing");
-  }, true);
   input.addEventListener("input", render);
   document.addEventListener("keydown", onKey, true);
   closeActive = close;

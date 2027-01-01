@@ -105,6 +105,9 @@ pub struct AccountView {
     rank_provenance: Option<RankProvenance>,
     tft_provenance: Option<RankProvenance>,
     ban: Option<Ban>,
+    tags: Vec<String>,
+    /// Unix ms the password was last set in the app; `None` = not known.
+    password_changed_at: Option<u64>,
 }
 
 pub fn account_view(account: &Account) -> AccountView {
@@ -122,6 +125,8 @@ pub fn account_view(account: &Account) -> AccountView {
         rank_provenance: account.rank_provenance.clone(),
         tft_provenance: account.tft_provenance.clone(),
         ban: account.ban,
+        tags: account.tags.clone(),
+        password_changed_at: account.password_changed_at,
         lol: LolView {
             tier: account.tier.clone(),
             division: account.division.clone(),

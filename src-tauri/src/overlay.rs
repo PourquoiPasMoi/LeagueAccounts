@@ -34,6 +34,9 @@ const KEY_VOLUME_DOWN: u32 = 7;
 /// Hidden with its key until the key is pressed again (not saved).
 static HIDDEN: AtomicBool = AtomicBool::new(false);
 static UNLOCKED: AtomicBool = AtomicBool::new(false);
+/// Asked for with one of its keys since the app opened. Until then, or until
+/// music is started, the song restored from the last run does not show it.
+static ASKED: AtomicBool = AtomicBool::new(false);
 static CREATING: AtomicBool = AtomicBool::new(false);
 /// The window's corner when a drag began.
 /// The box was dragged since its corner was last saved.
@@ -91,11 +94,14 @@ pub fn key(app: &AppHandle, id: u32) {
             UNLOCKED.store(unlocked, Ordering::Relaxed);
             if unlocked {
                 HIDDEN.store(false, Ordering::Relaxed);
+                ASKED.store(true, Ordering::Relaxed);
             }
             sync(app);
         }
         KEY_SHOW => {
-            let hidden = !HIDDEN.load(Ordering::Relaxed);
+            // Not shown yet in this run: the first press shows it.
+            let waiting = !ASKED.swap(true, Ordering::Relaxed) && !crate::music::played();
+            let hidden = !waiting && !HIDDEN.load(Ordering::Relaxed);
             HIDDEN.store(hidden, Ordering::Relaxed);
             if hidden {
                 UNLOCKED.store(false, Ordering::Relaxed);
@@ -126,7 +132,8 @@ pub fn sync(app: &AppHandle) {
         HIDDEN.store(false, Ordering::Relaxed);
     }
     let unlocked = UNLOCKED.load(Ordering::Relaxed);
-    let wanted = prefs.enabled && overlay.enabled && !HIDDEN.load(Ordering::Relaxed) && (unlocked || crate::music::has_song());
+    let started = crate::music::played() || ASKED.load(Ordering::Relaxed);
+    let wanted = prefs.enabled && overlay.enabled && !HIDDEN.load(Ordering::Relaxed) && (unlocked || (started && crate::music::has_song()));
     let Some(window) = app.get_webview_window(LABEL) else {
         if wanted && !CREATING.swap(true, Ordering::SeqCst) {
             let app = app.clone();

@@ -47,6 +47,11 @@
   --danger: #ff453a;
   --success: #30d158;
   --warning: #ffd60a;
+  /* One colour per currency, so prices are told apart at a glance. */
+  --cur-mythic: #d68cff;
+  --cur-rp: #f5cd4c;
+  --cur-blue: #45c8f5;
+  --cur-orange: #ff8a4a;
 
   --r-sm: 3px;
   --r: 4px;

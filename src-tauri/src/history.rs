@@ -361,6 +361,7 @@ fn capture(app: &AppHandle, client: &riot_client::LeagueApi, game_id: i64) -> bo
 fn store_captured(app: &AppHandle, key: &AccountKey, record: MatchRecord) {
     profiles::merge_games(key, vec![record]);
     let _ = app.emit("profile-update", view_key(key));
+    crate::notify::loss_check(app);
 }
 
 /// Watch for games ending on this PC and keep each one in its account's

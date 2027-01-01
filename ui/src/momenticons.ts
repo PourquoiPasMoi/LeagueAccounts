@@ -14,6 +14,8 @@ const GLYPHS: Record<string, string> = {
   assist: `<path ${STROKE} d="M8 2 13 4v3.8c0 2.9-2.1 5-5 6.2-2.9-1.2-5-3.3-5-6.2V4zM8 5.6v4.6M5.7 7.9h4.6"/>`,
   // Blood drop.
   firstBlood: `<path fill="currentColor" d="M8 1.8S3.6 7 3.6 9.8a4.4 4.4 0 0 0 8.8 0C12.4 7 8 1.8 8 1.8z"/><path fill="#010a13" opacity=".45" d="M6 10.2a2 2 0 0 0 2 2 .6.6 0 0 0 0-1.2.8.8 0 0 1-.8-.8.6.6 0 0 0-1.2 0z"/>`,
+  // Cracked shield (a death the enemy turned into an objective).
+  costlyDeath: `<path ${STROKE} d="M8 1.8 13.2 4v3.8c0 3-2.2 5.1-5.2 6.4-3-1.3-5.2-3.4-5.2-6.4V4zM8.8 4.4 6.6 8.2h2.8L7.6 11.6"/>`,
   // Dragon wing.
   dragon: `<path fill="currentColor" d="M1.8 13.2c1.4-5 5.4-9.4 12.4-10.6-1.7 2.2-1.9 4.3-1 6.5-2.6-.6-4.6.3-5.8 2.9-1-1.3-3-1.7-5.6 1.2z"/>`,
   // Horned head (Baron Nashor).

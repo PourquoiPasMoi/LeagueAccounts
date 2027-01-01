@@ -9,6 +9,8 @@
 /* Overview */
 .overview-modal { width: min(980px, 100%); }
 .ov { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.ov-recap { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--fill-1); }
+.ov-recap .btn { flex: none; height: 34px; display: inline-flex; align-items: center; gap: 7px; }
 .ov-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .ov-tile { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-radius: var(--r-lg); background: var(--fill-1); border: 1px solid var(--line); min-width: 0; }
 .ov-tile > span { font-size: 12px; color: var(--text-3); }

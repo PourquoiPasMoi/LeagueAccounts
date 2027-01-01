@@ -1,0 +1,169 @@
+/* Collection page (wishlist, shop, loot, mastery, challenges), the Loot and Progress tabs of an account,
+   and the wishlist star on skins. */
+
+.modal.col-modal { width: min(1320px, 100%); max-width: none; height: calc(100dvh - var(--titlebar) - 64px); max-height: none; overflow: hidden; }
+
+.col-head { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 12px 16px; padding: 18px 64px 16px 26px; border-bottom: 1px solid var(--line); }
+.col-head h2 { margin: 0; font: 700 20px/1.2 var(--font-display); letter-spacing: -.018em; color: var(--text); white-space: nowrap; }
+.col-body { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; padding: 18px 26px 40px; }
+.col-inner { max-width: 1240px; margin: 0 auto; }
+.col-view, .col-content { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.col-add { display: flex; flex-direction: column; gap: 10px; }
+.col-add[hidden] { display: none; }
+.col-results:empty { display: none; }
+.col-results { max-height: 320px; overflow-y: auto; scrollbar-width: thin; padding: 3px; }
+.col-search { flex: none; width: 100%; max-width: 460px; height: 38px; display: flex; align-items: center; gap: 9px; }
+.col-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--text); }
+.col-content.is-in > * { animation: col-rise .42s var(--ease) both; }
+.col-content.is-in > :nth-child(2) { animation-delay: .04s; }
+.col-content.is-in > :nth-child(3) { animation-delay: .08s; }
+.col-content.is-in > :nth-child(n + 4) { animation-delay: .12s; }
+@keyframes col-rise { from { opacity: 0; transform: translateY(8px); } }
+
+/* ------------------------------------------------------------- sections */
+
+.col-panel { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--fill-1); }
+.col-panel-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
+.col-panel-head h3, .col-heading { margin: 0; font: 600 15px/1.25 var(--font-display); letter-spacing: -.012em; color: var(--text); }
+.col-panel h4 { margin: 4px 0 -2px; font: 600 12px/1.3 var(--font-text); color: var(--text-2); }
+.col-asof { margin: 0; font-size: 11.5px; color: var(--text-3); }
+.col-hint { margin: 0; font-size: 12px; line-height: 1.55; color: var(--text-3); }
+.col-panel-head + .col-hint { margin-top: -6px; }
+.col-empty { margin: 0; padding: 14px 0; font-size: 12.5px; line-height: 1.55; color: var(--text-3); }
+.col-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.col-pick { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--text-3); }
+.col-pick select { min-width: 220px; }
+
+/* ------------------------------------------------------------- picture cards */
+
+.col-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 10px; }
+.col-card { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--line); border-radius: var(--r); background: var(--s1); transition: border-color .2s, transform .3s var(--ease), box-shadow .3s var(--ease); }
+.col-card:hover { border-color: var(--line-2); transform: translateY(-2px); box-shadow: var(--shadow-1); }
+.col-art { position: relative; aspect-ratio: 1; overflow: hidden; border-radius: var(--r-sm) var(--r-sm) 0 0; background: var(--fill-1); }
+.col-art img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .3s ease; }
+.col-card:hover .col-art img { transform: scale(1.04); }
+/* Icons, wards and chroma previews are shown whole. */
+.col-art.is-whole img { object-fit: contain; }
+.col-content.is-in .col-grid > .col-card { animation: col-rise .42s var(--ease) backwards; animation-delay: calc(var(--k, 0) * 22ms); }
+.col-card-text { display: flex; flex-direction: column; gap: 3px; padding: 8px 9px 10px; min-width: 0; }
+.col-card-text b { font-size: 12.5px; font-weight: 600; line-height: 1.3; color: var(--text); overflow-wrap: anywhere; }
+.col-card-text span { font-size: 11.5px; line-height: 1.35; color: var(--text-2); overflow-wrap: anywhere; }
+.col-view .col-account { color: var(--text-2); }
+.col-card-prices { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; margin-top: auto; padding: 0 9px 10px; min-width: 0; }
+
+/* ------------------------------------------------------------- prices and currency amounts */
+
+.price-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 7px; max-width: 100%; }
+.price-line .price-label { font-size: 11px; color: var(--text-3); }
+.price-line .price-was { font-size: 11px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.col-view .price { display: inline-block; max-width: 100%; padding: 3px 7px 2px; border: 1px solid color-mix(in srgb, var(--price) 38%, transparent); border-radius: var(--r-sm); background: color-mix(in srgb, var(--price) 13%, transparent); color: var(--price); font-size: 12px; font-weight: 600; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.is-mythic { --price: var(--cur-mythic); }
+.is-rp { --price: var(--cur-rp); }
+.is-blue { --price: var(--cur-blue); }
+.is-orange { --price: var(--cur-orange); }
+.price.is-other { --price: var(--text-2); }
+.col-view .col-table :is(td.amount), .col-view .col-figure > b.amount { color: var(--price); }
+.col-head-note { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.col-view .col-sub { color: var(--text-3); font-size: 11.5px; }
+.col-view .col-owned { color: var(--success); }
+.col-view .rarity-epic .col-art { box-shadow: inset 0 -3px 0 var(--win); }
+.col-view .rarity-legendary .col-art { box-shadow: inset 0 -3px 0 var(--loss); }
+.col-view :is(.rarity-mythic, .rarity-transcendent, .rarity-exalted) .col-art { box-shadow: inset 0 -3px 0 var(--accent-2); }
+.col-view .rarity-ultimate .col-art { box-shadow: inset 0 -3px 0 var(--line-3); }
+.col-art img + .wish-star { z-index: 1; }
+
+/* ------------------------------------------------------------- wishlist star */
+
+.wish-star { display: grid; place-items: center; flex: none; width: 26px; height: 26px; padding: 0; border: 1px solid var(--line-2); border-radius: var(--r); background: var(--glass); color: var(--text-2); cursor: pointer; transition: color .2s, opacity .2s, transform .35s var(--spring); }
+.wish-star:hover { color: var(--text); transform: scale(1.1); }
+.wish-star:active { transform: scale(.92); }
+.wish-star.is-wished { color: var(--warning); border-color: var(--line-3); }
+.wish-star.is-wished svg { fill: currentColor; }
+.col-art .wish-star, .skin-art .wish-star { position: absolute; top: 6px; right: 6px; }
+.skin-card:not(.is-unowned) .wish-star:not(.is-wished, :focus-visible) { opacity: 0; }
+.skin-card:hover .wish-star:not(.is-wished) { opacity: 1; }
+.finder-name { display: flex; align-items: center; gap: 10px; }
+
+.wish-modal-label { margin: 0 0 4px; font-size: 12px; color: var(--text-3); }
+.wish-accounts { display: flex; flex-direction: column; gap: 8px; max-height: 240px; overflow-y: auto; padding: 8px 10px 4px 36px; transition: opacity .2s; }
+.wish-accounts.is-off { opacity: .45; }
+
+/* ------------------------------------------------------------- wishlist */
+
+.wish-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); gap: 10px; }
+.wish-row { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: 14px; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--fill-1); transition: border-color .2s; }
+.wish-row:hover { border-color: var(--line-2); }
+.wish-row.has-chance { border-color: rgb(var(--accent-rgb) / .55); background: rgb(var(--accent-rgb) / .08); }
+.wish-row .col-art { align-self: start; border-radius: var(--r-sm); }
+.wish-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.wish-info > b { font-size: 14px; font-weight: 600; color: var(--text); }
+.wish-scope { font-size: 11.5px; color: var(--text-3); overflow-wrap: anywhere; }
+.wish-states { list-style: none; margin: 4px 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.wish-states li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 12.5px; line-height: 1.45; color: var(--text-soft); }
+.wish-states li.is-live { color: var(--success); font-weight: 500; }
+.wish-states li.is-rare { color: var(--text); }
+.wish-states li.is-warn { color: var(--text-3); font-size: 11.5px; }
+.wish-owners { font-size: 11.5px; line-height: 1.45; color: var(--text-3); overflow-wrap: anywhere; }
+.wish-tools { display: flex; flex-direction: column; gap: 4px; }
+.wish-tools .icon-btn { width: 30px; height: 30px; display: grid; place-items: center; color: var(--text-3); }
+.wish-tools .icon-btn:hover { color: var(--text); }
+
+/* ------------------------------------------------------------- loot */
+
+.col-table-wrap { border: 1px solid var(--line); border-radius: var(--r-lg); overflow-x: auto; flex: none; }
+.col-table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.col-table thead th { padding: 0; background: var(--fill-1); text-align: right; vertical-align: bottom; }
+.col-table thead th button { display: inline-flex; align-items: center; gap: 4px; width: 100%; justify-content: flex-end; padding: 9px 8px; border: 0; background: none; color: var(--text-3); font: 500 11.5px/1.3 var(--font-text); cursor: pointer; transition: color .15s; }
+.col-table thead th button:hover, .col-table thead th[aria-sort] button { color: var(--text); }
+.col-table thead th:first-child button, .col-table thead th:last-child button { justify-content: flex-start; }
+.col-table :is(tbody, tfoot) :is(td, th) { padding: 9px 8px; border-top: 1px solid var(--line); text-align: right; color: var(--text-soft); }
+.col-table tbody tr { transition: background .12s var(--ease); }
+.col-table tbody tr:hover { background: var(--fill-1); }
+.col-table tbody th { text-align: left; }
+.col-table tbody th button { display: inline-flex; align-items: center; gap: 7px; padding: 0; border: 0; background: none; color: var(--text); font: 600 12.5px/1.3 var(--font-text); cursor: pointer; white-space: nowrap; }
+.col-table tbody th button:hover { color: var(--accent); }
+.col-table tfoot th { text-align: left; }
+.col-table tfoot :is(td, th) { color: var(--text); font-weight: 600; background: var(--fill-1); }
+.col-table .col-when { text-align: left; font-size: 11.5px; color: var(--text-3); white-space: nowrap; }
+
+.col-sum { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; margin: 0; padding-top: 10px; border-top: 1px solid var(--line-2); font-size: 12.5px; color: var(--text-3); }
+.col-sum-prices { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+
+/* ------------------------------------------------------------- figures, mastery, challenges */
+
+.col-figures { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+.col-figure { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--fill-1); text-align: left; font: inherit; }
+button.col-figure { cursor: pointer; transition: border-color .2s, transform .3s var(--ease); }
+button.col-figure:hover { border-color: var(--line-3); transform: translateY(-2px); }
+.col-figure > span { font-size: 12px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.col-figure > b { min-height: 27px; font: 700 22px/1.2 var(--font-display); letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--text); }
+.col-figure > small { font-size: 11px; color: var(--text-3); line-height: 1.4; }
+
+.col-climbs, .col-challenges { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.col-climb, .col-challenges li { display: grid; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.col-climb:first-child, .col-challenges li:first-child { border-top: 0; }
+.col-climb { grid-template-columns: 34px minmax(0, 1.4fr) minmax(60px, 1fr) minmax(92px, auto); }
+.col-climb img { width: 34px; height: 34px; border-radius: var(--r-sm); background: var(--fill-2); }
+.col-climb-name { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.col-climb-name b { font-size: 12.5px; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.col-climb-left, .col-percent { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--text-2); text-align: right; }
+.col-challenges li { grid-template-columns: minmax(0, 1.6fr) minmax(80px, 1fr) 44px; }
+.col-bar { display: block; height: 5px; overflow: hidden; border-radius: var(--r-sm); background: var(--fill-2); }
+.col-bar span { display: block; height: 100%; width: calc(var(--p, 0) * 100%); background: var(--accent); animation: col-grow .7s var(--ease) both; }
+@keyframes col-grow { from { width: 0; } }
+
+/* One account's page: the same sections inside its own column. */
+.profile-body > .col-view .col-hint { margin-bottom: 0; }
+
+@media (max-width: 1040px) {
+  .col-two { grid-template-columns: minmax(0, 1fr); }
+  .wish-list { grid-template-columns: minmax(0, 1fr); }
+  .col-table thead th button { padding-left: 5px; padding-right: 5px; }
+  .col-table :is(tbody, tfoot) :is(td, th) { padding-left: 5px; padding-right: 5px; }
+  .col-table .col-when { white-space: normal; min-width: 64px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .col-content.is-in > *, .col-content.is-in .col-grid > .col-card, .col-bar span { animation: none; }
+  .col-art img { transition: none; }
+}

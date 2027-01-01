@@ -16,6 +16,7 @@
 //!   a second without polling.
 
 use crate::builds::{self, Mode};
+use crate::notes;
 use crate::riot_client::{self, LeagueApi};
 use crate::utils::app_data_dir;
 use serde::{Deserialize, Serialize};
@@ -257,7 +258,21 @@ fn select_state(client: &LeagueApi, extras: &Extras) -> Option<Value> {
             Value::Null
         },
         "rerolls": session["rerollsRemaining"].as_i64().unwrap_or(0),
+        // The player's notes changed: the page asks for them again.
+        "nv": notes::stamp(),
     }))
+}
+
+/// The player's own notes for a pick: `c` = their champion, `e` = the enemy
+/// champions seen (comma separated), `l` = their lane. Only what the block on
+/// the page shows.
+fn pick_notes(query: &str) -> Value {
+    let value = |name: &str| query.split('&').find_map(|part| part.strip_prefix(name)).unwrap_or_default();
+    let champion: i64 = value("c=").parse().unwrap_or(0);
+    let enemies: Vec<i64> = value("e=").split(',').filter_map(|id| id.parse().ok()).take(10).collect();
+    let lane = value("l=");
+    let found = notes::for_pick(&notes::load().notes, champion, &enemies, lane);
+    json!({ "notes": found.iter().map(|note| json!({ "versus": note.versus, "lane": note.lane, "text": note.text })).collect::<Vec<_>>() })
 }
 
 /// For working out a game mode's champ select (ARAM: Mayhem cards): while the
@@ -613,6 +628,7 @@ fn handle(mut stream: TcpStream, shared: Arc<Shared>, stop: Arc<AtomicBool>) {
                 shared.waiting.fetch_sub(1, Ordering::Relaxed);
                 respond(&mut stream, "200 OK", "application/json", "no-store", body.as_bytes())
             }
+            "/notes" if get => respond_json(&mut stream, "200 OK", &pick_notes(&request.query)),
             "/act" if post => {
                 let result = act(&serde_json::from_slice(&request.body).unwrap_or(Value::Null));
                 shared.refresh.store(true, Ordering::Relaxed);

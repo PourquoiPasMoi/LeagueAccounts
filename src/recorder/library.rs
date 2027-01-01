@@ -382,15 +382,18 @@ pub fn is_dodged(meta: &RecordingMeta) -> bool {
         && meta.duration < 600.0
 }
 
+/// The files that belong to a recording besides the video itself (they go when
+/// it is deleted; not all of them exist).
+pub fn companions(path: &Path) -> Vec<PathBuf> {
+    let mut files = vec![meta_path(path), path.with_extension("game.json"), path.with_extension("live.json"), path.with_extension("recovery.json"), waves_file(path)];
+    files.extend(SOURCES.iter().map(|source| track_file(path, source)));
+    files
+}
+
 pub fn delete(path: &Path) -> std::io::Result<()> {
     std::fs::remove_file(path)?;
-    let _ = std::fs::remove_file(meta_path(path));
-    let _ = std::fs::remove_file(path.with_extension("game.json"));
-    let _ = std::fs::remove_file(path.with_extension("live.json"));
-    let _ = std::fs::remove_file(path.with_extension("recovery.json"));
-    let _ = std::fs::remove_file(waves_file(path));
-    for source in SOURCES {
-        let _ = std::fs::remove_file(track_file(path, source));
+    for file in companions(path) {
+        let _ = std::fs::remove_file(file);
     }
     Ok(())
 }
@@ -409,13 +412,13 @@ pub fn group_of(entry: &Entry) -> &'static str {
     super::queues::group(id, queue)
 }
 
-/// Delete game recordings older than their mode's keeping time (`keep_hours`
-/// gives hours per group; 0 or missing = forever). Clips are never deleted.
-pub fn apply_retention(root: &Path, keep_hours: &dyn Fn(&str) -> u32, keep: Option<&Path>) -> usize {
+/// The "keep for" rule over `entries`: `remove` is asked to take each expired
+/// game away (true when it did). Returns how many went.
+fn retention_pass(root: &Path, entries: &[Entry], keep_hours: &dyn Fn(&str) -> u32, keep: Option<&Path>, remove: &mut dyn FnMut(&Entry, &Path) -> bool) -> usize {
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |time| time.as_millis() as u64);
     let keep = keep.and_then(|path| std::fs::canonicalize(path).ok()).map(plain);
     let mut deleted = 0;
-    for entry in list(root).iter().filter(|entry| entry.kind == "game") {
+    for entry in entries.iter().filter(|entry| entry.kind == "game") {
         let hours = keep_hours(group_of(entry));
         if hours == 0 || now.saturating_sub(started(entry)) < u64::from(hours) * 3_600_000 {
             continue;
@@ -424,26 +427,19 @@ pub fn apply_retention(root: &Path, keep_hours: &dyn Fn(&str) -> u32, keep: Opti
         if keep.as_ref().is_some_and(|keep| *keep == path) || is_locked(entry) {
             continue;
         }
-        if delete(&path).is_ok() {
+        if remove(entry, &path) {
             deleted += 1;
         }
     }
     deleted
 }
 
-/// Over the disk limit: delete game recordings, least important mode first
-/// (`rank` = place in the priority list, higher = deleted sooner), oldest
-/// first within a mode. Clips are never deleted.
-pub fn enforce_limit(root: &Path, limit: u64, keep: Option<&Path>) -> usize {
-    enforce_limit_by(root, limit, keep, &|_| 0)
-}
-
-pub fn enforce_limit_by(root: &Path, limit: u64, keep: Option<&Path>, rank: &dyn Fn(&str) -> usize) -> usize {
+/// The disk limit over `entries`, with `remove` as in [`retention_pass`].
+fn limit_pass(root: &Path, entries: &[Entry], limit: u64, keep: Option<&Path>, rank: &dyn Fn(&str) -> usize, remove: &mut dyn FnMut(&Entry, &Path) -> bool) -> usize {
     if limit == 0 {
         return 0;
     }
-    let entries = list(root);
-    let mut total = total_size(&entries);
+    let mut total = total_size(entries);
     if total <= limit {
         return 0;
     }
@@ -459,10 +455,54 @@ pub fn enforce_limit_by(root: &Path, limit: u64, keep: Option<&Path>, rank: &dyn
         if keep.as_ref().is_some_and(|keep| *keep == path) || is_locked(game) {
             continue;
         }
-        if delete(&path).is_ok() {
+        if remove(game, &path) {
             total = total.saturating_sub(game.size);
             deleted += 1;
         }
     }
     deleted
+}
+
+/// Delete game recordings older than their mode's keeping time (`keep_hours`
+/// gives hours per group; 0 or missing = forever). Clips are never deleted.
+pub fn apply_retention(root: &Path, keep_hours: &dyn Fn(&str) -> u32, keep: Option<&Path>) -> usize {
+    retention_pass(root, &list(root), keep_hours, keep, &mut |_, path| delete(path).is_ok())
+}
+
+/// Over the disk limit: delete game recordings, least important mode first
+/// (`rank` = place in the priority list, higher = deleted sooner), oldest
+/// first within a mode. Clips are never deleted.
+pub fn enforce_limit(root: &Path, limit: u64, keep: Option<&Path>) -> usize {
+    enforce_limit_by(root, limit, keep, &|_| 0)
+}
+
+pub fn enforce_limit_by(root: &Path, limit: u64, keep: Option<&Path>, rank: &dyn Fn(&str) -> usize) -> usize {
+    if limit == 0 {
+        return 0;
+    }
+    limit_pass(root, &list(root), limit, keep, rank, &mut |_, path| delete(path).is_ok())
+}
+
+/// What [`apply_retention`] followed by [`enforce_limit_by`] would delete now:
+/// (past its keeping time, over the disk limit). Nothing is touched.
+pub fn preview_tidy(
+    root: &Path,
+    entries: &[Entry],
+    keep_hours: &dyn Fn(&str) -> u32,
+    limit: u64,
+    rank: &dyn Fn(&str) -> usize,
+    keep: Option<&Path>,
+) -> (Vec<Entry>, Vec<Entry>) {
+    let mut expired = Vec::new();
+    retention_pass(root, entries, keep_hours, keep, &mut |entry, _| {
+        expired.push(entry.clone());
+        true
+    });
+    let left: Vec<Entry> = entries.iter().filter(|entry| !expired.iter().any(|gone| gone.path == entry.path)).cloned().collect();
+    let mut over = Vec::new();
+    limit_pass(root, &left, limit, keep, rank, &mut |entry, _| {
+        over.push(entry.clone());
+        true
+    });
+    (expired, over)
 }

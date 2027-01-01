@@ -2,7 +2,8 @@
 // post-game screen: Scoreboard, Overview (gold advantage, kills over time,
 // kill map), Stats, Graphs and Runes. The data is the client's match-history
 // game (saved next to the recording), so field names follow the client.
-import { api, championIcon, gameImage, type GameAssets, type MatchRecord } from "./api";
+import { api, championIcon, gameImage, type GameAssets, type GameReview, type MatchRecord } from "./api";
+import { reviewCard } from "./review";
 import { queueKey } from "./stats";
 import { esc } from "./dom";
 import { localeTag, t, type MessageKey } from "./i18n";
@@ -528,7 +529,13 @@ function banner(details: GameDetails, me: Player, all: Player[]): string {
     </section>`;
 }
 
-export function renderGameInfo(root: HTMLElement, details: GameDetails): void {
+/** What the view keeps on its element between redraws. */
+type GameRoot = HTMLElement & { giDetails?: GameDetails; giReview?: GameReview | null; giReviewShown?: GameReview };
+
+/** `review`: the post-game review card; left out, the last one given stays. */
+export function renderGameInfo(root: HTMLElement, details: GameDetails, review?: GameReview | null): void {
+  const view = root as GameRoot;
+  if (review !== undefined) view.giReview = review;
   const all = players(details);
   const gameId = Number(details.game.gameId) || 0;
   if (gameId !== shownGame) {
@@ -555,9 +562,13 @@ export function renderGameInfo(root: HTMLElement, details: GameDetails): void {
             : runes(all);
   root.querySelector(".gi-body")?.remove();
   root.querySelector(".gi-banner")?.remove();
+  root.querySelector(".gi-review")?.remove();
   const head = root.querySelector(".gi-head");
   // The banner says who won, when and how long; without a known player a plain line does.
-  const headHtml = `${mine ? banner(details, mine, all) : ""}
+  // The card appears with its motion once, not on every change of tab.
+  const card = view.giReview ? reviewCard(view.giReview, Boolean(root.closest(".rec-game")), view.giReviewShown !== view.giReview) : "";
+  view.giReviewShown = view.giReview ?? undefined;
+  const headHtml = `${mine ? banner(details, mine, all) : ""}${card}
     <div class="gi-head${mine ? " has-banner" : ""}">
       ${mine ? "" : `<div class="gi-title">
         ${win === undefined ? "" : `<strong class="${win ? "is-win" : "is-loss"}">${esc(t(win ? "gi.victory" : "gi.defeat"))}</strong>`}

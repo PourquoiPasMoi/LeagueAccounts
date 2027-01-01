@@ -134,11 +134,11 @@ fn upload_name(path: &Path) -> String {
     format!("{}.mp4", if clean.is_empty() { "clip".to_owned() } else { clean })
 }
 
-/// The request body: the message as `payload_json`, then the video as `files[0]`.
-pub fn multipart(boundary: &str, payload: &str, file_name: &str, bytes: &[u8]) -> Vec<u8> {
+/// The request body: the message as `payload_json`, then the file as `files[0]`.
+pub fn multipart(boundary: &str, payload: &str, file_name: &str, content_type: &str, bytes: &[u8]) -> Vec<u8> {
     let mut body = Vec::with_capacity(bytes.len() + payload.len() + 512);
     body.extend_from_slice(format!("--{boundary}\r\nContent-Disposition: form-data; name=\"payload_json\"\r\nContent-Type: application/json\r\n\r\n{payload}\r\n").as_bytes());
-    body.extend_from_slice(format!("--{boundary}\r\nContent-Disposition: form-data; name=\"files[0]\"; filename=\"{file_name}\"\r\nContent-Type: video/mp4\r\n\r\n").as_bytes());
+    body.extend_from_slice(format!("--{boundary}\r\nContent-Disposition: form-data; name=\"files[0]\"; filename=\"{file_name}\"\r\nContent-Type: {content_type}\r\n\r\n").as_bytes());
     body.extend_from_slice(bytes);
     body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
     body
@@ -152,13 +152,39 @@ pub fn post(url: &str, video: &Path, message: &str) -> Result<(), &'static str> 
         return Err("discord_webhook_invalid");
     }
     let bytes = std::fs::read(video).map_err(|_| "recording_missing")?;
+    send(&format!("{}?wait=true", url.trim()), message, &upload_name(video), "video/mp4", &bytes)
+}
+
+/// Post a PNG or JPEG picture (made by the app) and a message to one webhook.
+/// The same error codes as [`post`].
+pub fn post_image(url: &str, image: &[u8], message: &str) -> Result<(), &'static str> {
+    if !valid_url(url) {
+        return Err("discord_webhook_invalid");
+    }
+    send_image(&format!("{}?wait=true", url.trim()), image, message)
+}
+
+/// [`post_image`] without the address check: the test programs post to a
+/// server on this PC with it.
+pub fn send_image(endpoint: &str, image: &[u8], message: &str) -> Result<(), &'static str> {
+    let (name, kind) = if image.starts_with(&[0x89, b'P', b'N', b'G']) {
+        ("recap.png", "image/png")
+    } else if image.starts_with(&[0xff, 0xd8, 0xff]) {
+        ("recap.jpg", "image/jpeg")
+    } else {
+        return Err("discord_failed");
+    };
+    send(endpoint, message, name, kind, image)
+}
+
+fn send(endpoint: &str, message: &str, file_name: &str, content_type: &str, bytes: &[u8]) -> Result<(), &'static str> {
     let content: String = message.trim().chars().take(2000).collect();
     let payload = serde_json::json!({ "content": content, "allowed_mentions": { "parse": [] } }).to_string();
     let boundary = format!("LeagueCompanion{:x}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |time| time.as_nanos()));
-    let body = multipart(&boundary, &payload, &upload_name(video), &bytes);
+    let body = multipart(&boundary, &payload, file_name, content_type, bytes);
     let client = reqwest::blocking::Client::builder().timeout(Duration::from_secs(300)).build().map_err(|_| "discord_failed")?;
     let response = client
-        .post(format!("{}?wait=true", url.trim()))
+        .post(endpoint)
         .header(reqwest::header::CONTENT_TYPE, format!("multipart/form-data; boundary={boundary}"))
         .body(body)
         .send()

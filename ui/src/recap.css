@@ -1,0 +1,10 @@
+/* The weekly recap builder: the report builder's layout (patchnotes.css) with
+   its own few parts. */
+.recap-overlay .pr-group .field { display: flex; flex-direction: column; gap: 6px; }
+.recap-period { display: grid; grid-template-columns: 1fr 1fr; }
+/* Three or four buttons with long names: two to a line, saving on its own. */
+.recap-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.recap-actions .btn { min-width: 0; height: auto; min-height: 36px; padding: 6px 10px; line-height: 1.25; white-space: normal; }
+.recap-actions .btn > svg { flex: none; }
+.recap-actions .btn-primary { order: 1; grid-column: 1 / -1; }
+.recap-post-hide { margin-top: 4px; }

@@ -13,8 +13,10 @@ use std::time::Duration;
 const ORIGIN: &str = "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/";
 /// Pictures the client does not serve over its API, from CommunityDragon's copy
 /// of the game files: `x-ux/` = the game's own interface (in-game scoreboard
-/// and minimap icons), `x-mh/` = the client's match history screen, `x-aug/` = OP.GG's ARAM: Mayhem augment icons.
-const EXTRA: [(&str, &str); 3] = [
+/// and minimap icons), `x-mh/` = the client's match history screen, `x-aug/` = OP.GG's ARAM: Mayhem augment icons,
+/// `x-loot/` = the client's loot screen (read from the installed client first).
+const EXTRA: [(&str, &str); 4] = [
+    ("x-loot/", "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-loot/global/default/"),
     ("x-aug/", "https://opgg-static.akamaized.net/meta/images/lol/latest/aram-augment/"),
     ("x-ux/", "https://raw.communitydragon.org/latest/game/assets/ux/"),
     ("x-mh/", "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-match-history/global/default/"),
@@ -52,6 +54,16 @@ pub fn content_type(path: &str) -> Option<&'static str> {
     }
 }
 
+/// Whether the bytes are a picture, by their first bytes. An error page or a cut
+/// file must never be kept: it would stay broken for good.
+pub fn is_picture(bytes: &[u8]) -> bool {
+    bytes.starts_with(&[0x89, b'P', b'N', b'G'])
+        || bytes.starts_with(&[0xff, 0xd8, 0xff])
+        || bytes.starts_with(b"GIF8")
+        || (bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP"))
+        || bytes.get(4..8) == Some(b"ftyp")
+}
+
 fn cache_file(path: &str) -> Option<PathBuf> {
     let directory = app_data_dir().ok()?.join("cache").join("images");
     std::fs::create_dir_all(&directory).ok()?;
@@ -69,8 +81,10 @@ pub fn load(path: &str) -> Option<(Vec<u8>, &'static str)> {
     }
     let mime = content_type(path)?;
     let file = cache_file(path)?;
+    // Only pictures are kept; anything else in the file is fetched again. A failed
+    // fetch is not remembered, so the next view tries once more.
     if let Ok(bytes) = std::fs::read(&file) {
-        if !bytes.is_empty() {
+        if is_picture(&bytes) {
             return Some((bytes, mime));
         }
     }
@@ -82,8 +96,12 @@ pub fn load(path: &str) -> Option<(Vec<u8>, &'static str)> {
     } else {
         EXTRA.iter().find_map(|(prefix, origin)| path.strip_prefix(prefix).map(|rest| format!("{origin}{rest}")))
     };
+    let local = path.strip_prefix("x-loot/").and_then(crate::client_media::loot_picture);
     let bytes = match extra {
-        Some(url) => download(&url)?,
+        Some(url) => match local {
+            Some(bytes) => bytes,
+            None => download(&url)?,
+        },
         None => match crate::riot_client::league_client().and_then(|client| client.game_asset(&client_path(&client, path), MAX_BYTES)) {
             Some(bytes) => bytes,
             // Wide splashes only come from the client (CommunityDragon has no such short path,
@@ -92,6 +110,9 @@ pub fn load(path: &str) -> Option<(Vec<u8>, &'static str)> {
             None => download(&format!("{ORIGIN}{path}"))?,
         },
     };
+    if !is_picture(&bytes) {
+        return None;
+    }
     // A failed write only means the next view downloads it again.
     if let Ok(mut temporary) = tempfile::NamedTempFile::new_in(file.parent()?) {
         use std::io::Write;

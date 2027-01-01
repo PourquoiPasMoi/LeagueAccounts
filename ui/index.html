@@ -96,6 +96,10 @@
             <span class="select-label" data-i18n="sort.rank"></span>
             <select id="tier-filter" data-i18n-aria="sort.rank"></select>
           </div>
+          <div class="select-wrap" id="tag-wrap" hidden>
+            <span class="select-label" data-i18n="tags.label"></span>
+            <select id="tag-filter" data-i18n-aria="tags.label"></select>
+          </div>
           <div class="select-wrap" id="friend-wrap" data-i18n-title="toolbar.friendTitle">
             <span class="select-label" data-i18n="toolbar.friend"></span>
             <select id="friend-tier" data-i18n-aria="toolbar.friend"></select>
@@ -117,6 +121,7 @@
           </div>
         </div>
 
+        <section id="daily" class="daily" hidden></section>
         <div id="accounts" class="accounts grid"></div>
         <div id="empty" class="empty" hidden></div>
       </main>
@@ -124,6 +129,8 @@
     <nav class="side-tiles dock" aria-label="Menu">
       <button class="side-tile dock-home" data-action="home"><span data-icon="users"></span><span data-i18n="page.title"></span></button>
       <button class="side-tile" data-action="overview"><span data-icon="chart-line"></span><span data-i18n="side.overview"></span></button>
+      <button class="side-tile" data-action="collection"><span data-icon="boxes"></span><span data-i18n="side.collection"></span></button>
+      <button class="side-tile" data-action="notes"><span data-icon="notes"></span><span data-i18n="side.notes"></span></button>
       <button class="side-tile" id="builds-tile" data-action="builds" hidden><span data-icon="swords"></span><span data-i18n="side.builds"></span></button>
       <button class="side-tile" id="recordings-tile" data-action="recordings"><span data-icon="video"></span><span data-i18n="side.recordings"></span></button>
       <button class="side-tile" id="music-tile" data-action="music" hidden><span data-icon="music"></span><span data-i18n="side.music"></span></button>

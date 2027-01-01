@@ -13,6 +13,7 @@ import { ApiError, api, events, musicCover,
 import { drawnCheck } from "./anim";
 import { $, contextMenu, esc, fragment, modal, toast } from "./dom";
 import { icon } from "./icons";
+import { showsPicture } from "./pictures";
 import { errorText, t } from "./i18n";
 import { compensate, coverTint, drawBars, peaksFor } from "./wave";
 
@@ -1562,7 +1563,7 @@ function paintMini(): void {
   const cover = mini.querySelector<HTMLImageElement>(".fab-cover")!;
   if (track) {
     const src = musicCover(track.id, "lo");
-    if (face.getAttribute("src") !== src) {
+    if (!showsPicture(face, src)) {
       face.src = src;
       cover.src = src;
     }
@@ -1622,13 +1623,13 @@ function mountMini(): void {
   mini = fragment(`
     <div class="music-fab" hidden>
       <button type="button" class="fab-face" data-fab="open" aria-label="${esc(t("side.music"))}" aria-expanded="false">
-        <img class="fab-art" alt=""/>
+        <img class="fab-art" alt="" data-missing="own"/>
         <span class="fab-glyph">${icon("music", 20)}</span>
         <span class="fab-eq" aria-hidden="true"><i></i><i></i><i></i></span>
       </button>
       <div class="fab-card" inert>
         <div class="fab-top">
-          <img class="fab-cover" alt=""/>
+          <img class="fab-cover" alt="" data-missing="own"/>
           <div class="fab-meta">
             <strong></strong>
             <span class="fab-artist"></span>

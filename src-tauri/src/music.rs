@@ -283,9 +283,18 @@ pub fn has_song() -> bool {
     music::prefs().enabled && NOW.lock().map(|now| now.is_some()).unwrap_or(false)
 }
 
+/// Music was started since the app opened. The song restored from the last
+/// run sits paused in the player and does not count.
+static PLAYED: AtomicBool = AtomicBool::new(false);
+
+pub fn played() -> bool {
+    PLAYED.load(Ordering::Relaxed)
+}
+
 #[tauri::command]
 pub fn music_now_playing(app: AppHandle, now: Option<NowPlaying>) {
     let had = has_song();
+    let first_play = now.as_ref().is_some_and(|now| now.playing) && !PLAYED.swap(true, Ordering::Relaxed);
     let now = now.map(|mut now| {
         now.at = now_ms();
         now
@@ -293,6 +302,8 @@ pub fn music_now_playing(app: AppHandle, now: Option<NowPlaying>) {
     *NOW.lock().unwrap_or_else(|poison| poison.into_inner()) = now.clone();
     if had != has_song() {
         crate::refresh_tray(&app);
+        crate::overlay::sync(&app);
+    } else if first_play {
         crate::overlay::sync(&app);
     }
     if app.get_webview_window(crate::overlay::LABEL).is_some() {

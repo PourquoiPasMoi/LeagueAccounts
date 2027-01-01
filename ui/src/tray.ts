@@ -10,6 +10,7 @@ import "./tray.css";
 import { api, events, musicCover, type MusicNow } from "./api";
 import { icon } from "./icons";
 import { t } from "./i18n";
+import { showsPicture, watchPictures } from "./pictures";
 import { coverTint, peaksFor } from "./wave";
 
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
@@ -72,7 +73,7 @@ function paint(): void {
   }
   const cover = $<HTMLImageElement>(".tp-cover");
   const src = musicCover(now.id, "hi");
-  if (cover.getAttribute("src") !== src) {
+  if (!showsPicture(cover, src)) {
     cover.crossOrigin = "anonymous";
     cover.src = src;
     $(".tp-glow").style.backgroundImage = `url('${src}')`;
@@ -92,8 +93,12 @@ function paint(): void {
   document.body.classList.toggle("is-playing", now.playing);
 }
 
+watchPictures();
 $<HTMLImageElement>(".tp-cover").addEventListener("load", (event) => {
-  const read = coverTint(event.target as HTMLImageElement);
+  const image = event.target as HTMLImageElement;
+  // The stand-in of a cover that did not load gives no colour.
+  if (image.dataset.broken) return;
+  const read = coverTint(image);
   if (read) {
     tint = read;
     document.body.style.setProperty("--music-tint", tint);

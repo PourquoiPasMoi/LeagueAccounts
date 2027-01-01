@@ -7,6 +7,9 @@ import { design, onDesign } from "./design";
 const PAGES: [action: string, selector: string][] = [
   ["settings", "#modal-root > .overlay > .settings-modal"],
   ["overview", "#modal-root > .overlay > .overview-modal"],
+  // After the overview: the Notes window takes its page frame.
+  ["notes", "#modal-root > .overlay > .notes-modal"],
+  ["collection", "#modal-root > .col-overlay"],
   ["recordings", "#modal-root > .rec-overlay"],
   ["music", "#modal-root > .music-overlay"],
   ["patch-notes", "#modal-root > .pn-overlay"],

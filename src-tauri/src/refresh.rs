@@ -26,6 +26,9 @@ pub const MAX_INTERVAL_MINUTES: u32 = 24 * 60;
 pub const DEFAULT_RP_PER_EURO: u32 = 125;
 pub const MIN_RP_PER_EURO: u32 = 50;
 pub const MAX_RP_PER_EURO: u32 = 500;
+/// A password older than this many days gets a note on its card (0 = never).
+pub const DEFAULT_PASSWORD_AGE_DAYS: u32 = 180;
+pub const MAX_PASSWORD_AGE_DAYS: u32 = 3650;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -60,6 +63,8 @@ pub struct Settings {
     pub last_full_refresh: u64,
     /// Riot Points per euro, for the account value estimate.
     pub rp_per_euro: u32,
+    /// Age in days from which a password is pointed out; 0 turns the note off.
+    pub password_age_days: u32,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -84,6 +89,7 @@ impl Default for Settings {
             mislabeled_release: None,
             last_full_refresh: 0,
             rp_per_euro: DEFAULT_RP_PER_EURO,
+            password_age_days: DEFAULT_PASSWORD_AGE_DAYS,
         }
     }
 }
@@ -99,6 +105,7 @@ impl Settings {
             .clamp(MIN_INTERVAL_MINUTES, MAX_INTERVAL_MINUTES);
         settings.ui_scale = settings.ui_scale.clamp(MIN_UI_SCALE, MAX_UI_SCALE);
         settings.rp_per_euro = settings.rp_per_euro.clamp(MIN_RP_PER_EURO, MAX_RP_PER_EURO);
+        settings.password_age_days = settings.password_age_days.min(MAX_PASSWORD_AGE_DAYS);
         settings
     }
 

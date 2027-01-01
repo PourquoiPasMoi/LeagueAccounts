@@ -7,15 +7,19 @@
 
 mod autoaccept;
 mod champselect;
+mod collection;
 mod companion;
+mod daily;
 mod history;
 mod login_control;
 mod gameoverlay;
 mod live;
 mod music;
+mod notes;
 mod notify;
 mod overlay;
 mod patchnotes;
+mod recap;
 mod recorder;
 mod refresh;
 mod remote;
@@ -72,6 +76,7 @@ struct SettingsView {
     /// Empty until the welcome dialog has been answered once.
     ui_language: String,
     rp_per_euro: u32,
+    password_age_days: u32,
     riot_client_found: bool,
     tft_installed: bool,
 }
@@ -90,6 +95,8 @@ struct SettingsInput {
     /// Older interfaces do not send it; keep the saved value then.
     #[serde(default)]
     rp_per_euro: Option<u32>,
+    #[serde(default)]
+    password_age_days: Option<u32>,
 }
 
 /// Fields the edit dialog can change. `password: None` keeps the stored
@@ -102,6 +109,9 @@ struct UpdateAccount {
     locale: Option<String>,
     password: Option<String>,
     skip_profile_update: Option<bool>,
+    /// `None` keeps the account's tags.
+    #[serde(default)]
+    tags: Option<Vec<String>>,
 }
 
 #[derive(Serialize)]
@@ -224,6 +234,7 @@ fn settings_view(app: &AppHandle, state: &Shared) -> SettingsView {
         ui_scale: settings.ui_scale,
         ui_language: settings.ui_language.clone(),
         rp_per_euro: settings.rp_per_euro,
+        password_age_days: settings.password_age_days,
         riot_client_found: riot_client::client_path().is_some(),
         tft_installed: riot_client::game_installed(Game::Tft),
     }
@@ -303,6 +314,7 @@ async fn add_account(app: AppHandle, state: AppState<'_>, input: NewAccount) -> 
             description: input.description.trim().to_owned(),
             locale,
             skip_profile_update: input.skip_profile_update,
+            password_changed_at: Some(now_ms()),
             tier: "Unranked".to_owned(),
             reached_last_season: "N/A".to_owned(),
             finished_last_season: "N/A".to_owned(),
@@ -350,6 +362,7 @@ async fn multi_add(
             region: region.to_owned(),
             region_display: region_label.clone(),
             password: password.to_owned(),
+            password_changed_at: (!password.is_empty()).then(now_ms),
             description: String::new(),
             locale: locale.clone(),
             tier: "Unranked".to_owned(),
@@ -385,6 +398,7 @@ async fn update_account(
         locale: normalize_locale(input.locale.as_deref())?,
         skip_profile_update: input.skip_profile_update.unwrap_or(false),
         password: input.password.map(|password| password.trim().to_owned()).filter(|password| !password.is_empty()),
+        tags: input.tags,
     };
     let (updated, renamed) = manager(&state)?.update_account(&key, changes)
         .map_err(|error| fail_with("save_failed", error))?;
@@ -474,6 +488,9 @@ async fn update_settings(app: AppHandle, state: AppState<'_>, input: SettingsInp
     candidate.ui_scale = ui_scale;
     if let Some(rate) = input.rp_per_euro {
         candidate.rp_per_euro = rate.clamp(MIN_RP_PER_EURO, MAX_RP_PER_EURO);
+    }
+    if let Some(days) = input.password_age_days {
+        candidate.password_age_days = days.min(refresh::MAX_PASSWORD_AGE_DAYS);
     }
     if previous_autostart != input.launch_at_startup {
         let result = if input.launch_at_startup { autolaunch.enable() } else { autolaunch.disable() };
@@ -730,6 +747,7 @@ fn adopt_riot_id(app: &AppHandle, shared: &Arc<Shared>, key: &AccountKey, wait_f
         locale: stored.locale.clone(),
         skip_profile_update: stored.skip_profile_update,
         password: None,
+        tags: None,
     };
     let Ok((account, _)) = manager.update_account(key, changes) else { return };
     let view = account_view(&account);
@@ -815,6 +833,10 @@ async fn session_status() -> CommandResult<SessionView> {
     Ok(SessionView { account_id: status.signed_in_user, client_open: status.client_open, in_game: status.in_game })
 }
 
+fn now_ms() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |time| time.as_millis() as u64)
+}
+
 fn view_key(key: &AccountKey) -> Key {
     Key { account_id: key.account_id.clone(), region: key.region.clone() }
 }
@@ -836,6 +858,8 @@ fn sync_after_login(app: &AppHandle, shared: &Arc<Shared>, key: &AccountKey, acc
             if let Some((profile, games)) = profiles::collect(&api, previous.as_ref(), key) {
                 if profiles::store_snapshot(key, &profile, games).is_ok() {
                     let _ = app.emit("profile-update", view_key(key));
+                    // Loot, mastery, challenges and shops, while this account is signed in.
+                    collection::after_snapshot(app, api, key.clone());
                 }
                 return;
             }
@@ -922,6 +946,7 @@ async fn sync_profile(app: AppHandle, state: AppState<'_>, key: Key) -> CommandR
         })?;
         profiles::store_snapshot(&key, &profile, games).map_err(|error| fail_with("save_failed", error))?;
         let _ = app.emit("profile-update", view_key(&key));
+        collection::after_snapshot(&app, api, key.clone());
         Ok(profile_view(&key))
     }).await
 }
@@ -1761,6 +1786,11 @@ fn main() {
             recorder::team_import,
             recorder::team_remove,
             recorder::match_details,
+            recorder::match_review,
+            recorder::recording_review,
+            recorder::recordings_index,
+            recorder::recordings_storage,
+            recorder::recordings_clean_up,
             recorder::recording_live,
             recorder::recording_waves,
             recorder::discord_webhooks,
@@ -1836,6 +1866,14 @@ fn main() {
             gameoverlay::game_overlay_background_choose,
             gameoverlay::game_overlay_background_clear,
             companion::accounts_overview,
+            collection::collection_view,
+            collection::wishlist_list,
+            collection::wishlist_set,
+            collection::wishlist_remove,
+            collection::skin_search,
+            daily::daily_board,
+            daily::shared_passwords,
+            daily::set_account_tags,
             replays::replays_list,
             replays::replay_set_keep,
             replays::replay_keep,
@@ -1860,6 +1898,12 @@ fn main() {
             companion::backup_now,
             companion::restore_backup,
             notify::notify_prefs,
+            recap::weekly_recap,
+            recap::copy_report_image,
+            recap::post_report_image,
+            notes::notes_list,
+            notes::notes_save,
+            notes::notes_search,
             notify::set_notify_prefs,
             notify::set_notify_texts,
             notify::test_notification,

@@ -13,12 +13,15 @@ import "./builds.css";
 import { ApiError, accountLabel, api, events, keyId, keyOf, parseAccountLine, type AccountView, type Ban, type Key, type LocaleOption, type Schedule, type Settings, type UpdateAccount } from "./api";
 import { openLoginOverlay, type LoginOverlay } from "./login";
 import { loginButton, openProfile, openSkinFinder, profileUpdated, refreshProfileHead } from "./profile";
+import { dailyTick, initDaily, oldPasswordDays, refreshDaily, renderDaily } from "./daily";
+import { hasTag, knownTags, readTags, tagChips, tagField, wireTagField } from "./tags";
 import { skinsValue } from "./prices";
 import { openGameSettings } from "./gamesettings";
 import "./recordings.css";
 import "./gameinfo.css";
 import "./music.css";
 import "./companion.css";
+import "./collection.css";
 import "./patchnotes.css";
 import "./teamview.css";
 import "./themepage.css";
@@ -31,6 +34,9 @@ import "./anim.css";
 import "./design-light.css";
 import { openRecordings } from "./recordings";
 import { openPatchNotes } from "./patchnotes";
+import { initCollection, openCollection } from "./collection";
+import { openNotes } from "./notes";
+import { openRecap } from "./recap";
 import { askBackupPassphrase, autoAcceptSection, remotePage, sendRemoteTexts, watchRemoteNote, companionNav, companionPages, guideDue, openGuide, openOverview, sendNotifyTexts, wireCompanionSettings } from "./companion";
 import { initMusic, musicMp3, musicOn, musicOverlay, musicSpeed, openMusic, setMusicEnabled, setMusicMp3, setMusicOverlay } from "./music";
 import type { DecayInfo, DiscordWebhook, ModeRule, RecorderPrefs, RecorderStatus } from "./api";
@@ -85,6 +91,7 @@ const state = {
   friendTier: "all",
   friendDivision: "I",
   tierFilter: null as string | null,
+  tagFilter: null as string | null,
   selected: null as string | null,
   pending: new Set<string>(),
   refreshing: false,
@@ -118,6 +125,7 @@ async function pollSession(): Promise<void> {
       if (JSON.stringify(next) !== JSON.stringify(state.session)) {
         state.session = next;
         renderAccounts();
+        renderDaily();
         refreshProfileHead();
       }
     } catch {
@@ -163,9 +171,10 @@ function visibleAccounts(): AccountView[] {
   const query = state.search.trim().toLowerCase();
   const list = state.accounts.filter((account) => {
     const rank = rankOf(account, state.mode);
-    if (query && !`${account.name} ${account.accountId} ${account.description}`.toLowerCase().includes(query)) {
+    if (query && !`${account.name} ${account.accountId} ${account.description} ${(account.tags ?? []).join(" ")}`.toLowerCase().includes(query)) {
       return false;
     }
+    if (state.tagFilter && !hasTag(account, state.tagFilter)) return false;
     if (state.regionFilter !== "all" && account.regionDisplay !== state.regionFilter) return false;
     if (state.tierFilter && normalizeTier(rank.tier) !== state.tierFilter) return false;
     if (state.mode === "lol" && state.friendTier !== "all") {
@@ -194,13 +203,60 @@ function historyLine(account: AccountView): string {
 }
 
 function cardSignature(account: AccountView, pending: boolean): string {
-  return JSON.stringify([account, state.mode, pending, lang(), banChip(account), state.values.get(keyId(keyOf(account))), decayChip(account), state.settings?.rpPerEuro, connection(account)]);
+  return JSON.stringify([account, state.mode, pending, lang(), banChip(account), state.values.get(keyId(keyOf(account))), decayChip(account), state.settings?.rpPerEuro, connection(account), passwordChip(account)]);
 }
 
 const rpPerEuro = (): number => state.settings?.rpPerEuro || 125;
 const formatEuro = (rp: number): string =>
   new Intl.NumberFormat(localeTag(), { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(rp / rpPerEuro());
 const formatNumber = (value: number): string => new Intl.NumberFormat(localeTag()).format(value);
+
+/** Settings › Login: the age from which a password is pointed out, and the shared password check. */
+function passwordSection(limit: number): string {
+  const ages = [...new Set([0, 90, 180, 365, limit])].sort((a, b) => a - b);
+  const label = (days: number) => (days === 0 ? t("settings.passwordAgeOff") : days === 365 ? t("settings.passwordAgeYear") : t("settings.passwordAgeDays", { days }));
+  return `
+    <div class="password-settings">
+      <h4>${esc(t("settings.passwords"))}</h4>
+      <label class="field inline field-note"><span class="toggle-text"><strong>${esc(t("settings.passwordAge"))}</strong><span>${esc(t("settings.passwordAgeHint"))}</span></span>
+        <div class="select-wrap"><select name="passwordAgeDays">${ages.map((days) => `<option value="${days}"${days === limit ? " selected" : ""}>${esc(label(days))}</option>`).join("")}</select></div></label>
+      <div class="field inline field-note"><span class="toggle-text"><strong>${esc(t("settings.shared"))}</strong><span>${esc(t("settings.sharedHint"))}</span></span>
+        <button type="button" class="btn btn-ghost" data-shared-check>${esc(t("settings.sharedCheck"))}</button></div>
+      <div class="shared-result" aria-live="polite" hidden></div>
+    </div>`;
+}
+
+/** Ask which accounts share a password (compared by the backend; only ids come back). */
+async function checkSharedPasswords(root: HTMLElement, button: HTMLButtonElement): Promise<void> {
+  const result = root.querySelector<HTMLElement>(".shared-result");
+  if (!result) return;
+  button.disabled = true;
+  try {
+    const groups = await api.sharedPasswords();
+    result.innerHTML = groups.length
+      ? groups.map((group) => `
+          <div class="shared-group">
+            <p>${esc(t("settings.sharedGroup", { count: group.length }))}</p>
+            <ul>${group.map((key) => {
+              const account = byId(keyId(key));
+              return account ? `<li>${esc(accountLabel(account))}<em>${esc(account.regionDisplay)}</em></li>` : "";
+            }).join("")}</ul>
+          </div>`).join("")
+      : `<p class="shared-none">${esc(t("settings.sharedNone"))}</p>`;
+    result.hidden = false;
+  } catch (error) {
+    toast("error", describe(error));
+  } finally {
+    button.disabled = false;
+  }
+}
+
+/** A quiet note on a password that has not been changed for a long while. */
+function passwordChip(account: AccountView): string {
+  const days = oldPasswordDays(account, state.settings?.passwordAgeDays ?? 0);
+  if (days === null) return "";
+  return `<span class="chip chip-password" data-tooltip="${esc(t("card.oldPasswordTip", { days }))}">${esc(t("card.oldPassword"))}</span>`;
+}
 
 /** "Connected" / "In game" badge for the signed-in account. */
 function connectionChip(account: AccountView): string {
@@ -334,6 +390,8 @@ function cardInner(account: AccountView, pending: boolean): string {
           ${connectionChip(account)}
           ${valueChip(account)}
           ${banChip(account)}
+          ${tagChips(account)}
+          ${passwordChip(account)}
           <span class="acc-id" data-tooltip="${esc(`${t("card.accountId")}: ${account.accountId}`)}">${icon("users", 12)}${esc(account.accountId)}</span>
         </div>
       </div>
@@ -392,7 +450,7 @@ function renderAccounts(): void {
   const container = $("#accounts");
   const list = visibleAccounts();
   $("#account-count").textContent = t("page.count", { shown: list.length, total: state.accounts.length });
-  $("#clear-filters").hidden = !state.search && state.regionFilter === "all" && !state.tierFilter && (state.mode === "tft" || state.friendTier === "all");
+  $("#clear-filters").hidden = !state.search && state.regionFilter === "all" && !state.tierFilter && !state.tagFilter && (state.mode === "tft" || state.friendTier === "all");
   const existing = new Map<string, HTMLElement>();
   container.querySelectorAll<HTMLElement>(":scope > .card").forEach((element) => {
     existing.set(element.dataset.key ?? "", element);
@@ -463,6 +521,21 @@ function renderDistribution(): void {
   select.value = state.tierFilter ?? "all";
 }
 
+/** The tag filter is only there once some account has a tag. */
+function renderTagFilter(): void {
+  const tags = knownTags(state.accounts);
+  if (state.tagFilter && !tags.some((tag) => tag === state.tagFilter)) {
+    state.tagFilter = null;
+    renderAccounts();
+  }
+  $("#tag-wrap").hidden = !tags.length;
+  const select = $<HTMLSelectElement>("#tag-filter");
+  select.innerHTML =
+    `<option value="all">${esc(t("tags.all"))}</option>` +
+    tags.map((tag) => `<option value="${esc(tag)}">${esc(tag)}</option>`).join("");
+  select.value = state.tagFilter ?? "all";
+}
+
 function renderControls(): void {
   document.documentElement.dataset.mode = state.mode;
   $("#queue-label").textContent = t(state.mode === "lol" ? "page.queueLol" : "page.queueTft");
@@ -485,6 +558,8 @@ function render(): void {
   renderControls();
   renderAccounts();
   renderDistribution();
+  renderTagFilter();
+  renderDaily();
   renderTotalValue();
 }
 
@@ -495,6 +570,7 @@ function upsert(account: AccountView): void {
   const index = state.accounts.findIndex((candidate) => keyId(keyOf(candidate)) === id);
   if (index >= 0) state.accounts[index] = account;
   else state.accounts.push(account);
+  refreshDaily();
 }
 
 const describe = (error: unknown): string =>
@@ -688,6 +764,20 @@ function select(id: string | null, focus = false): void {
   });
 }
 
+/** Scroll to an account's card and light it up, dropping filters that hide it. */
+function revealAccount(account: AccountView): void {
+  const id = keyId(keyOf(account));
+  if (!visibleAccounts().some((shown) => keyId(keyOf(shown)) === id)) clearFilters();
+  select(id, true);
+  const card = document.querySelector<HTMLElement>(`#accounts > .card[data-key="${CSS.escape(id)}"]`);
+  if (!card) return;
+  card.scrollIntoView({ block: "center", behavior: reducedMotion() ? "auto" : "smooth" });
+  card.classList.remove("is-called");
+  void card.offsetWidth;
+  card.classList.add("is-called");
+  card.addEventListener("animationend", (event) => { if (event.target === card) card.classList.remove("is-called"); });
+}
+
 /** Toggle a password field between masked and readable. */
 function wireReveal(root: ParentNode): void {
   const reveal = root.querySelector<HTMLElement>("[data-reveal]");
@@ -804,6 +894,7 @@ async function editAccount(account: AccountView): Promise<void> {
         <input name="name" value="${esc(account.name)}" placeholder="${esc(t("add.riotIdPh"))}" spellcheck="false" /></label>
       <label class="field"><span>${t("edit.description")}</span>
         <input name="description" value="${esc(account.description)}" placeholder="${esc(t("edit.descriptionPh"))}" /></label>
+      ${tagField(account.tags ?? [], knownTags(state.accounts))}
       <div class="field-row">
         <label class="field"><span>${t("edit.locale")}</span>
           <div class="select-wrap full"><select name="locale">${localeOptions}</select></div></label>
@@ -824,10 +915,11 @@ async function editAccount(account: AccountView): Promise<void> {
       { label: t("common.cancel"), value: "cancel" },
       { label: t("common.save"), value: "save", kind: "primary" },
     ],
-    onOpen: (root) => { wireReveal(root); wireHomeFix($<HTMLSelectElement>('[name="locale"]', root)); },
+    onOpen: (root) => { wireReveal(root); wireTagField(root); wireHomeFix($<HTMLSelectElement>('[name="locale"]', root)); },
     onSubmit: async (value, root) => {
       if (value !== "save") return true;
       const name = $<HTMLInputElement>('[name="name"]', root).value;
+      const tags = readTags($<HTMLInputElement>('[name="tags"]', root).value);
       const description = $<HTMLInputElement>('[name="description"]', root).value;
       const locale = $<HTMLSelectElement>('[name="locale"]', root).value || null;
       const password = $<HTMLInputElement>('[name="password"]', root).value;
@@ -838,6 +930,7 @@ async function editAccount(account: AccountView): Promise<void> {
         locale,
         password: password.trim() || undefined,
         skipProfileUpdate,
+        tags,
       };
       const updated = await guard(() => api.updateAccount(keyOf(account), input),
         "toast.saveFailed",
@@ -871,6 +964,7 @@ async function deleteAccount(account: AccountView): Promise<void> {
   const element = document.querySelector<HTMLElement>(`#accounts > .card[data-key="${CSS.escape(id)}"]`);
   if (element) await leave(element, "card-out");
   state.accounts = state.accounts.filter((candidate) => keyId(keyOf(candidate)) !== id);
+  refreshDaily();
   if (state.selected === id) state.selected = null;
   render();
   toast("success", t("toast.deleted"), accountLabel(account));
@@ -898,6 +992,28 @@ function showSkinFinder(): void {
   });
 }
 
+/** Only the tags, from the account's menu. */
+async function editTags(account: AccountView): Promise<void> {
+  await modal({
+    title: t("tags.menu"),
+    body: `<p class="hint">${esc(accountLabel(account))}</p>${tagField(account.tags ?? [], knownTags(state.accounts))}`,
+    actions: [
+      { label: t("common.cancel"), value: "cancel" },
+      { label: t("common.save"), value: "save", kind: "primary" },
+    ],
+    onOpen: wireTagField,
+    onSubmit: async (value, root) => {
+      if (value !== "save") return true;
+      const tags = readTags($<HTMLInputElement>('[name="tags"]', root).value);
+      const updated = await guard(() => api.setAccountTags(keyOf(account), tags), "toast.saveFailed");
+      if (!updated.ok) return false;
+      upsert(updated.value);
+      render();
+      return true;
+    },
+  });
+}
+
 function openMenu(account: AccountView, x: number, y: number): void {
   select(keyId(keyOf(account)));
   contextMenu(x, y, [
@@ -911,6 +1027,7 @@ function openMenu(account: AccountView, x: number, y: number): void {
     { label: t("card.copyId"), icon: "copy", run: () => void copyId(account) },
     { label: t("card.copyPassword"), icon: "lock", run: () => void copyPassword(account) },
     { label: t("menu.edit"), icon: "pencil", run: () => void editAccount(account) },
+    { label: t("tags.menu"), icon: "tag", run: () => void editTags(account) },
     { label: t("menu.delete"), icon: "trash", danger: true, run: () => void deleteAccount(account) },
   ]);
 }
@@ -1150,6 +1267,7 @@ async function openSettings(): Promise<void> {
           <span class="toggle-text"><strong>${esc(t("settings.methodPrevious"))}</strong><span>${esc(t("settings.methodPreviousHint"))}</span></span></label>
         ${toggle("launchGame", current.launchGame, t("settings.launchGame"), t("settings.launchGameHint"))}
         ${autoAcceptSection()}
+        ${passwordSection(current.passwordAgeDays ?? 180)}
         </section>
         <section class="settings-page" data-settings-page="refresh" ${settingsTab === "refresh" ? "" : "hidden"}>
           <h3 class="settings-page-title">${esc(t("settings.refresh"))}</h3>
@@ -1755,6 +1873,8 @@ async function openSettings(): Promise<void> {
         if ((event.target as HTMLElement).closest("[data-whats-new]")) {
           void openChangelog({ current: ($("#version").textContent ?? "").replace(/^v/, ""), upcoming: availableRelease(), install: installUpdate });
         }
+        const sharedCheck = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-shared-check]");
+        if (sharedCheck) void checkSharedPasswords(root, sharedCheck);
         const tool = (event.target as HTMLElement).closest<HTMLElement>("[data-tool]")?.dataset.tool;
         if (tool === "import") void importData();
         if (tool === "export") void exportData();
@@ -1814,6 +1934,7 @@ async function openSettings(): Promise<void> {
             autoUpdate: checked("autoUpdate"),
             uiScale: Number($<HTMLSelectElement>('[name="uiScale"]', root).value),
             rpPerEuro: Math.min(500, Math.max(50, Math.round(Number($<HTMLInputElement>('[name="rpPerEuro"]', root).value) || 125))),
+            passwordAgeDays: Number($<HTMLSelectElement>('[name="passwordAgeDays"]', root).value),
           }),
         "toast.settingsFailed",
       );
@@ -2404,6 +2525,15 @@ function wire(): void {
       if (action === "game-settings") void openGameSettings();
       if (action === "recordings") void openRecordings();
       if (action === "overview") showOverview();
+      if (action === "notes") void openNotes();
+      if (action === "collection") {
+        openCollection({
+          openAccount: (accountId, region) => {
+            const found = state.accounts.find((account) => account.accountId === accountId && keyOf(account).region === region);
+            if (found) showProfile(found);
+          },
+        });
+      }
       if (action === "patch-notes") void openPatchNotes(($("#version").textContent ?? "").replace(/^v/, ""));
       if (action === "remote") openSettingsAt("remote");
       if (action === "music") void openMusic();
@@ -2415,6 +2545,20 @@ function wire(): void {
     const value = (event.target as HTMLSelectElement).value;
     state.tierFilter = value === "all" ? null : value;
     render();
+  });
+
+  $<HTMLSelectElement>("#tag-filter").addEventListener("change", (event) => {
+    const value = (event.target as HTMLSelectElement).value;
+    state.tagFilter = value === "all" ? null : value;
+    render();
+  });
+
+  initDaily({
+    accounts: () => state.accounts,
+    shown: () => state.mode === "lol",
+    loginHtml: (account) => loginButton(connection(account), `data-tooltip="${esc(t(connection(account) === "none" ? "card.loginTitle" : "connected.title"))}"`),
+    login: (account, origin) => void login(account, origin),
+    reveal: revealAccount,
   });
 
   $("#empty").addEventListener("click", (event) => {
@@ -2465,6 +2609,7 @@ function clearFilters(): void {
   state.regionFilter = "all";
   state.friendTier = "all";
   state.tierFilter = null;
+  state.tagFilter = null;
   $<HTMLInputElement>("#search").value = "";
   $<HTMLSelectElement>("#region-filter").value = "all";
   $<HTMLSelectElement>("#friend-tier").value = "all";
@@ -2633,25 +2778,31 @@ async function wireEvents(): Promise<void> {
     if (state.refreshing) state.refreshDone = Math.min(state.refreshTotal, state.refreshDone + 1);
     renderAccounts();
     renderDistribution();
+    renderDaily();
     renderSchedule();
   });
   await events.onAccountUpdate((account) => {
     upsert(account);
     renderAccounts();
+    renderTagFilter();
+    renderDaily();
   });
   await events.onProfileUpdate((key) => {
     profileUpdated(keyId(key));
     void loadValues();
     void loadDecay();
+    refreshDaily();
   });
   await initBuilds();
   void initMusic();
   void api.recorderStatus().then(showRecorderStatus).catch(() => undefined);
   void events.onRecorderStatus(showRecorderStatus);
   watchRemoteNote();
+  initCollection();
   void events.onMatchAccepted(() => toast("success", t("accept.done")));
   void events.onRecordingsRecovered((count) => toast("success", t("notify.recoveredTitle"), t("notify.recoveredBody", { count }), 9000));
   await trackGames();
+  void events.onOpenRecap(() => void openRecap());
   await events.onRefreshDone(({ error, exclusive }) => {
     if (error) toast("error", t("toast.ranksSaveFailed"), describe(new ApiError(error.code, error.detail)), 5000);
     // Only a full refresh ends the progress state; single-account refreshes
@@ -2715,6 +2866,9 @@ async function start(): Promise<void> {
   document.addEventListener("visibilitychange", () => void pollSession());
   // Cards only rebuild when their signature changes, e.g. "Updated" turning stale.
   setInterval(renderAccounts, 30_000);
+  // The day strip is read once, then only when something changes or a new day starts.
+  refreshDaily(0);
+  setInterval(dailyTick, 30_000);
   // An update found at launch shows the update screen instead of the app.
   if (!(await launchUpdate(revealApp))) await revealApp();
   // First run: ask the user before anything else, in a language they chose.

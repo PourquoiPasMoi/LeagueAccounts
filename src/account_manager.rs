@@ -2,7 +2,7 @@ use crate::credentials;
 use crate::locales;
 use crate::logging::{self, Event, Reason};
 use crate::protect;
-use crate::models::{Account, AccountKey, RankInfo, RankProvenance, TftRank};
+use crate::models::{clean_tags, Account, AccountKey, RankInfo, RankProvenance, TftRank};
 use crate::rank_fetcher::RankProvider;
 use crate::utils::{accounts_file, region_display, sort_accounts, REGION_MAP};
 use serde::{Deserialize, Serialize};
@@ -26,6 +26,8 @@ pub struct AccountChanges {
     pub locale: Option<String>,
     pub skip_profile_update: bool,
     pub password: Option<String>,
+    /// `None` keeps the account's tags.
+    pub tags: Option<Vec<String>>,
 }
 
 /// One account's admission to a rank refresh. The private generation makes a
@@ -403,6 +405,10 @@ impl AccountManager {
             .filter(|password| !password.is_empty());
         if let Some(password) = new_password {
             updated.password = password.to_owned();
+            updated.password_changed_at = Some(now_ms());
+        }
+        if let Some(tags) = &changes.tags {
+            updated.tags = clean_tags(tags);
         }
         // Prepare the replacement first: a file failure must not drop the
         // credential that is still in use.
@@ -496,7 +502,44 @@ impl AccountManager {
         let credential_key = format!("{}:{}", account.region, account.account_id);
         passwords.set(&credential_key, password)?;
         account.password = password.to_owned();
+        account.password_changed_at = Some(now_ms());
         Ok(())
+    }
+
+    /// Replace an account's tags and save.
+    pub fn set_tags(&mut self, key: &AccountKey, tags: &[String]) -> ManagerResult<Account> {
+        let index = self
+            .accounts
+            .iter()
+            .position(|account| account.key() == *key)
+            .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::NotFound, "account not found"))?;
+        let mut updated = self.accounts[index].clone();
+        updated.tags = clean_tags(tags);
+        let file = self.prepare_accounts(self.accounts.iter().enumerate().map(
+            |(position, account)| if position == index { &updated } else { account },
+        ))?;
+        self.persist_accounts(file)?;
+        self.accounts[index] = updated.clone();
+        Ok(updated)
+    }
+
+    /// Accounts that use the same password, as groups of account keys. The
+    /// passwords are read and compared in memory only.
+    pub fn shared_passwords(&self) -> Vec<Vec<AccountKey>> {
+        self.shared_passwords_with(&NativePasswords(KEYRING_SERVICE))
+    }
+
+    fn shared_passwords_with(&self, passwords: &impl PasswordStore) -> Vec<Vec<AccountKey>> {
+        let entries: Vec<(AccountKey, String)> = self
+            .accounts
+            .iter()
+            .filter_map(|account| {
+                let stored = passwords.get(&format!("{}:{}", account.region, account.account_id)).ok().flatten();
+                let password = stored.unwrap_or_else(|| account.password.clone());
+                (!password.is_empty()).then(|| (account.key(), password))
+            })
+            .collect();
+        crate::daily::shared_groups(&entries)
     }
 
     /// Admit one account to a refresh. Every admission invalidates earlier
@@ -632,12 +675,18 @@ impl AccountManager {
                 tft_provenance: item.tft_provenance,
                 // Re-detected at the next sign-in.
                 ban: None,
+                tags: clean_tags(&item.tags),
+                password_changed_at: item.password_changed_at,
             };
             accounts.push(account);
         }
         let result = self.add_accounts_with(accounts, passwords)?;
         Ok((result.added.len(), skipped + result.skipped_indices.len()))
     }
+}
+
+fn now_ms() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|elapsed| elapsed.as_millis() as u64).unwrap_or(0)
 }
 
 /// Map an exported region (internal code in any case, or a known display
@@ -748,6 +797,10 @@ struct ExportAccount {
     tft: TftRank,
     rank_provenance: Option<RankProvenance>,
     tft_provenance: Option<RankProvenance>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    tags: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    password_changed_at: Option<u64>,
 }
 
 impl From<&Account> for ExportAccount {
@@ -771,6 +824,8 @@ impl From<&Account> for ExportAccount {
             tft: account.tft.clone(),
             rank_provenance: account.rank_provenance.clone(),
             tft_provenance: account.tft_provenance.clone(),
+            tags: account.tags.clone(),
+            password_changed_at: account.password_changed_at,
         }
     }
 }
@@ -813,4 +868,8 @@ struct ImportAccount {
     rank_provenance: Option<RankProvenance>,
     #[serde(default)]
     tft_provenance: Option<RankProvenance>,
+    #[serde(default)]
+    tags: Vec<String>,
+    #[serde(default)]
+    password_changed_at: Option<u64>,
 }

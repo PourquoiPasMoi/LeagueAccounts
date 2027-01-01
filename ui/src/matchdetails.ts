@@ -18,7 +18,14 @@ export function openMatchDetails(gameId: number, championId: number, kills: numb
         .then(([details]) => {
           if (!box.isConnected) return;
           box.innerHTML = "";
-          renderGameInfo(box, details);
+          renderGameInfo(box, details, null);
+          // The review reads the account's archive: it follows the game.
+          void api
+            .matchReview(gameId, championId, kills, deaths, assists)
+            .then((review) => {
+              if (review && box.isConnected) renderGameInfo(box, details, review);
+            })
+            .catch(() => undefined);
         })
         .catch((error: unknown) => {
           if (!box.isConnected) return;

@@ -75,7 +75,7 @@ pub fn decay(accounts: &[Account]) -> Vec<Decay> {
 
 /// A standing as one number, to subtract two of them: 100 a division, 400 a
 /// tier, Master and above continue with their LP.
-fn ladder(tier: &str, division: &str, lp: i64) -> Option<i64> {
+pub(crate) fn ladder(tier: &str, division: &str, lp: i64) -> Option<i64> {
     let tier = match tier.to_ascii_lowercase().as_str() {
         "iron" => 0,
         "bronze" => 1,

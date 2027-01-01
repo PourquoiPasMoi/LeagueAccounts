@@ -83,7 +83,7 @@ fn reports_folder() -> std::path::PathBuf {
 const MAX_REPORT_BYTES: usize = 12 * 1024 * 1024;
 
 /// `%E4%B8%AD` → bytes → text (the page sends the file name percent-encoded in a header).
-fn percent_decode(text: &str) -> String {
+pub(crate) fn percent_decode(text: &str) -> String {
     let bytes = text.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut at = 0;
